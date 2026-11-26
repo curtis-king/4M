@@ -3,78 +3,50 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\PermissionSyncService;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void
     {
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        // Crée les permissions et synchronise les rôles par défaut
+        // (source unique : PermissionSyncService).
+        app(PermissionSyncService::class)->sync();
 
-        $guard = 'web';
-
-        $permissions = [
-            'manage users',
-            'view users',
-            'create user',
-            'edit user',
-            'delete user',
-            'manage roles',
-            'view roles',
-            'view dashboard',
-            'view clients',
-            'create client',
-            'edit client',
-            'delete client',
-            'view invoices',
-            'create invoice',
-            'edit invoice',
-            'delete invoice',
-            'manage payments',
-            'print invoice',
-            'view visits',
-            'create visit',
-            'edit visit',
-            'delete visit',
-            'manage services',
-            'manage reagents',
-            'manage settings',
-            'view devis',
-            'create devis',
-            'edit devis',
-            'delete devis',
-            'print devis',
-            'convert devis',
+        // ============================================================
+        // Migration des anciens rôles vers les nouveaux profils
+        // (pour ne pas casser les comptes existants)
+        // ============================================================
+        $legacyMapping = [
+            'directeur' => 'administrateur',
+            'receptionniste' => 'secretaire',
+            'agent_labo' => 'secretaire',
+            'partenaire' => 'secretaire',
         ];
 
-        foreach ($permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm, 'guard_name' => $guard]);
+        foreach ($legacyMapping as $oldName => $newName) {
+            $oldRole = Role::where('name', $oldName)->first();
+            if (! $oldRole) {
+                continue;
+            }
+
+            foreach ($oldRole->users as $user) {
+                $user->syncRoles([$newName]);
+            }
+
+            $oldRole->permissions()->detach();
+            $oldRole->delete();
         }
 
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-
-        $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => $guard]);
-        $admin->syncPermissions($permissions);
-
-        $editor = Role::firstOrCreate(['name' => 'editor', 'guard_name' => $guard]);
-        $editor->syncPermissions([
-            'view dashboard',
-            'view clients', 'create client', 'edit client', 'delete client',
-            'view invoices', 'create invoice', 'edit invoice', 'delete invoice',
-            'manage payments', 'print invoice',
-            'view visits', 'create visit', 'edit visit', 'delete visit',
-            'manage services', 'manage reagents',
-            'view devis', 'create devis', 'edit devis', 'delete devis', 'print devis', 'convert devis',
-        ]);
-
-        $user = Role::firstOrCreate(['name' => 'user', 'guard_name' => $guard]);
-        $user->syncPermissions(['view dashboard']);
-
+        // Compte administrateur par défaut
         User::firstOrCreate(
             ['email' => 'admin@example.com'],
             ['name' => 'Admin', 'password' => bcrypt('password')]
-        )->syncRoles('admin');
+        )->syncRoles(['administrateur']);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

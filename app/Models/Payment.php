@@ -29,17 +29,21 @@ class Payment extends Model
     {
         static::created(function (Payment $payment) {
             $invoice = $payment->invoice;
-            $totalPaid = $invoice->payments()->sum('amount');
-            $status = $totalPaid >= $invoice->total ? 'payee' : 'partiel';
-            $invoice->update(['paid_amount' => $totalPaid, 'status' => $status]);
+            $totalPaid = (float) $invoice->payments()->sum('amount');
+            $status = $totalPaid >= (float) $invoice->total ? 'payee' : 'partiel';
+            $paymentStatus = $totalPaid >= (float) $invoice->total ? 'payee' : ($totalPaid > 0 ? 'acompte' : 'a_credit');
+            $invoice->update(['paid_amount' => $totalPaid, 'status' => $status, 'payment_status' => $paymentStatus]);
         });
 
         static::deleted(function (Payment $payment) {
             $invoice = $payment->invoice;
-            $totalPaid = $invoice->payments()->sum('amount');
-            $status = $totalPaid >= $invoice->total ? 'payee' : ($totalPaid > 0 ? 'partiel' : $invoice->status);
+            $totalPaid = (float) $invoice->payments()->sum('amount');
+            $status = $totalPaid >= (float) $invoice->total && (float) $invoice->total > 0 ? 'payee' : ($totalPaid > 0 ? 'partiel' : 'envoyee');
+            $paymentStatus = $totalPaid >= (float) $invoice->total && (float) $invoice->total > 0 ? 'payee' : ($totalPaid > 0 ? 'acompte' : 'a_credit');
             if ($invoice->status !== 'annulee') {
-                $invoice->update(['paid_amount' => $totalPaid, 'status' => $status]);
+                $invoice->update(['paid_amount' => $totalPaid, 'status' => $status, 'payment_status' => $paymentStatus]);
+            } else {
+                $invoice->update(['paid_amount' => $totalPaid]);
             }
         });
     }

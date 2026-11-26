@@ -2,107 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Agent;
 use App\Models\Client;
 use App\Models\CompanySetting;
 use App\Models\Invoice;
-use App\Models\InvoiceItem;
 use App\Models\Service;
 use App\Models\ServiceCategory;
-use App\Models\Reagent;
 use App\Services\SfecException;
 use App\Services\SfecService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class InvoiceController extends Controller
 {
-    public function dashboard()
-    {
-        $ca = Invoice::where('status', '!=', 'annulee')->sum('total');
-        $caPaye = Invoice::where('status', 'payee')->sum('total');
-        $facturesEnAttente = Invoice::whereIn('status', ['envoyee', 'partiel'])->count();
-        $facturesBrouillon = Invoice::where('status', 'brouillon')->count();
-        $nbClients = Client::count();
-        $nbFacturesMois = Invoice::whereMonth('date', now()->month)
-            ->whereYear('date', now()->year)
-            ->where('status', '!=', 'annulee')
-            ->count();
-        $caMois = Invoice::whereMonth('date', now()->month)
-            ->whereYear('date', now()->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
-
-        $moisPrecedent = now()->subMonthNoOverflow();
-        $caMoisPrecedent = Invoice::whereMonth('date', $moisPrecedent->month)
-            ->whereYear('date', $moisPrecedent->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
-        $caEvolutionPct = $caMoisPrecedent > 0
-            ? round((($caMois - $caMoisPrecedent) / $caMoisPrecedent) * 100, 1)
-            : null;
-
-        $nouveauxClientsMois = Client::whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->count();
-
-        $revenueByMonth = [];
-        $examsByMonth = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $month = now()->subMonthsNoOverflow($i);
-            $label = ucfirst($month->locale('fr')->isoFormat('MMM'));
-
-            $revenueByMonth[$label] = (float) Invoice::whereMonth('date', $month->month)
-                ->whereYear('date', $month->year)
-                ->where('status', '!=', 'annulee')
-                ->sum('total');
-
-            $examsByMonth[$label] = InvoiceItem::where('type', 'analyse')
-                ->whereHas('invoice', function ($q) use ($month) {
-                    $q->whereMonth('date', $month->month)
-                        ->whereYear('date', $month->year)
-                        ->where('status', '!=', 'annulee');
-                })
-                ->count();
-        }
-
-        $invoiceStatusStats = [
-            'payee' => [
-                'label' => 'Payées',
-                'count' => Invoice::where('status', 'payee')->count(),
-                'total' => (float) Invoice::where('status', 'payee')->sum('total'),
-            ],
-            'partiel' => [
-                'label' => 'Partielles',
-                'count' => Invoice::where('status', 'partiel')->count(),
-                'total' => (float) Invoice::where('status', 'partiel')->sum('total'),
-            ],
-            'envoyee' => [
-                'label' => 'Impayées',
-                'count' => Invoice::where('status', 'envoyee')->count(),
-                'total' => (float) Invoice::where('status', 'envoyee')->sum('total'),
-            ],
-        ];
-
-        $facturesRecents = Invoice::with([
-                'client',
-                'items',
-                'payments' => fn ($q) => $q->latest('payment_date')->limit(1),
-            ])
-            ->latest('date')
-            ->take(10)
-            ->get();
-        $stockAlertes = Reagent::whereColumn('quantity', '<=', 'min_quantity')
-            ->get();
-
-        return view('dashboard', compact(
-            'ca', 'caPaye', 'facturesEnAttente', 'facturesBrouillon',
-            'nbClients', 'nbFacturesMois', 'caMois', 'caMoisPrecedent', 'caEvolutionPct',
-            'nouveauxClientsMois', 'revenueByMonth', 'examsByMonth', 'invoiceStatusStats',
-            'facturesRecents', 'stockAlertes'
-        ));
-    }
-
     public function index(Request $request)
     {
         $query = Invoice::with(['client', 'agent', 'insuranceContract.insurer']);
@@ -145,9 +55,15 @@ class InvoiceController extends Controller
             $query->where('date', '<=', $request->date_to);
         }
 
-        $invoices = $query->latest('date')->paginate(15);
+        $statsQuery = clone $query;
+        $totalFacture = (clone $statsQuery)->sum('total');
+        $totalEncaisse = (clone $statsQuery)->sum('paid_amount');
+        $nbFacturesFiltrees = (clone $statsQuery)->count();
+        $totalRestant = $totalFacture - $totalEncaisse;
 
-        return view('invoices.index', compact('invoices'));
+        $invoices = $query->latest('date')->paginate(15)->appends($request->query());
+
+        return view('invoices.index', compact('invoices', 'totalFacture', 'totalEncaisse', 'totalRestant', 'nbFacturesFiltrees'));
     }
 
     public function create(Request $request)
@@ -187,16 +103,20 @@ class InvoiceController extends Controller
             'currency' => 'required|in:XAF,USD',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'discount_type' => 'required|in:aucun,pourcentage,montant',
-            'discount_value' => 'required|numeric|min:0',
+            'discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
+            'payment_status' => 'required|in:a_credit,acompte,payee',
             'notes' => 'nullable|string',
+            'pec_number' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',
-            'items.*.service_id' => 'nullable|exists:services,id',
+            'items.*.designation_mode' => 'nullable|in:service,libre',
+            'items.*.service_id' => 'nullable|required_if:items.*.designation_mode,service|exists:services,id',
+            'items.*.item_type' => 'nullable|in:service,produit',
             'items.*.description' => 'required|string',
             'items.*.type' => 'required|in:analyse,consultation,prelevement,frais',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
-            'items.*.discount_value' => 'required|numeric|min:0',
+            'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
         ]);
 
         $items = $validated['items'];
@@ -215,7 +135,14 @@ class InvoiceController extends Controller
         $invoice = Invoice::create($validated);
 
         foreach ($items as $item) {
-            $item['item_type'] = $item['service_id'] ? 'service' : 'produit';
+            $designationMode = $item['designation_mode'] ?? null;
+            $item['item_type'] = $designationMode === 'libre'
+                ? (($item['item_type'] ?? null) === 'produit' ? 'produit' : 'service')
+                : ($item['service_id'] ? 'service' : 'produit');
+            unset($item['designation_mode']);
+            if ($designationMode === 'libre') {
+                $item['service_id'] = null;
+            }
             $item['service_id'] = $item['service_id'] ?: null;
             $invoice->items()->create($item);
         }
@@ -227,7 +154,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
         $payments = $invoice->payments()->latest('payment_date')->get();
 
         return view('invoices.show', compact('invoice', 'payments'));
@@ -240,7 +167,7 @@ class InvoiceController extends Controller
         }
 
         if ($invoice->is_statement) {
-            return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures de sommation ne sont pas modifiables manuellement. Supprimez-la puis régénérez si nécessaire.');
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures mensuelles ne sont pas modifiables manuellement. Supprimez-la puis régénérez si nécessaire.');
         }
 
         $clients = Client::orderBy('name')->get();
@@ -258,7 +185,7 @@ class InvoiceController extends Controller
         }
 
         if ($invoice->is_statement) {
-            return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures de sommation ne sont pas modifiables manuellement.');
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures mensuelles ne sont pas modifiables manuellement.');
         }
 
         if ($request->has('items') && is_string($request->input('items'))) {
@@ -282,16 +209,20 @@ class InvoiceController extends Controller
             'currency' => 'required|in:XAF,USD',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'discount_type' => 'required|in:aucun,pourcentage,montant',
-            'discount_value' => 'required|numeric|min:0',
+            'discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
+            'payment_status' => 'required|in:a_credit,acompte,payee',
             'notes' => 'nullable|string',
+            'pec_number' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',
-            'items.*.service_id' => 'nullable|exists:services,id',
+            'items.*.designation_mode' => 'nullable|in:service,libre',
+            'items.*.service_id' => 'nullable|required_if:items.*.designation_mode,service|exists:services,id',
+            'items.*.item_type' => 'nullable|in:service,produit',
             'items.*.description' => 'required|string',
             'items.*.type' => 'required|in:analyse,consultation,prelevement,frais',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
-            'items.*.discount_value' => 'required|numeric|min:0',
+            'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
         ]);
 
         $items = $validated['items'];
@@ -309,7 +240,14 @@ class InvoiceController extends Controller
 
         $invoice->items()->delete();
         foreach ($items as $item) {
-            $item['item_type'] = $item['service_id'] ? 'service' : 'produit';
+            $designationMode = $item['designation_mode'] ?? null;
+            $item['item_type'] = $designationMode === 'libre'
+                ? (($item['item_type'] ?? null) === 'produit' ? 'produit' : 'service')
+                : ($item['service_id'] ? 'service' : 'produit');
+            unset($item['designation_mode']);
+            if ($designationMode === 'libre') {
+                $item['service_id'] = null;
+            }
             $item['service_id'] = $item['service_id'] ?: null;
             $invoice->items()->create($item);
         }
@@ -321,6 +259,10 @@ class InvoiceController extends Controller
 
     public function destroy(Invoice $invoice)
     {
+        if ($invoice->sfec_certified) {
+            return redirect()->route('invoices.index')->with('error', 'Une facture certifiée SFEC ne peut pas être supprimée.');
+        }
+
         if (!in_array($invoice->status, ['brouillon', 'annulee'])) {
             return redirect()->route('invoices.index')->with('error', 'Facture non supprimable.');
         }
@@ -333,20 +275,55 @@ class InvoiceController extends Controller
     public function updateStatus(Request $request, Invoice $invoice)
     {
         $request->validate([
-            'status' => 'required|in:brouillon,envoyee,payee,partiel,annulee',
+            'status' => 'nullable|in:brouillon,envoyee,payee,partiel,annulee',
+            'payment_status' => 'nullable|in:a_credit,acompte,payee',
         ]);
 
-        $invoice->update(['status' => $request->status]);
+        if (!$request->filled('status') && !$request->filled('payment_status')) {
+            return back()->with('error', 'Aucun statut à mettre à jour.');
+        }
+
+        $updates = [];
+
+        if ($request->filled('status')) {
+            if ($invoice->sfec_certified && $request->status !== $invoice->status) {
+                return back()->with('error', 'Une facture certifiée SFEC ne peut plus changer de statut.');
+            }
+
+            $allowed = match ($invoice->status) {
+                'brouillon' => ['brouillon', 'envoyee', 'annulee'],
+                'envoyee' => ['brouillon', 'envoyee', 'payee', 'partiel', 'annulee'],
+                'partiel' => ['envoyee', 'partiel', 'payee', 'annulee'],
+                'payee' => ['payee', 'annulee'],
+                'annulee' => ['annulee', 'brouillon'],
+                default => [],
+            };
+
+            if (!in_array($request->status, $allowed, true)) {
+                return back()->with('error', 'Transition de statut non autorisée.');
+            }
+
+            $updates['status'] = $request->status;
+        }
+
+        if ($request->filled('payment_status')) {
+            $updates['payment_status'] = $request->payment_status;
+        }
+
+        $invoice->update($updates);
 
         return back()->with('success', 'Statut mis à jour.');
     }
-
-    public function print(Invoice $invoice)
+    public function print(Request $request, Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
         $company = CompanySetting::instance();
 
-        return view('invoices.print', compact('invoice', 'company'));
+        return view('invoices.print', [
+            'invoice' => $invoice,
+            'company' => $company,
+            'printIp' => $request->ip(),
+        ]);
     }
 
     public function certify(Request $request, Invoice $invoice, SfecService $sfec)
@@ -359,10 +336,8 @@ class InvoiceController extends Controller
             return back()->with('error', 'Envoyez d\'abord la facture avant de la certifier.');
         }
 
-        if ($invoice->payments()->count() === 0) {
-            return back()->with('error', 'Enregistrez au moins un paiement avant de certifier la facture.');
-        }
-
+        // Le montant dû transmis à SFEC est le net à payer de la facture
+        // (total), jamais le reste après règlements.
         $invoice->load(['client', 'items', 'payments']);
 
         try {
@@ -397,6 +372,22 @@ class InvoiceController extends Controller
             'client' => $client,
             'active_contract' => $client->activeContract(),
         ]);
+    }
+
+    /**
+     * Empêche une remise en pourcentage supérieure à 100 % (global ou par ligne).
+     */
+    protected function percentDiscountRule(): \Closure
+    {
+        return function ($attribute, $value, $fail) {
+            $typePath = str_starts_with($attribute, 'items.')
+                ? str_replace('discount_value', 'discount_type', $attribute)
+                : 'discount_type';
+
+            if (request()->input($typePath) === 'pourcentage' && (float) $value > 100) {
+                $fail('La remise en pourcentage ne peut pas dépasser 100 %.');
+            }
+        };
     }
 
     protected function servicePayload($services): array

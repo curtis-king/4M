@@ -147,7 +147,7 @@ class Visit extends Model
         }
 
         if ($this->examLines->count()) {
-            return $this->examLines->map(fn ($l) => $l->service?->name)->filter()->implode(', ');
+            return $this->examLines->map(fn ($l) => $l->designation)->filter()->implode(', ');
         }
 
         return 'Consultation';

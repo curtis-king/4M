@@ -42,14 +42,45 @@
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
                         <div>
-                            <label for="price" class="block text-sm font-medium text-gray-700">Prix (FCFA) *</label>
-                            <input type="number" name="price" id="price" value="{{ old('price') }}" min="0" step="100" required
+                            <label for="price" class="block text-sm font-medium text-gray-700">
+                                Prix (FCFA)
+                            </label>
+                            <input type="number" name="price" id="price"
+                                value="{{ old('price') }}" min="0"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                            @error('price') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                            @error('price')
+                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
+
+                        <div>
+                            <label for="comptant" class="block text-sm font-medium text-gray-700">
+                                Prix comptant
+                            </label>
+                            <input type="number" name="comptant" id="comptant"
+                                value="{{ old('comptant') }}" min="0"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            @error('comptant')
+                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="credit" class="block text-sm font-medium text-gray-700">
+                                Prix crédit
+                            </label>
+                            <input type="number" name="credit" id="credit"
+                                value="{{ old('credit') }}" min="0"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            @error('credit')
+                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
                         <div class="flex items-center">
                             <label class="flex items-center">
-                                <input type="checkbox" name="is_active" value="1" {{ old('is_active', '1') ? 'checked' : '' }}
+                                <input type="checkbox" name="is_active" value="1"
+                                    {{ old('is_active', '1') ? 'checked' : '' }}
                                     class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                                 <span class="ms-2 text-sm text-gray-600">Service actif</span>
                             </label>

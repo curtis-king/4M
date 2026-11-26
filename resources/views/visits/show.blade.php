@@ -1,8 +1,9 @@
+@php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
-                Visite du {{ $visit->visit_date->format('d/m/Y') }}
+                Prestation du {{ $visit->visit_date->format('d/m/Y') }}
             </h2>
             @if ($visit->status === 'brouillon' || !$visit->isBilled())
                 <a href="{{ route('visits.edit', $visit) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
@@ -27,7 +28,7 @@
                 @if ($statement)
                     <div class="bg-green-50 border border-green-200 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-2">
                         <div class="text-sm text-green-800">
-                            <span class="font-semibold">Déjà facturée</span> dans la facture de sommation
+                            <span class="font-semibold">Déjà facturée</span> dans la facture mensuelle
                             <a href="{{ route('invoices.show', $statement) }}" class="font-semibold text-green-700 underline">{{ $statement->number }}</a>
                             du {{ $statement->date->format('d/m/Y') }}.
                         </div>
@@ -152,6 +153,7 @@
                     </dl>
                 </div>
 
+                @if ($canFin)
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">Montants (FCFA)</h3>
                     <dl class="space-y-3 text-sm">
@@ -185,6 +187,7 @@
                         </div>
                     </dl>
                 </div>
+                @endif
             </div>
 
             <div class="bg-white shadow-card rounded-2xl p-6">
@@ -196,16 +199,21 @@
                                 <tr>
                                     <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Prestation</th>
                                     <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Qté</th>
-                                    <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prix unit.</th>
-                                    <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise</th>
-                                    <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
+                                    @if ($canFin)
+                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prix unit.</th>
+                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise</th>
+                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200">
                                 @foreach ($visit->examLines as $line)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-4 py-2">
-                                        <div class="font-medium text-gray-900">{{ $line->service->name ?? 'Prestation' }}</div>
+                                        <div class="font-medium text-gray-900">{{ $line->designation ?: 'Prestation' }}</div>
+                                        @if (!$line->service_id && $line->description)
+                                            <div class="text-xs text-blue-600">Désignation libre</div>
+                                        @endif
                                         @if ($line->service?->code)
                                             <div class="text-xs text-gray-400">{{ $line->service->code }}</div>
                                         @endif
@@ -231,15 +239,17 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-2 text-right text-gray-600">{{ $line->quantity }}</td>
-                                    <td class="px-4 py-2 text-right text-gray-600">{{ number_format($line->effective_price, 0, ',', ' ') }}</td>
-                                    <td class="px-4 py-2 text-right text-gray-600">
-                                        @if ($line->discount_amount > 0)
-                                            -{{ number_format($line->discount_amount, 0, ',', ' ') }} ({{ number_format($line->discount_value, 0, ',', ' ') }}%)
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-2 text-right font-medium text-gray-900">{{ number_format($line->line_net, 0, ',', ' ') }}</td>
+                                    @if ($canFin)
+                                        <td class="px-4 py-2 text-right text-gray-600">{{ number_format($line->effective_price, 0, ',', ' ') }}</td>
+                                        <td class="px-4 py-2 text-right text-gray-600">
+                                            @if ($line->discount_amount > 0)
+                                                -{{ number_format($line->discount_amount, 0, ',', ' ') }} ({{ number_format($line->discount_value, 0, ',', ' ') }}%)
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ number_format($line->line_net, 0, ',', ' ') }}</td>
+                                    @endif
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -254,7 +264,7 @@
             <div class="flex justify-end">
                 <a href="{{ route('invoices.statement.create', ['insurer_id' => $visit->insuranceContract?->insurer_id]) }}"
                     class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    Facturer dans une sommation
+                    Facturer dans une facture mensuelle
                 </a>
             </div>
             @endif

@@ -43,6 +43,8 @@ class DevisItem extends Model
                 $discount = $item->discount_value;
             }
 
+            $discount = max(0, min($discount, $lineTotal));
+
             $item->discount_amount = $discount;
             $item->net_amount = $lineTotal - $discount;
         });

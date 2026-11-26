@@ -18,7 +18,7 @@ class ReagentController extends Controller
             });
         }
 
-        if ($request->has('low_stock')) {
+        if ($request->boolean('low_stock')) {
             $query->whereColumn('quantity', '<=', 'min_quantity');
         }
 

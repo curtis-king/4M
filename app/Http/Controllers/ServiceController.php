@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Support\ServiceOptions;
 use Illuminate\Http\Request;
 
 class ServiceController extends Controller
@@ -48,6 +49,20 @@ class ServiceController extends Controller
         return view('services.index', compact('services', 'grouped', 'categories', 'allCategories', 'group', 'visits'));
     }
 
+    /**
+     * Liste JSON utilisée pour rafraîchir les combos après modification d'un service.
+     */
+    public function options()
+    {
+        $services = Service::with('category')
+            ->where('is_active', true)
+            ->orderBy('category_id')
+            ->orderBy('name')
+            ->get();
+
+        return response()->json(ServiceOptions::payload($services));
+    }
+
     public function create()
     {
         $categories = ServiceCategory::ordered()->get();
@@ -62,10 +77,23 @@ class ServiceController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50',
             'classification_code' => 'nullable|string|max:50',
-            'price' => 'required|numeric|min:0',
+            'price' => 'nullable|numeric|min:0',
+            'comptant' => 'nullable|numeric|min:0',
+            'credit' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
+
+        
+    $validated['price'] = $validated['price'] ?? 0;
+
+    $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
+        ? $validated['comptant']
+        : $validated['price'];
+
+    $validated['credit'] = ($validated['credit'] ?? 0) > 0
+    ? $validated['credit']
+    : $validated['price'];
 
         $validated['is_active'] = $request->boolean('is_active');
 
@@ -88,16 +116,64 @@ class ServiceController extends Controller
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50',
             'classification_code' => 'nullable|string|max:50',
-            'price' => 'required|numeric|min:0',
+            'price' => 'nullable|numeric|min:0',
+            'credit' => 'nullable|numeric|min:0',
+            'comptant' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
 
-        $validated['is_active'] = $request->boolean('is_active');
+    
+    $validated['price'] = $validated['price'] ?? 0;
+        $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
+            ? $validated['comptant']
+            : $validated['price'];
+
+        $validated['credit'] = ($validated['credit'] ?? 0) > 0
+            ? $validated['credit']
+            : $validated['price'];
+    $validated['is_active'] = $request->boolean('is_active');
+       
 
         $service->update($validated);
 
+        if ($request->boolean('from_picker')) {
+            // Ouvert depuis un combo de facture/devis : on revient sur la fiche
+            // avec un drapeau qui prévient la fenêtre d'origine (postMessage).
+            return redirect()->to(route('services.edit', $service) . '?from_picker=1&updated=1')
+                ->with('success', 'Service mis à jour — le document va être actualisé.');
+        }
+
         return redirect()->route('services.index')->with('success', 'Service mis à jour.');
+    }
+
+    /**
+     * Modification rapide depuis le combo d'un document (modal), sans quitter la page.
+     */
+    public function quickUpdate(Request $request, Service $service)
+    {
+        $validated = $request->validate([
+            'category_id' => 'required|exists:service_categories,id',
+            'name' => 'required|string|max:255',
+            'code' => 'nullable|string|max:50',
+            'price' => 'nullable|numeric|min:0',
+            'comptant' => 'nullable|numeric|min:0',
+            'credit' => 'nullable|numeric|min:0',
+        ]);
+
+        $validated['price'] = $validated['price'] ?? 0;
+        $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
+            ? $validated['comptant']
+            : $validated['price'];
+        $validated['credit'] = ($validated['credit'] ?? 0) > 0
+            ? $validated['credit']
+            : $validated['price'];
+
+        $service->update($validated);
+
+        $service->load('category');
+
+        return response()->json(ServiceOptions::payloadOne($service));
     }
 
     public function destroy(Service $service)

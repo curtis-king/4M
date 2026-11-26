@@ -45,6 +45,8 @@ class StatementService
 
         $scopeAll = $companyId === 'all';
 
+        // Aucun filtre sur patient_paid : une prestation reste facturable à l'assureur
+        // même si le patient n'a pas encore versé son ticket modérateur (avance).
         $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract'])
             ->withCount('agents')
             ->where('status', 'realisee')
@@ -84,6 +86,9 @@ class StatementService
                 'discount_amount' => (float) $v->discount_amount,
                 'total' => (float) $v->total,
                 'insurance_covered' => (float) $v->insurance_covered,
+                'patient_paid' => (float) $v->patient_paid,
+                'patient_amount' => (float) $v->patient_amount,
+                'patient_remaining' => round(max(0, (float) $v->patient_amount - (float) $v->patient_paid), 2),
             ]);
 
             $isCompany = str_starts_with($key, 'c');
@@ -122,36 +127,39 @@ class StatementService
     public function create(Insurer $insurer, array $visitIds, ?string $month, float|int $discountValue, array $mission = []): Invoice
     {
         if (empty($visitIds)) {
-            throw new \InvalidArgumentException('Aucune visite sélectionnée.');
+            throw new \InvalidArgumentException('Aucune prestation sélectionnée.');
         }
 
         [$start, $end] = $this->resolvePeriod($month);
 
-        $visits = Visit::with(['client', 'agent', 'agents', 'insuranceContract', 'examLines.service'])
-            ->whereIn('id', $visitIds)
-            ->whereHas('insuranceContract', fn ($q) => $q->where('insurer_id', $insurer->id))
-            ->where('status', 'realisee')
-            ->whereBetween('visit_date', [$start, $end])
-            ->whereDoesntHave('statementItems')
-            ->orderBy('visit_date')
-            ->orderBy('id')
-            ->get();
-
-        if ($visits->isEmpty()) {
-            throw new \InvalidArgumentException('Aucune visite éligible pour la période donnée.');
-        }
-
-        if ($visits->count() !== count($visitIds)) {
-            $found = $visits->pluck('id')->all();
-            $missing = array_values(array_diff($visitIds, $found));
-            if ($missing) {
-                throw new \InvalidArgumentException('Certaines visites sélectionnées ne sont plus éligibles (déjà facturées ou hors période).');
-            }
-        }
-
         $discountValue = max(0, (float) $discountValue);
 
-        return DB::transaction(function () use ($insurer, $visits, $start, $end, $discountValue, $mission) {
+        return DB::transaction(function () use ($insurer, $visitIds, $start, $end, $discountValue, $mission) {
+            // Verrouille les prestations jusqu'à la fin de la transaction : deux clics
+            // simultanés ne peuvent pas facturer deux fois les mêmes prestations.
+            $visits = Visit::with(['client', 'agent', 'agents', 'insuranceContract', 'examLines.service'])
+                ->whereIn('id', $visitIds)
+                ->whereHas('insuranceContract', fn ($q) => $q->where('insurer_id', $insurer->id))
+                ->where('status', 'realisee')
+                ->whereBetween('visit_date', [$start, $end])
+                ->whereDoesntHave('statementItems')
+                ->lockForUpdate()
+                ->orderBy('visit_date')
+                ->orderBy('id')
+                ->get();
+
+            if ($visits->isEmpty()) {
+                throw new \InvalidArgumentException('Aucune prestation éligible pour la période donnée.');
+            }
+
+            if ($visits->count() !== count(array_unique($visitIds))) {
+                $found = $visits->pluck('id')->all();
+                $missing = array_values(array_diff($visitIds, $found));
+                if ($missing) {
+                    throw new \InvalidArgumentException('Certaines prestations sélectionnées ne sont plus éligibles (déjà facturées ou hors période).');
+                }
+            }
+
             $invoice = Invoice::create([
                 'client_id' => $insurer->id,
                 'created_by' => auth()->id() ?? User::first()?->id,
@@ -166,11 +174,13 @@ class StatementService
                 'subject' => $mission['subject'] ?? null,
                 'sample_nature' => $mission['sample_nature'] ?? null,
                 'company_site' => $mission['company_site'] ?? null,
+                'preauthorization_code' => $mission['preauthorization_code'] ?? null,
+                'preauthorization_total' => $mission['preauthorization_total'] ?? null,
                 'tax_rate' => 0,
                 'discount_type' => $discountValue > 0 ? 'pourcentage' : 'aucun',
                 'discount_value' => $discountValue,
                 'notes' => sprintf(
-                    'Facture de sommation d\'assurance — période du %s au %s. Remise négociée : %s%s.',
+                    'Facture mensuelle d\'assurance — période du %s au %s. Remise négociée : %s%s.',
                     Carbon::parse($start)->format('d/m/Y'),
                     Carbon::parse($end)->format('d/m/Y'),
                     $discountValue > 0 ? number_format($discountValue, 1).' %' : 'aucune',

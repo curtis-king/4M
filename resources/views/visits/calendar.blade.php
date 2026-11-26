@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Calendrier des visites — {{ $startOfMonth->format('F Y') }}</h2>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Calendrier des prestations — {{ $startOfMonth->format('F Y') }}</h2>
             <div class="flex gap-2">
                 <a href="{{ route('visits.calendar', ['month' => $startOfMonth->subMonth()->format('Y-m')]) }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">&larr; Préc.</a>
                 <a href="{{ route('visits.calendar', ['month' => $startOfMonth->addMonth()->format('Y-m')]) }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">Suiv. &rarr;</a>

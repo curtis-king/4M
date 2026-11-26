@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Visites médicales</h2>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Prestations de services</h2>
             <div class="flex gap-2">
                 <a href="{{ route('visits.calendar') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Calendrier
                 </a>
                 <a href="{{ route('visits.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    + Nouvelle visite
+                    + Nouvelle prestation
                 </a>
             </div>
         </div>
@@ -23,7 +23,6 @@
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex flex-wrap gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher entreprise, agent, objet..."
-                            @input.debounce.400ms="$el.form.submit()"
                             class="flex-1 min-w-[220px] rounded-lg border-gray-300 shadow-sm text-sm">
                         <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
                             <option value="">Tous les statuts</option>
@@ -81,7 +80,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">Aucune visite trouvée.</td>
+                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">Aucune prestation trouvée.</td>
                                 </tr>
                             @endforelse
                         </tbody>

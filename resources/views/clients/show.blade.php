@@ -1,3 +1,4 @@
+@php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
@@ -189,8 +190,10 @@
                                         <th class="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase">N°</th>
                                         <th class="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
                                         <th class="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                                        <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
-                                        <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">Reste</th>
+                                        @if ($canFin)
+                                            <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
+                                            <th class="px-5 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">Reste</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
@@ -203,10 +206,12 @@
                                         <td class="px-5 py-3">
                                             <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {{ $invoice->status_badge }}">{{ ucfirst($invoice->status) }}</span>
                                         </td>
+                                        @if ($canFin)
                                         <td class="px-5 py-3 text-right font-medium text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }}</td>
                                         <td class="px-5 py-3 text-right {{ $invoice->amountDue > 0 ? 'text-red-600 font-medium' : 'text-gray-400' }}">
                                             {{ number_format($invoice->amountDue, 0, ',', ' ') }}
                                         </td>
+                                    @endif
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -299,14 +304,26 @@
                             @if ($client->sites->count())
                             <div class="divide-y divide-gray-100">
                                 @foreach ($client->sites as $site)
-                                <div class="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-                                    <div>
-                                        <div class="text-sm font-medium text-gray-900">{{ $site->name }}</div>
-                                        <div class="text-xs text-gray-400 mt-0.5">{{ $site->city ?: '—' }}</div>
+                                <div x-data="{ editing: false }" class="py-3 first:pt-0 last:pb-0">
+                                    <div x-show="!editing" class="flex items-center justify-between">
+                                        <div>
+                                            <div class="text-sm font-medium text-gray-900">{{ $site->name }}</div>
+                                            <div class="text-xs text-gray-400 mt-0.5">{{ $site->city ?: '—' }}</div>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <button type="button" @click="editing = true" class="text-xs text-gray-400 hover:text-gray-700">Modifier</button>
+                                            <form method="POST" action="{{ route('clients.sites.destroy', [$client, $site]) }}" onsubmit="return confirm('Supprimer ?')">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
+                                            </form>
+                                        </div>
                                     </div>
-                                    <form method="POST" action="{{ route('clients.sites.destroy', [$client, $site]) }}" onsubmit="return confirm('Supprimer ?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
+                                    <form x-show="editing" x-cloak method="POST" action="{{ route('clients.sites.update', [$client, $site]) }}" class="flex items-center gap-2">
+                                        @csrf @method('PUT')
+                                        <input type="text" name="name" value="{{ $site->name }}" required placeholder="Nom du site *" class="block w-full rounded-lg border-gray-300 text-sm">
+                                        <input type="text" name="city" value="{{ $site->city }}" placeholder="Ville" class="block w-40 rounded-lg border-gray-300 text-sm">
+                                        <button type="submit" class="text-xs text-primary-600 hover:text-primary-800 whitespace-nowrap">Enregistrer</button>
+                                        <button type="button" @click="editing = false" class="text-xs text-gray-400 hover:text-gray-600 whitespace-nowrap">Annuler</button>
                                     </form>
                                 </div>
                                 @endforeach

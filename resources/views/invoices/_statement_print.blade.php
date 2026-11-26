@@ -10,6 +10,9 @@
                 <tr>
                     <th>Assuré</th>
                     <th>Objet / prestation</th>
+                    @if ($invoice->preauthorization_code)
+                        <th>Code pré-auto</th>
+                    @endif
                     <th class="right">Montant complet</th>
                     <th class="center">Couv.</th>
                     <th class="right">Part assureur</th>
@@ -22,14 +25,14 @@
                         <td>
                             @php
                                 $sourceVisit = $item->sourceVisit;
-                                $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->service?->name);
+                                $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->designation !== '');
                             @endphp
                             @if ($sourceVisit?->objet)
                                 <strong>{{ $sourceVisit->objet }}</strong><br>
                             @endif
                             @if ($designations && $designations->isNotEmpty())
                                 @foreach ($designations as $line)
-                                    {{ $line->service->name }} @if ($line->service->code)<span class="muted">({{ $line->service->code }})</span>@endif @if ((float) $line->quantity > 1)<span class="muted">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif<br>
+                                    {{ $line->designation }} @if ($line->service?->code)<span class="muted">({{ $line->service->code }})</span>@endif @if ((float) $line->quantity > 1)<span class="muted">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif<br>
                                 @endforeach
                             @else
                                 {{ $item->description }}<br>
@@ -38,6 +41,9 @@
                                 <span class="muted">{{ $sourceVisit->visit_date->format('d/m/Y') }}</span>
                             @endif
                         </td>
+                        @if ($invoice->preauthorization_code)
+                            <td>{{ $invoice->preauthorization_code }}</td>
+                        @endif
                         <td class="right">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
                         <td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
                         <td class="right"><strong>{{ number_format($item->insurance_part, 0, ',', ' ') }}</strong></td>
@@ -45,11 +51,31 @@
                 @endforeach
             </tbody>
             <tfoot>
+                @php
+                    $groupNet = (float) $items->sum('net_amount');
+                    $groupIns = (float) $items->sum('insurance_part');
+                    $groupAcompte = $groupNet - $groupIns;
+                    $insRate = $groupNet > 0 ? round($groupIns / $groupNet * 100, 2) : null;
+                    $acompteRate = $groupNet > 0 ? round($groupAcompte / $groupNet * 100, 2) : null;
+                    $fmtRate = fn ($v) => $v !== null ? rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ',') : null;
+                @endphp
                 <tr>
-                    <td colspan="2">Sous-total {{ $company }}</td>
-                    <td class="right">{{ number_format($items->sum('net_amount'), 0, ',', ' ') }}</td>
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}">Sous-total {{ $company }}</td>
+                    <td class="right">{{ number_format($groupNet, 0, ',', ' ') }}</td>
                     <td></td>
-                    <td class="right">{{ number_format($items->sum('insurance_part'), 0, ',', ' ') }}</td>
+                    <td class="right">{{ number_format($groupIns, 0, ',', ' ') }}</td>
+                </tr>
+                <tr>
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Acompte client</strong></td>
+                    <td colspan="3" class="right">
+                        <strong>{{ number_format($groupAcompte, 0, ',', ' ') }}</strong>
+                        @if ($acompteRate !== null)
+                            — Taux acompte : {{ $fmtRate($acompteRate) }}%
+                        @endif
+                        @if ($insRate !== null)
+                            <span class="muted">(Taux assurance : {{ $fmtRate($insRate) }}%)</span>
+                        @endif
+                    </td>
                 </tr>
             </tfoot>
         </table>

@@ -64,8 +64,10 @@ class Client extends Model
     {
         return $this->insuranceContracts()
             ->where('is_active', true)
-            ->whereNull('end_date')
-            ->orWhere('end_date', '>=', now())
+            ->where(function ($query) {
+                $query->whereNull('end_date')
+                    ->orWhere('end_date', '>=', now());
+            })
             ->latest()
             ->first();
     }

@@ -67,7 +67,7 @@ class VisitController extends Controller
         $examItems = $validated['exam_items'] ?? [];
         unset($validated['exam_items']);
 
-        if ($validated['insurance_contract_id']) {
+        if (!empty($validated['insurance_contract_id'])) {
             $clientId = $validated['client_id'];
             $contract = InsuranceContract::find($validated['insurance_contract_id']);
 
@@ -90,7 +90,7 @@ class VisitController extends Controller
 
         $visit->recalculate();
 
-        return redirect()->route('visits.show', $visit)->with('success', 'Visite créée avec succès.');
+        return redirect()->route('visits.show', $visit)->with('success', 'Prestation créée avec succès.');
     }
 
     public function show(Visit $visit)
@@ -123,7 +123,7 @@ class VisitController extends Controller
     {
         if ($visit->isBilled()) {
             return redirect()->route('visits.show', $visit)
-                ->with('error', 'Cette visite a déjà été facturée dans une facture de sommation. Elle ne peut plus être modifiée.');
+                ->with('error', 'Cette prestation a déjà été facturée dans une facture mensuelle. Elle ne peut plus être modifiée.');
         }
 
         $validated = $this->validateVisit($request);
@@ -134,7 +134,7 @@ class VisitController extends Controller
         $examItems = $validated['exam_items'] ?? [];
         unset($validated['exam_items']);
 
-        if ($validated['insurance_contract_id']) {
+        if (!empty($validated['insurance_contract_id'])) {
             $contract = InsuranceContract::find($validated['insurance_contract_id']);
 
             if (!$contract || $contract->client_id != $validated['client_id'] || $contract->insurer_id == $validated['client_id']) {
@@ -153,23 +153,27 @@ class VisitController extends Controller
         $this->syncExamLines($visit, $examItems);
         $visit->recalculate();
 
-        return redirect()->route('visits.show', $visit)->with('success', 'Visite mise à jour.');
+        return redirect()->route('visits.show', $visit)->with('success', 'Prestation mise à jour.');
     }
 
     public function destroy(Visit $visit)
     {
         if ($visit->isBilled()) {
-            return back()->with('error', 'Cette visite a déjà été facturée dans une facture de sommation et ne peut pas être supprimée.');
+            return back()->with('error', 'Cette prestation a déjà été facturée dans une facture mensuelle et ne peut pas être supprimée.');
         }
 
         $visit->delete();
 
-        return redirect()->route('visits.index')->with('success', 'Visite supprimée.');
+        return redirect()->route('visits.index')->with('success', 'Prestation supprimée.');
     }
 
     public function calendar(Request $request)
     {
-        $month = $request->get('month', now()->format('Y-m'));
+        $validated = $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+        ]);
+
+        $month = $validated['month'] ?? now()->format('Y-m');
         $startOfMonth = \Carbon\Carbon::parse($month)->startOfMonth();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
 
@@ -183,6 +187,8 @@ class VisitController extends Controller
 
     protected function validateVisit(Request $request): array
     {
+        $this->normalizeExamItems($request);
+
         return $request->validate([
             'client_id' => 'required|exists:clients,id',
             'agent_id' => 'nullable|exists:agents,id',
@@ -203,7 +209,9 @@ class VisitController extends Controller
             'agent_ids' => 'nullable|array',
             'agent_ids.*' => 'integer|exists:agents,id',
             'exam_items' => 'nullable|array',
-            'exam_items.*.service_id' => 'required|exists:services,id',
+            'exam_items.*.designation_mode' => 'nullable|in:service,libre',
+            'exam_items.*.service_id' => 'nullable|required_if:exam_items.*.designation_mode,service|exists:services,id',
+            'exam_items.*.description' => 'required|string|max:255',
             'exam_items.*.quantity' => 'required|numeric|min:0.01',
             'exam_items.*.unit_price' => 'required|numeric|min:0',
             'exam_items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
@@ -214,6 +222,44 @@ class VisitController extends Controller
             'exam_items.*.valeur_limite' => 'nullable|string|max:255',
             'exam_items.*.est_conforme' => 'nullable|boolean',
         ]);
+    }
+
+    /**
+     * Compatibilité avec les anciens formulaires/API : une ligne sans mode est une ligne
+     * « service », et sa désignation est initialisée avec le nom du service catalogue.
+     * En mode libre, aucun service n'est requis mais la désignation reste obligatoire.
+     */
+    protected function normalizeExamItems(Request $request): void
+    {
+        $items = $request->input('exam_items');
+
+        if (!is_array($items)) {
+            return;
+        }
+
+        foreach ($items as &$item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $serviceId = $item['service_id'] ?? null;
+            $mode = $item['designation_mode'] ?? (empty($serviceId) ? 'libre' : 'service');
+            $mode = in_array($mode, ['service', 'libre'], true) ? $mode : 'service';
+            $item['designation_mode'] = $mode;
+
+            if (empty(trim((string) ($item['description'] ?? '')))) {
+                $item['description'] = $mode === 'service' && $serviceId
+                    ? (Service::find($serviceId)?->name ?? '')
+                    : '';
+            }
+
+            if ($mode === 'libre') {
+                $item['service_id'] = null;
+            }
+        }
+        unset($item);
+
+        $request->merge(['exam_items' => $items]);
     }
 
     protected function normalizeDiscount(array &$validated): void
@@ -256,6 +302,10 @@ class VisitController extends Controller
     protected function syncExamLines(Visit $visit, array $examItems): void
     {
         if (!$examItems) {
+            if ($visit->exists) {
+                $visit->examLines()->delete();
+            }
+
             return;
         }
 
@@ -268,8 +318,11 @@ class VisitController extends Controller
                 $estConforme = filter_var($estConforme, FILTER_VALIDATE_BOOLEAN);
             }
 
+            $designationMode = $item['designation_mode'] ?? ($item['service_id'] ? 'service' : 'libre');
+
             return [
-                'service_id' => $item['service_id'],
+                'service_id' => $designationMode === 'libre' ? null : ($item['service_id'] ?? null),
+                'description' => $item['description'],
                 'quantity' => $item['quantity'],
                 'unit_price' => $item['unit_price'],
                 'discount_type' => $item['discount_type'] ?? 'aucun',
@@ -279,7 +332,7 @@ class VisitController extends Controller
                 'unite_mesure' => $item['unite_mesure'] ?? null,
                 'valeur_limite' => $item['valeur_limite'] ?? null,
                 'est_conforme' => $estConforme,
-                'item_type' => 'service',
+                'item_type' => $designationMode === 'libre' ? 'libre' : 'service',
             ];
         }, array_values($examItems));
 

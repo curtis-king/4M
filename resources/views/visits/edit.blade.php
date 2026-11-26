@@ -1,11 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Modifier la visite du {{ $visit->visit_date->format('d/m/Y') }}</h2>
+        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Modifier la prestation du {{ $visit->visit_date->format('d/m/Y') }}</h2>
     </x-slot>
 
     @php
         $editRows = $visit->examLines->map(fn ($l) => [
             'service_id' => (string) $l->service_id,
+            'designation_mode' => $l->service_id ? 'service' : 'libre',
+            'description' => $l->designation,
             'quantity' => (string) ($l->quantity ?: 1),
             'unit_price' => (string) ($l->unit_price ?? $l->service?->price ?? 0),
             'discount_type' => $l->discount_type,
@@ -26,11 +28,11 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <form method="POST" action="{{ route('visits.update', $visit) }}" x-data="visitForm()" class="p-6 space-y-6">
                     @csrf @method('PUT')
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                             <label for="client_id" class="block text-sm font-medium text-gray-700">Société / Assuré *</label>
                             <div class="relative mt-1" x-data="{ open: false }" @click.away="open = false">
@@ -111,12 +113,12 @@
                             <p class="mt-1 text-xs text-gray-400">Facultatif — à renseigner uniquement si la personne n'existe pas dans la liste.</p>
                         </div>
                         <div>
-                            <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la visite</label>
+                            <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la prestation</label>
                             <input type="text" name="objet" id="objet" value="{{ old('objet', $visit->objet) }}" placeholder="Ex : Bilan annuel"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
                         <div>
-                            <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de visite *</label>
+                            <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de la prestation *</label>
                             <input type="date" name="visit_date" value="{{ old('visit_date', $visit->visit_date->format('Y-m-d')) }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
@@ -145,29 +147,20 @@
                                 Contrôle alimentaire
                             </label>
                         </div>
-                        <div class="space-y-2 mb-2">
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                </div>
-                                <input type="text" x-model="prestationSearch"
-                                    placeholder="Rechercher une prestation (nom ou code)..."
-                                    class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
-                            </div>
-                            <div class="flex flex-wrap gap-2">
-                                <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
-                                    <button type="button" @click="catFilter = f.key"
-                                        :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                        class="text-xs font-medium px-3 py-1.5 rounded-full transition"
-                                        x-text="f.label"></button>
-                                </template>
-                            </div>
+                        <div class="flex flex-wrap gap-2 mb-2">
+                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                                <button type="button" @click="catFilter = f.key"
+                                    :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                    class="text-xs font-medium px-3 py-1.5 rounded-full transition"
+                                    x-text="f.label"></button>
+                            </template>
                         </div>
-                        <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                        <div class="overflow-visible border border-gray-200 rounded-lg">
                             <table class="min-w-full divide-y divide-gray-200 text-sm">
                                 <thead class="bg-gray-50">
                                     <tr>
-                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Prestation</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Désignation</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase w-56">Désignation / ticket *</th>
                                         <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-20">Qté</th>
                                         <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-28">Prix unit.</th>
                                         <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-24">Remise %</th>
@@ -178,19 +171,35 @@
                                 <tbody class="divide-y divide-gray-200">
                                     <template x-for="(row, i) in rows" :key="i">
                                         <tr>
-                                            <td class="px-3 py-2">
-                                                <select x-model="row.service_id" @change="row.unit_price = priceOf(row.service_id)"
-                                                    :name="'exam_items[' + i + '][service_id]'"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
-                                                    <option value="">— Prestation —</option>
-                                                    <template x-for="(opts, label) in serviceGroups" :key="label">
-                                                        <optgroup :label="label">
-                                                            <template x-for="s in opts" :key="s.id">
-                                                                <option :value="s.id" x-text="(s.code ? s.code + ' — ' : '') + s.name"></option>
-                                                            </template>
-                                                        </optgroup>
-                                                    </template>
-                                                </select>
+                                            <td class="px-3 py-2 align-top">
+                                                <label class="block text-xs font-medium text-gray-500 mb-1">Mode de désignation</label>
+                                                <div class="flex gap-1 mb-2">
+                                                    <button type="button" @click="setRowMode(i, 'service')"
+                                                        :class="row.designation_mode === 'service' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                        class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Service du catalogue</button>
+                                                    <button type="button" @click="setRowMode(i, 'libre')"
+                                                        :class="row.designation_mode === 'libre' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                        class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Désignation libre</button>
+                                                </div>
+                                                <div x-show="row.designation_mode === 'service'">
+                                                    @include('components.service-picker-field', [
+                                                        'itemVar' => 'row',
+                                                        'itemIndex' => 'i',
+                                                        'serviceName' => "'exam_items[' + i + '][service_id]'",
+                                                    ])
+                                                </div>
+                                                <p x-show="row.designation_mode === 'libre'" class="text-[11px] text-gray-500">
+                                                    Saisissez un libellé ou un numéro de ticket.
+                                                </p>
+                                            </td>
+                                            <td class="px-3 py-2 align-top">
+                                                <label class="block text-xs font-medium text-gray-500 mb-1"
+                                                    x-text="row.designation_mode === 'libre' ? 'Désignation / numéro de ticket *' : 'Désignation *'"></label>
+                                                <input type="text" x-model="row.description" required
+                                                    :name="'exam_items[' + i + '][description]'"
+                                                    :placeholder="row.designation_mode === 'libre' ? 'Ex. Ticket 12345' : 'Description de la prestation'"
+                                                    class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                                <input type="hidden" :name="'exam_items[' + i + '][designation_mode]'" :value="row.designation_mode">
                                             </td>
                                             <td class="px-3 py-2">
                                                 <input type="number" step="0.01" min="0.01" x-model.number="row.quantity"
@@ -216,7 +225,7 @@
                                         </tr>
                                         <template x-if="isAlimentaire">
                                             <tr class="bg-emerald-50/50">
-                                                <td colspan="6" class="px-3 py-2">
+                                                <td colspan="7" class="px-3 py-2">
                                                     <div class="flex flex-wrap items-center gap-3 text-xs">
                                                         <input type="text" :name="'exam_items[' + i + '][resultat_valeur]'" x-model="row.resultat_valeur"
                                                             placeholder="Résultat" class="w-32 rounded-lg border-gray-300 shadow-sm text-sm">
@@ -236,7 +245,7 @@
                                         </template>
                                     </template>
                                     <tr x-show="!rows.length">
-                                        <td colspan="6" class="px-3 py-6 text-center text-gray-400 text-sm">Aucune prestation ajoutée.</td>
+                                        <td colspan="7" class="px-3 py-6 text-center text-gray-400 text-sm">Aucune prestation ajoutée.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -355,6 +364,8 @@
                         <a href="{{ route('visits.show', $visit) }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
                         <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Mettre à jour</button>
                     </div>
+
+                    @include('components.service-picker-modal')
                 </form>
             </div>
         </div>
@@ -373,13 +384,20 @@
                     : []).map(c => ({ id: c.id, insurer: c.insurer ? c.insurer.name : 'Assureur', coverage_rate: c.coverage_rate, is_active: c.is_active })),
                 agents: @json($agents),
                 agentSearch: '',
-                services: @json($serviceOptions),
-                prestationSearch: '',
                 catFilter: 'tous',
                 rows: @json(old('exam_items', $editRows)),
                 globalDiscount: @json((float) old('discount_value', $visit->discount_value)),
                 isAlimentaire: @json(old('produit_alimentaire') || old('numero_lot') || old('statut_resultat') || $visit->is_controle_alimentaire),
                 coverageRate: 0,
+
+                ...servicePickerMixin(
+                    @json($serviceOptions),
+                    '{{ route('services.options') }}',
+                    '{{ route('services.quick-update', '__ID__') }}',
+                    '{{ route('services.edit', '__ID__') }}',
+                    '{{ csrf_token() }}',
+                    { collection: 'rows' }
+                ),
 
                 get coverage() {
                     return this.contracts.find(c => String(c.id) === String(this.selectedContractId)) || null;
@@ -401,9 +419,12 @@
                     );
                 },
 
-                get filteredServices() {
-                    const q = (this.prestationSearch || '').toLowerCase().trim();
-                    return this.services.filter(s => {
+                servicesFor(row) {
+                    const q = ((row && row.service_search) || '').toLowerCase().trim();
+                    const selectedId = row ? String(row.service_id || '') : '';
+                    return this.serviceOptions.filter(s => {
+                        const isSelected = selectedId && String(s.id) === selectedId;
+                        if (isSelected) return true;
                         if (this.catFilter === 'medical' && s.is_alimentaire) return false;
                         if (this.catFilter === 'alimentaire' && !s.is_alimentaire) return false;
                         if (q && !(s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q))) return false;
@@ -411,8 +432,8 @@
                     });
                 },
 
-                get serviceGroups() {
-                    return this.filteredServices.reduce((acc, s) => {
+                serviceGroupsFor(row) {
+                    return this.servicesFor(row).reduce((acc, s) => {
                         (acc[s.category_name] = acc[s.category_name] || []).push(s);
                         return acc;
                     }, {});
@@ -425,8 +446,38 @@
                 },
 
                 priceOf(id) {
-                    const s = this.services.find(s => String(s.id) === String(id));
+                    const s = this.serviceOptions.find(s => String(s.id) === String(id));
                     return s ? s.price : 0;
+                },
+
+                onServiceChange(index) {
+                    const row = this.rows[index];
+                    if (!row) return;
+                    row.designation_mode = 'service';
+                    row.unit_price = this.priceOf(row.service_id);
+                    const service = this.selectedServiceFor(row);
+                    if (service) row.description = service.name;
+                },
+
+                setRowMode(index, mode) {
+                    const row = this.rows[index];
+                    if (!row) return;
+                    row.designation_mode = mode;
+                    if (mode === 'libre') {
+                        const currentService = this.selectedServiceFor(row);
+                        if (currentService && row.description === currentService.name) row.description = '';
+                        row.service_id = '';
+                        row.service_search = '';
+                        row.service_picker_open = false;
+                    } else {
+                        const service = this.selectedServiceFor(row);
+                        if (service) row.description = service.name;
+                    }
+                },
+
+                // Le bouton « Personnalisé (sans service) » du sélecteur bascule en désignation libre.
+                clearService(index) {
+                    this.setRowMode(index, 'libre');
                 },
 
                 lineTotal(row) {
@@ -461,7 +512,8 @@
                 },
 
                 addRow() {
-                    this.rows.push({ service_id: '', quantity: '1', unit_price: '', discount_type: 'pourcentage', discount_value: '0',
+                    this.rows.push({ service_id: '', service_search: '', designation_mode: 'service', description: '',
+                        quantity: '1', unit_price: '', discount_type: 'pourcentage', discount_value: '0',
                         resultat_valeur: '', unite_mesure: '', valeur_limite: '', est_conforme: '' });
                 },
 
@@ -491,6 +543,10 @@
                 },
 
                 init() {
+                    this.initServicePicker();
+                    this.rows = (this.rows || []).map(r => ({
+                        service_search: '', designation_mode: 'service', description: '', ...r,
+                    }));
                     this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
                     this.$watch('selectedContractId', () => {
                         this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;

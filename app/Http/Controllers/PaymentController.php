@@ -7,6 +7,8 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
@@ -67,17 +69,15 @@ class PaymentController extends Controller
             ->map(fn ($row) => ['nb' => $row->nb, 'total' => (float) $row->total])
             ->all();
 
-        $monthly = $query->clone()
-            ->selectRaw("DATE_FORMAT(payment_date, '%Y-%m') as month, SUM(amount) as total")
-            ->groupBy('month')
-            ->orderBy('month')
-            ->get();
+        $monthlyData = $query->clone()
+            ->get(['payment_date', 'amount'])
+            ->groupBy(fn ($payment) => $payment->payment_date->format('Y-m'))
+            ->sortKeys()
+            ->mapWithKeys(function ($group, $month) {
+                $label = Carbon::createFromFormat('Y-m', $month)->locale('fr')->isoFormat('MMM YYYY');
 
-        $monthlyData = $monthly->mapWithKeys(function ($row) {
-            $label = Carbon::createFromFormat('Y-m', $row->month)->locale('fr')->isoFormat('MMM YYYY');
-
-            return [$label => (float) $row->total];
-        });
+                return [$label => (float) $group->sum('amount')];
+            });
 
         $clients = Client::orderBy('name')->get(['id', 'name']);
 
@@ -145,13 +145,20 @@ class PaymentController extends Controller
         ));
     }
 
-    public function store(Request $request, Invoice $invoice)
+        public function store(Request $request, Invoice $invoice)
     {
-        $amount = str_replace([' ', "\u{00A0}"], '', trim((string) $request->input('amount')));
+        // Normalisation du montant saisi
+        $amount = str_replace(
+            [' ', "\u{00A0}"],
+            '',
+            trim((string) $request->input('amount'))
+        );
+
         if (str_contains($amount, ',')) {
             $amount = str_replace('.', '', $amount);
             $amount = str_replace(',', '.', $amount);
         }
+
         $request->merge(['amount' => $amount]);
 
         $validated = $request->validate([
@@ -163,25 +170,86 @@ class PaymentController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $invoice->load('payments');
-        $remaining = $validated['payer'] === 'assurance' ? $invoice->insuranceRemaining : $invoice->patientRemaining;
+        DB::transaction(function () use ($invoice, $validated) {
 
-        if ($validated['amount'] > $remaining + 0.01) {
-            $label = $validated['payer'] === 'assurance' ? "la part assurance" : "la part patient (ticket modérateur)";
+            // Verrouiller la facture pour éviter les paiements concurrents
+            $invoice = Invoice::whereKey($invoice->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            return back()->withErrors([
-                'amount' => "Ce montant dépasse {$label} restant à payer sur cette facture (".number_format($remaining, 0, ',', ' ')." FCFA restants).",
-            ])->withInput();
-        }
+            if (in_array($invoice->status, ['brouillon', 'annulee'])) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Cette facture ne peut pas recevoir de paiement.',
+                ]);
+            }
 
-        $invoice->payments()->create($validated);
+            $invoice->load('payments');
 
-        return back()->with('success', 'Paiement enregistré.');
+            // Vérifier le reste dû pour le payeur concerné
+            $remaining = $validated['payer'] === 'assurance'
+                ? (float) $invoice->insuranceRemaining
+                : (float) $invoice->patientRemaining;
+
+            if ($validated['amount'] > $remaining + 0.01) {
+                $label = $validated['payer'] === 'assurance'
+                    ? 'la part assurance'
+                    : 'la part patient';
+
+                throw ValidationException::withMessages([
+                    'amount' => "Le montant dépasse {$label} restant : "
+                        . number_format($remaining, 0, ',', ' ')
+                        . ' FCFA.',
+                ]);
+            }
+
+            // Enregistrer le paiement
+            $invoice->payments()->create($validated);
+
+            // Recalculer le montant total payé
+            $paidAmount = (float) $invoice->payments()->sum('amount');
+
+            $invoice->paid_amount = $paidAmount;
+
+            // Actualiser le statut
+            if ($paidAmount >= (float) $invoice->total - 0.01) {
+                $invoice->status = 'payee';
+                $invoice->payment_status = 'payee';
+            } elseif ($paidAmount > 0) {
+                $invoice->status = 'partiel';
+                $invoice->payment_status = 'acompte';
+            } else {
+                $invoice->payment_status = 'a_credit';
+            }
+
+            $invoice->save();
+        });
+
+        return back()->with('success', 'Paiement enregistré avec succès.');
     }
 
     public function destroy(Invoice $invoice, Payment $payment)
     {
         $payment->delete();
+
+        // Recalculer le montant réglé pour que l'état (payée / partielle / impayée) reste exact.
+        $paidAmount = (float) $invoice->payments()->sum('amount');
+
+        $invoice->paid_amount = $paidAmount;
+
+        if ($paidAmount >= (float) $invoice->total - 0.01 && (float) $invoice->total > 0) {
+            $invoice->status = 'payee';
+            $invoice->payment_status = 'payee';
+        } elseif ($paidAmount > 0) {
+            $invoice->status = 'partiel';
+            $invoice->payment_status = 'acompte';
+        } elseif (in_array($invoice->status, ['payee', 'partiel'])) {
+            $invoice->status = 'envoyee';
+            $invoice->payment_status = 'a_credit';
+        } else {
+            $invoice->payment_status = 'a_credit';
+        }
+
+        $invoice->save();
 
         return back()->with('success', 'Paiement supprimé.');
     }

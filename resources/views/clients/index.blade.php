@@ -54,7 +54,6 @@
                         <form method="GET" x-ref="filterForm" class="flex gap-2 items-center">
                             <input type="hidden" name="type" x-ref="filterType" value="{{ request('type') }}">
                             <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher..."
-                                @input.debounce.400ms="$refs.filterForm.submit()"
                                 class="border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500 w-64">
                             <button type="submit" class="text-gray-500 hover:text-gray-700 text-sm">OK</button>
                             @if (request()->hasAny(['search', 'type']))

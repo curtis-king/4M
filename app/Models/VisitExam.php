@@ -12,6 +12,7 @@ class VisitExam extends Model
     protected $fillable = [
         'visit_id',
         'service_id',
+        'description',
         'result',
         'resultat_valeur',
         'unite_mesure',
@@ -51,6 +52,14 @@ class VisitExam extends Model
     public function getIsAlimentaireAttribute(): bool
     {
         return (bool) ($this->service?->is_alimentaire ?? false);
+    }
+
+    /**
+     * Libellé affiché pour la ligne : désignation libre ou nom du service.
+     */
+    public function getDesignationAttribute(): string
+    {
+        return trim((string) ($this->description ?: ($this->service?->name ?? '')));
     }
 
     public function getEffectivePriceAttribute(): float

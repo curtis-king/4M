@@ -17,6 +17,9 @@ class Devis extends Model
         'due_date',
         'status',
         'currency',
+        'subject',
+        'sample_nature',
+        'company_site',
         'subtotal',
         'tax_rate',
         'tax_amount',
@@ -108,6 +111,7 @@ class Devis extends Model
             $discountAmount = $this->discount_value;
         }
 
+        $discountAmount = max(0, min($discountAmount, $subtotal));
         $afterDiscount = $subtotal - $discountAmount;
         $taxAmount = $afterDiscount * ($this->tax_rate / 100);
         $total = $afterDiscount + $taxAmount;
@@ -130,5 +134,59 @@ class Devis extends Model
             'converti' => 'bg-purple-100 text-purple-800',
             default => 'bg-gray-100 text-gray-800',
         };
+    }
+
+    public function getStatusDotAttribute(): string
+    {
+        return match ($this->status) {
+            'brouillon' => 'bg-gray-400',
+            'envoye' => 'bg-blue-500',
+            'accepte' => 'bg-green-500',
+            'refuse' => 'bg-red-500',
+            'converti' => 'bg-purple-500',
+            default => 'bg-gray-400',
+        };
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'brouillon' => 'Brouillon',
+            'envoye' => 'Envoyé',
+            'accepte' => 'Accepté',
+            'refuse' => 'Refusé',
+            'converti' => 'Converti en facture',
+            default => ucfirst($this->status),
+        };
+    }
+
+    public function getWorkflowStepsAttribute(): array
+    {
+        $steps = [
+            ['key' => 'brouillon', 'label' => 'Brouillon'],
+            ['key' => 'envoye', 'label' => 'Envoyé'],
+            ['key' => 'accepte', 'label' => 'Accepté'],
+            ['key' => 'converti', 'label' => 'Converti'],
+        ];
+
+        $current = $this->status === 'refuse' ? 'refuse' : $this->status;
+        $reach = array_search($current, array_column($steps, 'key'), true) ?: -1;
+
+        foreach ($steps as $i => $step) {
+            $steps[$i]['state'] = $i < $reach ? 'done' : ($i === $reach ? 'current' : 'pending');
+        }
+
+        return $steps;
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->whereNotIn('status', ['refuse']);
+    }
+
+    public function scopeExpired($query)
+    {
+        return $query->where('due_date', '<', now())
+            ->whereNotIn('status', ['converti', 'refuse']);
     }
 }

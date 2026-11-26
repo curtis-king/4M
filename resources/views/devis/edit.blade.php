@@ -101,6 +101,34 @@
                     </div>
                 </div>
 
+                {{-- Objet et informations de prélèvement --}}
+                <div class="bg-white shadow-card rounded-2xl p-6">
+                    <div class="flex items-baseline justify-between gap-4 mb-3">
+                        <h3 class="text-lg font-semibold text-gray-800">Objet et informations de prélèvement</h3>
+                        <span class="text-xs text-gray-400">Reprises dans l'en-tête du devis</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label for="subject" class="block text-sm font-medium text-gray-700">Objet</label>
+                            <input type="text" name="subject" id="subject" value="{{ old('subject', $devis->subject) }}"
+                                placeholder="Ex. Analyse microbiologique"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        </div>
+                        <div>
+                            <label for="sample_nature" class="block text-sm font-medium text-gray-700">Nature des échantillons</label>
+                            <input type="text" name="sample_nature" id="sample_nature" value="{{ old('sample_nature', $devis->sample_nature) }}"
+                                placeholder="Ex. Eau, aliment, surface..."
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        </div>
+                        <div>
+                            <label for="company_site" class="block text-sm font-medium text-gray-700">Site de l'entreprise</label>
+                            <input type="text" name="company_site" id="company_site" value="{{ old('company_site', $devis->company_site) }}"
+                                placeholder="Ex. Usine Bonabéri, siège... (facultatif)"
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Lignes de devis --}}
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <div class="flex justify-between items-center mb-4">
@@ -110,23 +138,13 @@
                         </button>
                     </div>
 
-                    <div class="space-y-2 mb-4">
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            </div>
-                            <input type="text" x-model="prestationSearch"
-                                placeholder="Rechercher une prestation (nom ou code)..."
-                                class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
-                                <button type="button" @click="catFilter = f.key"
-                                    :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                    class="text-xs font-medium px-3 py-1.5 rounded-full transition"
-                                    x-text="f.label"></button>
-                            </template>
-                        </div>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                            <button type="button" @click="catFilter = f.key"
+                                :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="text-xs font-medium px-3 py-1.5 rounded-full transition"
+                                x-text="f.label"></button>
+                        </template>
                     </div>
 
                     <div class="space-y-3">
@@ -137,18 +155,7 @@
 
                                 <div class="grid grid-cols-12 gap-3">
                                     <div class="col-span-12 md:col-span-3">
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">Service</label>
-                                        <select x-model="item.service_id" @change="onServiceChange(index)"
-                                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                            <option value="">— Personnalisé —</option>
-                                            <template x-for="(opts, label) in serviceGroups" :key="label">
-                                                <optgroup :label="label">
-                                                    <template x-for="s in opts" :key="s.id">
-                                                        <option :value="s.id" x-text="(s.code ? s.code + ' — ' : '') + s.name + ' — ' + formatNumber(s.price) + ' FCFA'"></option>
-                                                    </template>
-                                                </optgroup>
-                                            </template>
-                                        </select>
+                                        @include('components.service-picker-field', ['itemIndex' => 'index'])
                                     </div>
                                     <div class="col-span-12 md:col-span-3">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Description *</label>
@@ -172,7 +179,7 @@
                                     </div>
                                     <div class="col-span-3 md:col-span-2">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Prix unit. HT</label>
-                                        <input type="number" x-model.number="item.unit_price" min="0" step="100"
+                                        <input type="number" x-model.number="item.unit_price" min="0" step="0.01"
                                             @input="calcLine(index)"
                                             class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
                                     </div>
@@ -187,7 +194,8 @@
                                     </div>
                                     <div class="col-span-3 md:col-span-1">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Val. remise</label>
-                                        <input type="number" x-model.number="item.discount_value" min="0" step="100"
+                                        <input type="number" x-model.number="item.discount_value" min="0" step="0.01"
+                                            :max="item.discount_type === 'pourcentage' ? 100 : null"
                                             @input="calcLine(index)"
                                             class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
                                     </div>
@@ -213,7 +221,8 @@
                                     <option value="pourcentage">Pourcentage (%)</option>
                                     <option value="montant">Montant (FCFA)</option>
                                 </select>
-                                <input type="number" x-model.number="discount_value" min="0" step="100"
+                                <input type="number" x-model.number="discount_value" min="0" step="0.01"
+                                    :max="discount_type === 'pourcentage' ? 100 : null"
                                     :disabled="discount_type === 'aucun'"
                                     class="w-32 rounded-lg border-gray-300 shadow-sm text-sm text-right">
                             </div>
@@ -262,6 +271,7 @@
                         Mettre à jour
                     </button>
                 </div>
+            @include('components.service-picker-modal')
             </form>
         </div>
     </div>
@@ -275,8 +285,13 @@
                 isWalkIn: {{ $devis->client_id ? 'false' : 'true' }},
                 walkInName: '{{ $devis->walk_in_name }}',
                 agents: @json($selectedClient->agents ?? []),
-                serviceOptions: @json($serviceOptions),
-                prestationSearch: '',
+                ...servicePickerMixin(
+                    @json($serviceOptions),
+                    '{{ route('services.options') }}',
+                    '{{ route('services.quick-update', '__ID__') }}',
+                    '{{ route('services.edit', '__ID__') }}',
+                    '{{ csrf_token() }}'
+                ),
                 catFilter: 'tous',
                 items: @json($devis->items),
                 discount_type: '{{ $devis->discount_type }}',
@@ -290,9 +305,12 @@
                         c.name.toLowerCase().includes(q) || (c.display_type || '').toLowerCase().includes(q)
                     );
                 },
-                get filteredServices() {
-                    const q = (this.prestationSearch || '').toLowerCase().trim();
+                servicesFor(item) {
+                    const q = ((item && item.service_search) || '').toLowerCase().trim();
+                    const selectedId = item ? String(item.service_id || '') : '';
                     return this.serviceOptions.filter(s => {
+                        const isSelected = selectedId && String(s.id) === selectedId;
+                        if (isSelected) return true;
                         if (this.catFilter === 'medical' && s.is_alimentaire) return false;
                         if (this.catFilter === 'alimentaire' && !s.is_alimentaire) return false;
                         if (q && !(s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q))) return false;
@@ -300,8 +318,8 @@
                     });
                 },
 
-                get serviceGroups() {
-                    return this.filteredServices.reduce((acc, s) => {
+                serviceGroupsFor(item) {
+                    return this.servicesFor(item).reduce((acc, s) => {
                         (acc[s.category_name] = acc[s.category_name] || []).push(s);
                         return acc;
                     }, {});
@@ -327,7 +345,7 @@
                 },
 
                 addItem() {
-                    this.items.push({ service_id: '', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0 });
+                    this.items.push({ service_id: '', service_search: '', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0 });
                 },
                 removeItem(index) {
                     this.items.splice(index, 1);
@@ -360,6 +378,10 @@
                 },
                 formatNumber(n) {
                     return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n || 0);
+                },
+                init() {
+                    this.items = (this.items || []).map(i => ({ service_search: '', ...i }));
+                    this.initServicePicker();
                 },
             }
         }

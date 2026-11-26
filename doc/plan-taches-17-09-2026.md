@@ -144,7 +144,7 @@ et `contact_phone` idem en nullable.
 | Assureurs | `insurers/*` | phone, email, taux | `string` | 5.1 / 5.2 |
 | Facture | `invoices/create|edit.blade.php` | quantités, prix, taxes, remises, dates | `numeric`, `integer` | 5.3 / 5.4 |
 | Paiement | `invoices/show|payments` | amount | — | 5.3 |
-| Visites | `visits/create|edit.blade.php` | dates, nombres | — | 5.3 / 5.4 |
+| Prestations de services | `visits/create|edit.blade.php` | dates, nombres | — | 5.3 / 5.4 |
 | Services/Réactifs | `services/*`, `reagents/*` | prix, quantités | — | 5.3 |
 
 **Vérif** : soumettre un formulaire client avec « abc » dans téléphone → erreur affichée côté serveur ET blocage frontend ; messages d'erreur en français (`withErrors` déjà gérées via `<x-input-error>`).

@@ -76,7 +76,7 @@ class InsurerController extends Controller
             'mode' => 'required|in:existing,new',
             'client_id' => ['nullable', Rule::exists('clients', 'id')->whereIn('type', ['particulier', 'entreprise'])],
             'new_name' => 'nullable|string|max:255',
-            'new_phone' => 'nullable|string|max:20',
+            'new_phone' => 'nullable|required_if:mode,new|string|max:20',
             'coverage_rate' => 'required|numeric|min:0|max:100',
             'is_active' => 'boolean',
         ]);

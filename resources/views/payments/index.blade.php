@@ -1,10 +1,17 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex justify-between items-center gap-3 flex-wrap">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Paiements</h2>
-            <a href="{{ route('invoices.index') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                Factures
-            </a>
+            <div class="flex items-center gap-2">
+                @can('export financial data')
+                <a href="{{ route('finance.exports') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    Export Sage
+                </a>
+                @endcan
+                <a href="{{ route('invoices.index') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    Factures
+                </a>
+            </div>
         </div>
     </x-slot>
 
@@ -86,7 +93,6 @@
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex flex-wrap gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
-                            @input.debounce.400ms="$el.form.submit()"
                             class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         <input type="date" name="date_from" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
                         <input type="date" name="date_to" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
@@ -179,7 +185,7 @@
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
                                         @if ($invoice->is_statement)
-                                            <span class="ml-1 text-xs text-purple-600">Sommation</span>
+                                            <span class="ml-1 text-xs text-purple-600">Mensuelle</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $invoice->recipient_name }}</td>
@@ -235,7 +241,7 @@
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
                                         @if ($invoice->is_statement)
-                                            <span class="ml-1 text-xs text-purple-600">Sommation</span>
+                                            <span class="ml-1 text-xs text-purple-600">Mensuelle</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $invoice->recipient_name }}</td>

@@ -63,15 +63,11 @@ class StatementController extends Controller
             'subject' => 'nullable|string|max:255',
             'sample_nature' => 'nullable|string|max:255',
             'company_site' => 'nullable|string|max:255',
+            'preauthorization_code' => 'nullable|string|max:255',
+            'preauthorization_total' => 'nullable|numeric|min:0',
         ]);
 
         $discountValue = (float) $validated['discount_value'];
-
-        if ($discountValue > 0 && $discountValue < 10) {
-            return back()->withErrors([
-                'discount_value' => 'La remise minimale accordée aux assureurs est de 10 %. Saisissez 0 pour n\'accorder aucune remise.',
-            ])->withInput();
-        }
 
         $insurer = Insurer::findOrFail($validated['insurer_id']);
 
@@ -79,6 +75,8 @@ class StatementController extends Controller
             'subject' => $validated['subject'] ?? null,
             'sample_nature' => $validated['sample_nature'] ?? null,
             'company_site' => $validated['company_site'] ?? null,
+            'preauthorization_code' => $validated['preauthorization_code'] ?? null,
+            'preauthorization_total' => $validated['preauthorization_total'] ?? null,
         ];
 
         try {
@@ -95,6 +93,6 @@ class StatementController extends Controller
 
         return redirect()
             ->route('invoices.show', $invoice)
-            ->with('success', 'Facture de sommation générée avec succès.');
+            ->with('success', 'Facture mensuelle générée avec succès.');
     }
 }

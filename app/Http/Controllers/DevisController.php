@@ -43,7 +43,24 @@ class DevisController extends Controller
 
         $devis = $query->latest('date')->paginate(15);
 
-        return view('devis.index', compact('devis'));
+        $statusCounts = Devis::selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $statusCounts = collect([
+            'brouillon' => 0, 'envoye' => 0, 'accepte' => 0, 'refuse' => 0, 'converti' => 0,
+        ])->merge($statusCounts);
+
+        $stats = [
+            'total' => (float) Devis::sum('total'),
+            'totalEnCours' => (float) Devis::whereIn('status', ['brouillon', 'envoye'])->sum('total'),
+            'totalAcceptes' => (float) Devis::where('status', 'accepte')->sum('total'),
+            'totalConvertis' => (float) Devis::where('status', 'converti')->sum('total'),
+            'totalRefuses' => (float) Devis::where('status', 'refuse')->sum('total'),
+        ];
+
+        $clients = \App\Models\Client::orderBy('name')->get();
+
+        return view('devis.index', compact('devis', 'stats', 'statusCounts', 'clients'));
     }
 
     public function create(Request $request)
@@ -73,9 +90,12 @@ class DevisController extends Controller
             'date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:date',
             'currency' => 'required|in:XAF,USD',
+            'subject' => 'nullable|string|max:255',
+            'sample_nature' => 'nullable|string|max:255',
+            'company_site' => 'nullable|string|max:255',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'discount_type' => 'required|in:aucun,pourcentage,montant',
-            'discount_value' => 'required|numeric|min:0',
+            'discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.service_id' => 'nullable|exists:services,id',
@@ -84,7 +104,7 @@ class DevisController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
-            'items.*.discount_value' => 'required|numeric|min:0',
+            'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
         ]);
 
         $items = $validated['items'];
@@ -113,7 +133,7 @@ class DevisController extends Controller
 
     public function show(Devis $devis)
     {
-        $devis->load(['client', 'agent', 'items.service', 'creator', 'invoice']);
+        $devis->load(['client', 'agent', 'items.service.category', 'creator', 'invoice']);
 
         return view('devis.show', compact('devis'));
     }
@@ -149,9 +169,12 @@ class DevisController extends Controller
             'date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:date',
             'currency' => 'required|in:XAF,USD',
+            'subject' => 'nullable|string|max:255',
+            'sample_nature' => 'nullable|string|max:255',
+            'company_site' => 'nullable|string|max:255',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'discount_type' => 'required|in:aucun,pourcentage,montant',
-            'discount_value' => 'required|numeric|min:0',
+            'discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.service_id' => 'nullable|exists:services,id',
@@ -160,7 +183,7 @@ class DevisController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
-            'items.*.discount_value' => 'required|numeric|min:0',
+            'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
         ]);
 
         $items = $validated['items'];
@@ -200,20 +223,37 @@ class DevisController extends Controller
     public function updateStatus(Request $request, Devis $devis)
     {
         $request->validate([
-            'status' => 'required|in:brouillon,envoye,accepte,refuse,converti',
+            'status' => 'required|in:brouillon,envoye,accepte,refuse',
         ]);
+
+        $allowed = match ($devis->status) {
+            'brouillon' => ['brouillon', 'envoye', 'refuse'],
+            'envoye' => ['envoye', 'accepte', 'refuse', 'brouillon'],
+            'accepte' => ['accepte', 'refuse'],
+            'refuse' => ['refuse', 'brouillon'],
+            'converti' => ['converti'],
+            default => [],
+        };
+
+        if (!in_array($request->status, $allowed, true)) {
+            return back()->with('error', 'Transition de statut non autorisée.');
+        }
 
         $devis->update(['status' => $request->status]);
 
         return back()->with('success', 'Statut mis à jour.');
     }
 
-    public function print(Devis $devis)
+    public function print(Request $request, Devis $devis)
     {
-        $devis->load(['client', 'agent', 'items.service', 'creator']);
+        $devis->load(['client', 'agent', 'items.service.category', 'creator']);
         $company = CompanySetting::instance();
 
-        return view('devis.print', compact('devis', 'company'));
+        return view('devis.print', [
+            'devis' => $devis,
+            'company' => $company,
+            'printIp' => $request->ip(),
+        ]);
     }
 
     public function convert(Devis $devis)
@@ -236,7 +276,11 @@ class DevisController extends Controller
                 'date' => $devis->date,
                 'due_date' => $devis->due_date,
                 'status' => 'brouillon',
+                'recipient_type' => $devis->client?->recipient_type ?? 'individual',
                 'currency' => $devis->currency,
+                'subject' => $devis->subject,
+                'sample_nature' => $devis->sample_nature,
+                'company_site' => $devis->company_site,
                 'subtotal' => $devis->subtotal,
                 'tax_rate' => $devis->tax_rate,
                 'tax_amount' => $devis->tax_amount,
@@ -282,13 +326,31 @@ class DevisController extends Controller
         return response()->json(['client' => $client]);
     }
 
-    protected function servicePayload($services): array
+    /**
+     * Empêche une remise en pourcentage supérieure à 100 % (global ou par ligne).
+     */
+    protected function percentDiscountRule(): \Closure
+    {
+        return function ($attribute, $value, $fail) {
+            $typePath = str_starts_with($attribute, 'items.')
+                ? str_replace('discount_value', 'discount_type', $attribute)
+                : 'discount_type';
+
+            if (request()->input($typePath) === 'pourcentage' && (float) $value > 100) {
+                $fail('La remise en pourcentage ne peut pas dépasser 100 %.');
+            }
+        };
+    }
+
+        protected function servicePayload($services): array
     {
         return $services->map(fn ($s) => [
             'id' => (string) $s->id,
             'name' => $s->name,
             'code' => $s->code,
             'price' => (float) $s->price,
+            'comptant' => (float) $s->comptant,
+            'credit' => (float) $s->credit,
             'category_id' => $s->category_id,
             'category_name' => $s->category?->name ?? 'Autres prestations',
             'is_alimentaire' => (bool) $s->is_alimentaire,

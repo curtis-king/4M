@@ -2,8 +2,8 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Facture de sommation</h2>
-                <p class="text-sm text-gray-500 mt-0.5">Génération de la facture mensuelle d'un assureur à partir des visites réalisées</p>
+                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Facture mensuelle</h2>
+                <p class="text-sm text-gray-500 mt-0.5">Génération de la facture mensuelle d'un assureur à partir des prestations réalisées</p>
             </div>
         </div>
     </x-slot>
@@ -71,8 +71,11 @@
                     <input type="hidden" name="insurer_id" :value="insurerId">
                     <input type="hidden" name="month" :value="month">
 
-                    {{-- Visites par agent --}}
+                    {{-- Prestations par agent --}}
                     <div class="space-y-4">
+                        <p class="text-xs text-gray-500">
+                            Les prestations réalisées sont toutes retenues, même lorsque le patient n'a pas encore versé d'avance (ticket modérateur).
+                        </p>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -89,7 +92,7 @@
                                 <div class="px-6 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 bg-gray-50">
                                     <div>
                                         <span class="text-sm font-semibold text-gray-800" x-text="agent.name"></span>
-                                        <span class="ml-2 text-xs text-gray-500" x-text="agent.visits.length + ' visite(s)'"></span>
+                                        <span class="ml-2 text-xs text-gray-500" x-text="agent.visits.length + ' prestation(s)'"></span>
                                     </div>
                                     <div class="flex items-center gap-3 text-xs text-gray-600">
                                         <span>Total : <strong x-text="fmt(agent.subtotal)"></strong> FCFA</span>
@@ -107,6 +110,7 @@
                                                 <th class="px-6 py-2 text-left text-xs font-medium text-gray-500 uppercase w-8"></th>
                                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
                                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Objet / prestation</th>
+                                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Avance patient</th>
                                                 <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Montant complet</th>
                                                 <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Couverture</th>
                                                 <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Part assureur</th>
@@ -123,6 +127,11 @@
                                                     <td class="px-4 py-2">
                                                         <div class="font-medium text-gray-900" x-text="v.objet"></div>
                                                         <div class="text-xs text-gray-400" x-text="v.assured_name"></div>
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right whitespace-nowrap">
+                                                        <div class="font-medium text-gray-700" x-text="fmt(v.patient_paid) + ' FCFA'"></div>
+                                                        <div class="text-xs" :class="v.patient_paid > 0 ? 'text-green-600' : 'text-amber-600'"
+                                                            x-text="v.patient_paid > 0 ? 'Avance reçue' : 'Aucune avance'"></div>
                                                     </td>
                                                     <td class="px-4 py-2 text-right text-gray-600" x-text="fmt(v.total)"></td>
                                                     <td class="px-4 py-2 text-right text-gray-600" x-text="v.coverage_rate + '%'"></td>
@@ -178,6 +187,28 @@
                         </div>
                     </div>
 
+                    {{-- Facture (nomenclature du client) --}}
+                    <div class="bg-white shadow-card rounded-2xl p-6">
+                        <div class="flex items-baseline justify-between gap-4 mb-3">
+                            <h4 class="text-sm font-semibold text-gray-700">Facture</h4>
+                            <span class="text-xs text-gray-400">Nomenclature propre au client · code de pré-autorisation</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="preauthorization_code" class="block text-sm font-medium text-gray-700">Code de pré-autorisation</label>
+                                <input type="text" name="preauthorization_code" id="preauthorization_code"
+                                    placeholder="Ex. numéro de facture transmis par le client"
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            </div>
+                            <div>
+                                <label for="preauthorization_total" class="block text-sm font-medium text-gray-700">Prix total (P.T)</label>
+                                <input type="number" step="0.01" min="0" name="preauthorization_total" id="preauthorization_total"
+                                    placeholder="Ex. 150000"
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Options & totaux --}}
                     <div class="bg-white shadow-card rounded-2xl p-6">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -191,12 +222,12 @@
                                 <input type="number" step="0.01" min="0" max="100" name="discount_value" id="discount_value"
                                     x-model.number="discountValue"
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                <p class="text-xs text-gray-400 mt-1">Remise minimale accordée aux assureurs : 10 %. Saisissez 0 pour aucune remise.</p>
+                                <p class="text-xs text-gray-400 mt-1">Remise libre. Saisissez 0 pour n'accorder aucune remise.</p>
                             </div>
                             <div class="flex justify-end items-end">
                                 <div class="w-full space-y-1 text-sm">
                                     <div class="flex justify-between">
-                                        <span class="text-gray-500">Montant complet (visites retenues) :</span>
+                                        <span class="text-gray-500">Montant complet (prestations retenues) :</span>
                                         <span class="font-medium" x-text="fmt(complet) + ' FCFA'"></span>
                                     </div>
                                     <div class="flex justify-between text-blue-600">
@@ -211,11 +242,11 @@
                                         <span class="font-semibold">Net à payer par l'assureur :</span>
                                         <span class="font-bold text-lg" x-text="fmt(netToPay) + ' FCFA'"></span>
                                     </div>
-                                    <p class="text-xs text-gray-400 mt-1" x-show="!count">Aucune visite sélectionnée.</p>
+                                    <p class="text-xs text-gray-400 mt-1" x-show="!count">Aucune prestation sélectionnée.</p>
                                     <button type="submit" :disabled="!count"
                                         :class="count ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-300 cursor-not-allowed'"
                                         class="w-full mt-2 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition">
-                                        Générer la facture (<span x-text="count"></span> visite(s))
+                                        Générer la facture (<span x-text="count"></span> prestation(s))
                                     </button>
                                 </div>
                             </div>
@@ -227,8 +258,8 @@
             <template x-if="companyId && agents.length === 0 && !loading">
                 <div class="bg-white shadow-card rounded-2xl px-5 py-8 text-center">
                     <p class="text-sm text-gray-600" x-text="companyId === 'all'
-                        ? 'Aucune visite réalisée et non encore facturée sur la période sélectionnée.'
-                        : 'Aucune visite réalisée et non encore facturée pour cette société sur la période sélectionnée.'"></p>
+                        ? 'Aucune prestation réalisée et non encore facturée sur la période sélectionnée.'
+                        : 'Aucune prestation réalisée et non encore facturée pour cette société sur la période sélectionnée.'"></p>
                 </div>
             </template>
 

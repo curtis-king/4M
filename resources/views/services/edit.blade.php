@@ -4,10 +4,24 @@
     </x-slot>
 
     <div class="py-6">
+        @if (request('from_picker') && request('updated'))
+            <div id="service-picker-done" class="hidden mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                Service enregistré. Le document d'origine est en cours de mise à jour…
+                <button type="button" onclick="window.close()" class="underline font-medium">Fermer cet onglet</button>
+            </div>
+        @elseif (request('from_picker'))
+            <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                Modification depuis un document : après l'enregistrement, cet onglet se fermera et le document sera actualisé automatiquement.
+            </div>
+        @endif
+
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <form method="POST" action="{{ route('services.update', $service) }}" class="p-6 space-y-6">
                     @csrf @method('PUT')
+                    @if (request('from_picker'))
+                        <input type="hidden" name="from_picker" value="1">
+                    @endif
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label for="category_id" class="block text-sm font-medium text-gray-700">Catégorie *</label>
@@ -42,7 +56,17 @@
                         </div>
                         <div>
                             <label for="price" class="block text-sm font-medium text-gray-700">Prix (FCFA) *</label>
-                            <input type="number" name="price" id="price" value="{{ old('price', $service->price) }}" min="0" step="100" required
+                            <input type="number" name="price" id="price" value="{{ old('price', $service->price) }}" min="0" required
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        </div>
+                        <div>
+                            <label for="comptant" class="block text-sm font-medium text-gray-700">Comptant (FCFA) *</label>
+                            <input type="number" name="comptant" id="comptant" value="{{ old('comptant', $service->comptant) }}" min="0" 
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        </div>
+                        <div>
+                            <label for="credit" class="block text-sm font-medium text-gray-700">Crédit (FCFA) *</label>
+                            <input type="number" name="credit" id="credit" value="{{ old('credit', $service->Crédit) }}" min="0" 
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
                         <div class="flex items-center">
@@ -67,3 +91,27 @@
         </div>
     </div>
 </x-app-layout>
+
+@if (request('from_picker') && request('updated'))
+    @php
+        $pickerPayload = \App\Support\ServiceOptions::payloadOne($service);
+    @endphp
+    <script>
+        (function () {
+            const payload = { type: 'service-updated', service: @json($pickerPayload), at: Date.now() };
+
+            if (window.opener && !window.opener.closed) {
+                try { window.opener.postMessage(payload, window.location.origin); } catch (e) {}
+            }
+            try { localStorage.setItem('4m:service-updated', JSON.stringify(payload)); } catch (e) {}
+
+            const banner = document.getElementById('service-picker-done');
+            if (banner) banner.classList.remove('hidden');
+
+            setTimeout(function () {
+                if (window.opener && !window.opener.closed) window.close();
+            }, 1500);
+        })();
+    </script>
+@endif
+

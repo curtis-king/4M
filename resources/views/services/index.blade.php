@@ -28,6 +28,8 @@
                         class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === 'alimentaire' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Contrôle alimentaire
                     </a>
+
+                    
                 </div>
 
                 <div class="p-6 border-b border-gray-200">
@@ -36,7 +38,6 @@
                             <input type="hidden" name="group" value="{{ $group }}">
                         @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher un examen..."
-                            @input.debounce.400ms="$el.form.submit()"
                             class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         <select name="category_id" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
                             <option value="">Toutes les catégories</option>
@@ -84,8 +85,11 @@
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code SFEC</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Prix (FCFA)</th>
+                                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Comptant</th>
+                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Crédit</th>
                                         <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                        
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white divide-y divide-gray-200">
@@ -95,6 +99,8 @@
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $service->code ?? '—' }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $service->classification_code ?? '—' }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">{{ number_format($service->price, 0, ',', ' ') }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">{{ number_format($service->comptant, 0, ',', ' ') }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">{{ number_format($service->credit, 0, ',', ' ') }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-center">
                                                 @if ($service->is_active)
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Actif</span>
@@ -123,7 +129,7 @@
             @if ($group === 'alimentaire')
                 <div class="mt-6 bg-white shadow-card rounded-2xl overflow-hidden">
                     <div class="px-6 py-4 border-b border-gray-200">
-                        <h3 class="font-semibold text-gray-800">Visites de contrôle alimentaire récentes</h3>
+                        <h3 class="font-semibold text-gray-800">Prestations de contrôle alimentaire récentes</h3>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
@@ -159,7 +165,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="px-6 py-12 text-center text-gray-500">Aucune visite de contrôle alimentaire enregistrée.</td>
+                                        <td colspan="7" class="px-6 py-12 text-center text-gray-500">Aucune prestation de contrôle alimentaire enregistrée.</td>
                                     </tr>
                                 @endforelse
                             </tbody>

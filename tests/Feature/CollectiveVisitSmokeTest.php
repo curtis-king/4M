@@ -153,7 +153,7 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->assertNotEmpty($sent);
         $payload = $sent[0][0]->data();
         $this->assertSame('business', $payload['recipient_type']);
-        $this->assertSame('0000000000000001', $payload['recipient_niu']);
+        $this->assertSame('M000000000000001', $payload['recipient_niu']);
     }
 
     public function test_controle_alimentaire_invoice_flow(): void
@@ -174,6 +174,7 @@ class CollectiveVisitSmokeTest extends TestCase
             'invoice_type' => 'controle_alimentaire',
             'date' => now()->format('Y-m-d'),
             'due_date' => now()->addDays(30)->format('Y-m-d'),
+            'payment_status' => 'a_credit',
             'items' => json_encode([[
                 'service_id' => $service->id,
                 'description' => $service->name,
@@ -192,7 +193,7 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->assertSame('Contrôle Alimentaire', $invoice->type_label);
 
         $this->actingAs($this->admin())->get(route('invoices.show', $invoice))->assertOk()->assertSee('Contrôle Alimentaire');
-        $this->actingAs($this->admin())->get(route('invoices.print', $invoice))->assertOk()->assertSee('FACTURE CONTRÔLE ALIMENTAIRE');
+        $this->actingAs($this->admin())->get(route('invoices.print', $invoice))->assertOk()->assertSee('FACTURE — CONTRÔLE ALIMENTAIRE');
         $this->actingAs($this->admin())->get(route('invoices.index'))->assertOk()->assertSee('Contrôle Alim.');
         $this->actingAs($this->admin())->get(route('invoices.index', ['controle_alimentaire' => 1]))->assertOk();
         $this->actingAs($this->admin())->get(route('invoices.create'))->assertOk();
@@ -206,7 +207,7 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->seed();
 
         $categories = \App\Models\ServiceCategory::ordered()->get();
-        $this->assertSame('Biochimie', $categories->first()->name);
+        $this->assertSame('Biomedicale', $categories->first()->name);
         $this->assertSame('Nutrition et Composition', $categories->last()->name);
         $this->assertTrue($categories->firstWhere('name', 'Microbiologie Alimentaire')->is_alimentaire);
         $this->assertFalse($categories->firstWhere('name', 'Hématologie')->is_alimentaire);
@@ -222,7 +223,7 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->actingAs($this->admin())->get(route('services.index', ['group' => 'medical']))->assertOk();
         $this->actingAs($this->admin())->get(route('services.index', ['group' => 'alimentaire']))
             ->assertOk()
-            ->assertSee('Visites de contrôle alimentaire récentes')
+            ->assertSee('Prestations de contrôle alimentaire récentes')
             ->assertSee('Microbiologie Alimentaire');
         $this->actingAs($this->admin())->get(route('services.create'))->assertOk();
     }

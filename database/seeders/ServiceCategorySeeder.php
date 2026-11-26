@@ -10,7 +10,7 @@ class ServiceCategorySeeder extends Seeder
     public function run(): void
     {
         $categories = [
-            ['name' => 'Biochimie', 'description' => 'Analyses biochimiques sanguines et urinaires', 'group' => 'medical', 'sort_order' => 10],
+            ['name' => 'Biomedicale', 'description' => 'Analyses biochimiques sanguines et urinaires', 'group' => 'medical', 'sort_order' => 10],
             ['name' => 'Microbiologie', 'description' => 'Analyses bactériologiques, virologiques et parasitologiques', 'group' => 'medical', 'sort_order' => 20],
             ['name' => 'Hématologie', 'description' => 'Numération et formule sanguine, hémostase', 'group' => 'medical', 'sort_order' => 30],
             ['name' => 'Parasitologie', 'description' => 'Détection de parasites sanguins et intestinaux', 'group' => 'medical', 'sort_order' => 40],

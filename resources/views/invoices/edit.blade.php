@@ -26,7 +26,7 @@
                                     Client <span x-show="!isWalkIn">*</span>
                                 </label>
                                 <button type="button"
-                                    @click="isWalkIn = !isWalkIn; selectedClientId = ''; clientSearch = ''; agents = []; sites = []; companySiteMode = ''; companySiteOther = ''; contracts = []; selectedContractId = '';"
+                                    @click="isWalkIn = !isWalkIn; selectedClientId = ''; clientSearch = ''; agents = []; contracts = []; selectedContractId = '';"
                                     class="text-xs font-medium text-blue-600 hover:text-blue-800">
                                     <span x-text="isWalkIn ? '← Client enregistré' : 'Client de passage →'"></span>
                                 </button>
@@ -100,6 +100,16 @@
                                 <option value="USD" {{ $invoice->currency === 'USD' ? 'selected' : '' }}>USD</option>
                             </select>
                         </div>
+                        <div>
+                            <label for="payment_status" class="block text-sm font-medium text-gray-700">Statut de paiement *</label>
+                            <select name="payment_status" id="payment_status" required
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                @php $ps = old('payment_status', $invoice->payment_status); @endphp
+                                <option value="a_credit" {{ $ps === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                <option value="acompte" {{ $ps === 'acompte' ? 'selected' : '' }}>Acompte</option>
+                                <option value="payee" {{ $ps === 'payee' ? 'selected' : '' }}>Payée</option>
+                            </select>
+                        </div>
                     </div>
 
                     {{-- Type de facture --}}
@@ -141,19 +151,9 @@
                             </div>
                             <div>
                                 <label for="company_site" class="block text-sm font-medium text-gray-700">Site de l'entreprise</label>
-                                <select x-model="companySiteMode" id="company_site"
+                                <input type="text" name="company_site" id="company_site" value="{{ old('company_site', $invoice->company_site) }}"
+                                    placeholder="Ex. Usine Bonabéri, siège... (facultatif)"
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
-                                    <option value="">— Aucun / sélectionner —</option>
-                                    <template x-for="site in sites" :key="site.id">
-                                        <option :value="site.name" x-text="site.name + (site.city ? ' · ' + site.city : '')"></option>
-                                    </template>
-                                    <option value="__autre__">Autre (saisie libre)…</option>
-                                </select>
-                                <input type="text" x-show="companySiteMode === '__autre__'" x-model="companySiteOther"
-                                    placeholder="Ex. Usine Bonabéri, siège..."
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
-                                <input type="hidden" name="company_site" :value="companySiteValue">
-                                <p x-show="sites.length === 0" class="mt-1 text-xs text-gray-400">Aucun site référencé pour ce client. Ajoutez-en depuis la fiche entreprise, ou utilisez « Autre ».</p>
                             </div>
                         </div>
                     </div>
@@ -192,23 +192,13 @@
                         </button>
                     </div>
 
-                    <div class="space-y-2 mb-4">
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            </div>
-                            <input type="text" x-model="prestationSearch"
-                                placeholder="Rechercher une prestation (nom ou code)..."
-                                class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
-                                <button type="button" @click="catFilter = f.key"
-                                    :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                    class="text-xs font-medium px-3 py-1.5 rounded-full transition"
-                                    x-text="f.label"></button>
-                            </template>
-                        </div>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                            <button type="button" @click="catFilter = f.key"
+                                :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="text-xs font-medium px-3 py-1.5 rounded-full transition"
+                                x-text="f.label"></button>
+                        </template>
                     </div>
 
                     <div class="space-y-3">
@@ -218,22 +208,28 @@
                                     class="absolute top-2 right-2 text-red-500 hover:text-red-700 text-xs">✕</button>
                                 <div class="grid grid-cols-12 gap-3">
                                     <div class="col-span-12 md:col-span-3">
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">Service</label>
-                                        <select x-model="item.service_id" @change="onServiceChange(index)"
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
-                                            <option value="">— Personnalisé —</option>
-                                            <template x-for="(opts, label) in serviceGroups" :key="label">
-                                                <optgroup :label="label">
-                                                    <template x-for="s in opts" :key="s.id">
-                                                        <option :value="s.id" x-text="(s.code ? s.code + ' — ' : '') + s.name + ' — ' + formatNumber(s.price) + ' FCFA'"></option>
-                                                    </template>
-                                                </optgroup>
-                                            </template>
-                                        </select>
+                                        <label class="block text-xs font-medium text-gray-500 mb-1">Mode de désignation</label>
+                                        <div class="flex gap-1 mb-2">
+                                            <button type="button" @click="setItemMode(index, 'service')"
+                                                :class="item.designation_mode === 'service' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                class="rounded-md px-2 py-1 text-xs">Service du catalogue</button>
+                                            <button type="button" @click="setItemMode(index, 'libre')"
+                                                :class="item.designation_mode === 'libre' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                class="rounded-md px-2 py-1 text-xs">Désignation libre</button>
+                                        </div>
+                                        <div x-show="item.designation_mode === 'service'">
+                                            @include('components.service-picker-field', ['itemIndex' => 'index'])
+                                        </div>
+                                        <p x-show="item.designation_mode === 'libre'" class="text-xs text-gray-500">
+                                            Saisissez un libellé ou un numéro de ticket.
+                                        </p>
                                     </div>
                                     <div class="col-span-12 md:col-span-3">
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">Description *</label>
-                                        <input type="text" x-model="item.description" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
+                                        <label class="block text-xs font-medium text-gray-500 mb-1"
+                                            x-text="item.designation_mode === 'libre' ? 'Désignation / numéro de ticket *' : 'Désignation *'"></label>
+                                        <input type="text" x-model="item.description" required
+                                            :placeholder="item.designation_mode === 'libre' ? 'Ex. Ticket 12345' : 'Description de la prestation'"
+                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                     </div>
                                     <div class="col-span-6 md:col-span-1">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Type</label>
@@ -250,7 +246,7 @@
                                     </div>
                                     <div class="col-span-3 md:col-span-2">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Prix unit.</label>
-                                        <input type="number" x-model.number="item.unit_price" min="0" step="100" @input="calcLine(index)" class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
+                                        <input type="number" x-model.number="item.unit_price" min="0" step="0.01" @input="calcLine(index)" class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
                                     </div>
                                     <div class="col-span-3 md:col-span-1">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Remise</label>
@@ -262,7 +258,9 @@
                                     </div>
                                     <div class="col-span-3 md:col-span-1">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Val.</label>
-                                        <input type="number" x-model.number="item.discount_value" min="0" @input="calcLine(index)" class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
+                                        <input type="number" x-model.number="item.discount_value" min="0" step="0.01"
+                                            :max="item.discount_type === 'pourcentage' ? 100 : null"
+                                            @input="calcLine(index)" class="w-full rounded-lg border-gray-300 shadow-sm text-sm text-right">
                                     </div>
                                     <div class="col-span-12 md:col-span-2 flex items-end">
                                         <div class="text-sm font-medium text-gray-900" x-text="formatNumber(item.net_amount) + ' FCFA'"></div>
@@ -284,7 +282,9 @@
                                     <option value="pourcentage">%</option>
                                     <option value="montant">Montant</option>
                                 </select>
-                                <input type="number" x-model.number="discount_value" min="0" :disabled="discount_type === 'aucun'" class="w-32 rounded-lg border-gray-300 shadow-sm text-sm text-right">
+                                <input type="number" x-model.number="discount_value" min="0" step="0.01"
+                                    :max="discount_type === 'pourcentage' ? 100 : null"
+                                    :disabled="discount_type === 'aucun'" class="w-32 rounded-lg border-gray-300 shadow-sm text-sm text-right">
                             </div>
                             <input type="hidden" name="discount_type" :value="discount_type">
                             <input type="hidden" name="discount_value" :value="discount_value">
@@ -328,6 +328,7 @@
                     <a href="{{ route('invoices.show', $invoice) }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Mettre à jour</button>
                 </div>
+            @include('components.service-picker-modal')
             </form>
         </div>
     </div>
@@ -341,14 +342,16 @@
                 isWalkIn: {{ $invoice->client_id ? 'false' : 'true' }},
                 walkInName: '{{ $invoice->walk_in_name }}',
                 agents: @json($selectedClient->agents ?? []),
-                contracts: @json($selectedClient->insurance_contracts ?? []),
+                contracts: @json($selectedClient?->insuranceContracts ?? []),
                 selectedContractId: '{{ $invoice->insurance_contract_id }}',
-                sites: @json($selectedClient->sites ?? []),
-                companySiteMode: '{{ old('company_site', $invoice->company_site) }}',
-                companySiteOther: '{{ old('company_site', $invoice->company_site) }}',
                 invoiceType: '{{ old('invoice_type', $invoice->invoice_type ?? 'standard') }}',
-                serviceOptions: @json($serviceOptions),
-                prestationSearch: '',
+                ...servicePickerMixin(
+                    @json($serviceOptions),
+                    '{{ route('services.options') }}',
+                    '{{ route('services.quick-update', '__ID__') }}',
+                    '{{ route('services.edit', '__ID__') }}',
+                    '{{ csrf_token() }}'
+                ),
                 catFilter: 'tous',
                 items: @json($invoice->items),
                 discount_type: '{{ $invoice->discount_type }}',
@@ -357,11 +360,6 @@
 
                 get selectedContract() { return this.contracts.find(c => c.id == this.selectedContractId) || null; },
 
-                get companySiteValue() {
-                    if (this.companySiteMode === '__autre__') return this.companySiteOther;
-                    return this.companySiteMode;
-                },
-
                 get filteredClients() {
                     const q = (this.clientSearch || '').toLowerCase().trim();
                     if (!q) return this.clients;
@@ -369,17 +367,21 @@
                         c.name.toLowerCase().includes(q) || (c.display_type || '').toLowerCase().includes(q)
                     );
                 },
-                get filteredServices() {
-                    const q = (this.prestationSearch || '').toLowerCase().trim();
+                servicesFor(item) {
+                    const q = ((item && item.service_search) || '').toLowerCase().trim();
+                    const selectedId = item ? String(item.service_id || '') : '';
                     return this.serviceOptions.filter(s => {
+                        const isSelected = selectedId && String(s.id) === selectedId;
+                        if (isSelected) return true;
                         if (this.catFilter === 'medical' && s.is_alimentaire) return false;
                         if (this.catFilter === 'alimentaire' && !s.is_alimentaire) return false;
                         if (q && !(s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q))) return false;
                         return true;
                     });
                 },
-                get serviceGroups() {
-                    return this.filteredServices.reduce((acc, s) => {
+
+                serviceGroupsFor(item) {
+                    return this.servicesFor(item).reduce((acc, s) => {
                         (acc[s.category_name] = acc[s.category_name] || []).push(s);
                         return acc;
                     }, {});
@@ -398,12 +400,20 @@
                 get taxAmount() { return (this.subtotal - this.discountAmount) * (this.tax_rate / 100); },
                 get total() { return this.subtotal - this.discountAmount + this.taxAmount; },
 
-                addItem() { this.items.push({ service_id: '', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0 }); },
+                addItem() { this.items.push({ service_id: '', service_search: '', designation_mode: 'service', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0 }); },
                 removeItem(i) { this.items.splice(i, 1); },
+                setItemMode(i, mode) {
+                    const item = this.items[i];
+                    item.designation_mode = mode;
+                    item.item_type = 'service';
+                    if (mode === 'libre') this.clearService(i);
+                },
                 onServiceChange(i) {
                     const item = this.items[i];
                     const s = this.serviceOptions.find(s => String(s.id) === String(item.service_id));
                     if (s) {
+                        item.designation_mode = 'service';
+                        item.item_type = 'service';
                         item.description = s.name;
                         item.unit_price = s.price;
                         item.type = 'analyse';
@@ -420,19 +430,22 @@
                     item.net_amount = lt - d;
                 },
                 loadClientData() {
-                    if (!this.selectedClientId) { this.agents = []; this.sites = []; this.contracts = []; this.selectedContractId = ''; return; }
+                    if (!this.selectedClientId) { this.agents = []; this.contracts = []; this.selectedContractId = ''; return; }
                     fetch(`/invoices/api/client/${this.selectedClientId}`).then(r => r.json()).then(d => {
                         this.agents = d.client.agents || [];
-                        this.sites = d.client.sites || [];
                         this.contracts = d.client.insurance_contracts || [];
                         this.selectedContractId = d.active_contract ? d.active_contract.id : '';
-                        if (this.companySiteMode && this.companySiteMode !== '__autre__' && !this.sites.some(s => s.name === this.companySiteMode)) {
-                            this.companySiteOther = this.companySiteMode;
-                            this.companySiteMode = '__autre__';
-                        }
                     });
                 },
                 formatNumber(n) { return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n || 0); },
+                init() {
+                    this.items = (this.items || []).map(i => ({
+                        ...i,
+                        service_search: i.service_search || '',
+                        designation_mode: i.designation_mode || (i.service_id ? 'service' : 'libre'),
+                    }));
+                    this.initServicePicker();
+                },
             }
         }
     </script>

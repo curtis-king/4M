@@ -18,6 +18,7 @@ class Invoice extends Model
         'date',
         'due_date',
         'status',
+        'payment_status',
         'insurance_contract_id',
         'pec_number',
         'recipient_type',
@@ -39,6 +40,8 @@ class Invoice extends Model
         'subject',
         'sample_nature',
         'company_site',
+        'preauthorization_code',
+        'preauthorization_total',
         'statement_start_date',
         'statement_end_date',
         'sfec_certified',
@@ -64,6 +67,7 @@ class Invoice extends Model
             'insurance_covered' => 'decimal:2',
             'patient_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
+            'preauthorization_total' => 'decimal:2',
             'sfec_certified' => 'boolean',
             'sfec_certification_date' => 'datetime',
             'is_statement' => 'boolean',
@@ -76,7 +80,7 @@ class Invoice extends Model
     {
         static::creating(function (Invoice $invoice) {
             if (empty($invoice->number)) {
-                $year = date('Y');
+                $year = $invoice->date?->year ?? date('Y');
                 $last = static::where('number', 'like', "F-4M-{$year}-%")
                     ->orderByDesc('number')
                     ->first();
@@ -91,7 +95,7 @@ class Invoice extends Model
             }
 
             if (empty($invoice->voucher_number)) {
-                $year = date('Y');
+                $year = $invoice->date?->year ?? date('Y');
                 $last = static::where('voucher_number', 'like', "BON-{$year}-%")
                     ->orderByDesc('voucher_number')
                     ->first();
@@ -106,7 +110,7 @@ class Invoice extends Model
             }
 
             if (empty($invoice->pec_number) && $invoice->insurance_contract_id) {
-                $year = date('Y');
+                $year = $invoice->date?->year ?? date('Y');
                 $last = static::where('pec_number', 'like', "PEC-{$year}-%")
                     ->orderByDesc('pec_number')
                     ->first();
@@ -178,6 +182,7 @@ class Invoice extends Model
             $discountAmount = $this->discount_value;
         }
 
+        $discountAmount = max(0, min($discountAmount, $subtotal));
         $afterDiscount = $subtotal - $discountAmount;
         $taxAmount = $afterDiscount * ($this->tax_rate / 100);
         $total = $afterDiscount + $taxAmount;
@@ -275,6 +280,51 @@ class Invoice extends Model
             'payee' => 'bg-green-100 text-green-800',
             'partiel' => 'bg-yellow-100 text-yellow-800',
             'annulee' => 'bg-red-100 text-red-800',
+            default => 'bg-gray-100 text-gray-800',
+        };
+    }
+
+    /**
+     * Statut de paiement sélectionné manuellement.
+     * Valeurs : a_credit, acompte, payee.
+     */
+    public function getPaymentStatusAttribute(): string
+    {
+        $stored = $this->attributes['payment_status'] ?? null;
+
+        if (in_array($stored, ['a_credit', 'acompte', 'payee'], true)) {
+            return $stored;
+        }
+
+        if ($stored === 'paye' || ($this->amountDue <= 0.01 && (float) $this->total > 0)) {
+            return 'payee';
+        }
+
+        if ($stored === 'partiel' || (float) $this->paid_amount > 0) {
+            return 'acompte';
+        }
+
+        return 'a_credit';
+    }
+
+    public function getPaymentStatusLabelAttribute(): string
+    {
+        return match ($this->payment_status) {
+            'payee', 'paye' => 'Payée',
+            'acompte', 'partiel' => 'Acompte',
+            'a_credit', 'impaye' => 'A crédit',
+            'annulee' => 'Annulée',
+            default => 'A crédit',
+        };
+    }
+
+    public function getPaymentStatusBadgeAttribute(): string
+    {
+        return match ($this->payment_status) {
+            'payee', 'paye' => 'bg-green-100 text-green-800',
+            'acompte', 'partiel' => 'bg-amber-100 text-amber-800',
+            'a_credit', 'impaye' => 'bg-red-100 text-red-800',
+            'annulee' => 'bg-gray-100 text-gray-600',
             default => 'bg-gray-100 text-gray-800',
         };
     }

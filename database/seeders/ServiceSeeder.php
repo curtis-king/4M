@@ -10,7 +10,7 @@ class ServiceSeeder extends Seeder
 {
     public function run(): void
     {
-        $biochimie = ServiceCategory::where('name', 'Biochimie')->first();
+        $biochimie = ServiceCategory::where('name', 'Biomedicale')->first();
         $microbio = ServiceCategory::where('name', 'Microbiologie')->first();
         $hematologie = ServiceCategory::where('name', 'Hématologie')->first();
         $parasito = ServiceCategory::where('name', 'Parasitologie')->first();

@@ -13,6 +13,8 @@ class Service extends Model
         'code',
         'classification_code',
         'price',
+        'comptant',
+        'credit',
         'description',
         'is_active',
     ];
@@ -21,6 +23,8 @@ class Service extends Model
     {
         return [
             'price' => 'decimal:2',
+            'credit' => 'decimal:2',
+            'comptant' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }

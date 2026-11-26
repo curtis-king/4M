@@ -10,8 +10,9 @@ class CompanySettingSeeder extends Seeder
     public function run(): void
     {
         CompanySetting::create([
-            'name' => 'Laboratoire 4M',
-            'niu' => '1234567890',
+            'name' => "CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE",
+            'logo' => '/img/logo.png',
+            'niu' => 'P000000000000001',
             'address' => 'Brazzaville, République du Congo',
             'phone' => '+242 06 123 4567',
             'email' => 'contact@labo4m.cg',

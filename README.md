@@ -7,6 +7,29 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Démarrage (sans `npm run dev`)
+
+Les assets CSS/JS sont déjà compilés dans `public/build` : aucun serveur Vite n'est nécessaire pour utiliser l'application.
+
+```bash
+php artisan serve
+```
+
+Ouvrez ensuite `http://127.0.0.1:8000` (ou l'hôte configuré dans Laragon).
+
+> Si vous avez déjà lancé `npm run dev`, supprimez le fichier `public/hot` : sa présence force Laravel à charger les assets depuis `http://[::1]:5173` au lieu du build compilé.
+
+### Modifier le CSS ou le JavaScript
+
+Uniquement après une modification de `resources/css/app.css` ou `resources/js/app.js`, régénérer le build :
+
+```bash
+cmd /c npm ci
+cmd /c npm run build
+```
+
+`cmd /c` est nécessaire sur cette machine car l'exécution de `npm.ps1` est bloquée par la stratégie PowerShell. Les fichiers générés dans `public/build` doivent ensuite être conservés avec le projet.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

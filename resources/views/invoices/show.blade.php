@@ -1,26 +1,32 @@
+@php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
                 @if ($invoice->is_statement)
-                    Facture de sommation {{ $invoice->number }}
+                    Facture mensuelle {{ $invoice->number }}
                 @elseif ($invoice->is_controle_alimentaire)
                     Facture Contrôle Alimentaire {{ $invoice->number }}
                 @else
                     Facture {{ $invoice->number }}
                 @endif
+                <span class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->payment_status_badge }}">
+                    {{ $invoice->payment_status_label }}
+                </span>
                 @if ($invoice->sfec_certified)
                     <span class="ml-2 text-sm text-green-600 font-normal">✓ Certifiée SFEC</span>
                 @endif
             </h2>
             <div class="flex gap-2">
-                @if ($invoice->status !== 'annulee')
-                    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                @if ($invoice->status !== 'annulee' && auth()->user()->can('print invoice'))
+                    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="inline-flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0M6.34 18l.229 2.523a1.125 1.125 0 001.12 1.227h8.622a1.125 1.125 0 001.12-1.227L17.66 18M6.34 18H4.75A1.75 1.75 0 013 16.25v-4.875c0-1.036.84-1.875 1.875-1.875h14.25A1.875 1.875 0 0121 11.375v4.875A1.75 1.75 0 0119.25 18H17.66M6.34 18h11.32M6.75 7.5V4.875c0-.621.504-1.125 1.125-1.125h8.25c.621 0 1.125.504 1.125 1.125V7.5"/></svg>
                         Imprimer
                     </a>
                 @endif
                 @if ($invoice->status === 'brouillon' && !$invoice->is_statement)
-                    <a href="{{ route('invoices.edit', $invoice) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    <a href="{{ route('invoices.edit', $invoice) }}" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
                         Modifier
                     </a>
                 @endif
@@ -31,10 +37,56 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             @if (session('success'))
-                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">{{ session('success') }}</div>
+                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                    {{ session('success') }}
+                </div>
             @endif
             @if (session('error'))
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">{{ session('error') }}</div>
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+                    {{ session('error') }}
+                </div>
+            @endif
+
+            {{-- Résumé des montants --}}
+            @if ($canFin)
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                <div class="rounded-2xl bg-white p-6 shadow-card">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-4.5-9h18a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-18a1.5 1.5 0 01-1.5-1.5v-9a1.5 1.5 0 011.5-1.5z" />
+                        </svg>
+                    </div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-1 text-sm text-gray-500">{{ $invoice->is_statement ? 'Net à payer' : 'Total TTC' }}</div>
+                </div>
+
+                <div class="rounded-2xl bg-white p-6 shadow-card">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                        </svg>
+                    </div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-1 text-sm text-gray-500">Déjà payé</div>
+                    <div class="mt-1 text-xs text-gray-400">{{ $payments->count() }} paiement(s)</div>
+                </div>
+
+                <div class="rounded-2xl bg-white p-6 shadow-card">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl {{ $invoice->amountDue > 0 ? 'bg-amber-50 text-amber-600' : 'bg-gray-50 text-gray-400' }}">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+                        </svg>
+                    </div>
+                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-1 text-sm text-gray-500">Reste à payer</div>
+                </div>
+            </div>
+            @else
+                <div class="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                    Les montants de cette facture ne sont pas visibles pour votre profil.
+                </div>
             @endif
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -51,6 +103,14 @@
                                     </span>
                                 </dd>
                             </div>
+                            <div class="flex justify-between">
+                                <dt class="text-gray-500">Paiement</dt>
+                                <dd>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->payment_status_badge }}">
+                                        {{ $invoice->payment_status_label }}
+                                    </span>
+                                </dd>
+                            </div>
                             @if ($invoice->is_controle_alimentaire)
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Type</dt>
@@ -60,21 +120,27 @@
                             </div>
                             @endif
                             @if ($invoice->subject)
-                            <div class="border-t border-gray-100 pt-3">
+                            <div class="flex justify-between border-t border-gray-100 pt-3">
                                 <dt class="text-gray-500">Objet</dt>
-                                <dd class="text-gray-900 mt-1">{{ $invoice->subject }}</dd>
+                                <dd class="text-gray-900 text-right ml-4">{{ $invoice->subject }}</dd>
                             </div>
                             @endif
                             @if ($invoice->sample_nature)
-                            <div>
+                            <div class="flex justify-between">
                                 <dt class="text-gray-500">Nature des échantillons</dt>
-                                <dd class="text-gray-900 mt-1">{{ $invoice->sample_nature }}</dd>
+                                <dd class="text-gray-900 text-right ml-4">{{ $invoice->sample_nature }}</dd>
                             </div>
                             @endif
-                            @if ($invoice->company_site)
-                            <div>
-                                <dt class="text-gray-500">Site de l'entreprise</dt>
-                                <dd class="text-gray-900 mt-1">{{ $invoice->company_site }}</dd>
+                            @if ($invoice->preauthorization_code)
+                            <div class="flex justify-between">
+                                <dt class="text-gray-500">Code pré-auto</dt>
+                                <dd class="text-gray-900 text-right ml-4">{{ $invoice->preauthorization_code }}</dd>
+                            </div>
+                            @endif
+                            @if ($invoice->preauthorization_total)
+                            <div class="flex justify-between">
+                                <dt class="text-gray-500">Prix total (P.T)</dt>
+                                <dd class="text-gray-900 text-right ml-4">{{ number_format((float) $invoice->preauthorization_total, 0, ',', ' ') }} FCFA</dd>
                             </div>
                             @endif
                             @if ($invoice->is_statement)
@@ -85,7 +151,7 @@
                                 </dd>
                             </div>
                             <div class="flex justify-between">
-                                <dt class="text-gray-500">Visites</dt>
+                                <dt class="text-gray-500">Prestations de services</dt>
                                 <dd class="text-gray-900">{{ $invoice->items->count() }} line(s)</dd>
                             </div>
                             @endif
@@ -147,6 +213,12 @@
                                 <div class="font-medium text-gray-900">{{ $invoice->recipient_name }}</div>
                                 <div class="text-xs text-gray-400">Client de passage (sans fiche)</div>
                             @endif
+                            @if ($invoice->company_site)
+                                <div class="border-t border-gray-200 pt-2 mt-2">
+                                    <div class="text-xs text-gray-400">Site</div>
+                                    <div class="text-gray-900">{{ $invoice->company_site }}</div>
+                                </div>
+                            @endif
                             @if ($invoice->agent)
                                 <div class="border-t border-gray-200 pt-2 mt-2">
                                     <div class="text-xs text-gray-400">Agent</div>
@@ -162,7 +234,7 @@
                             @if ($invoice->is_statement)
                                 <div class="border-t border-gray-200 pt-2 mt-2">
                                     <div class="text-xs text-gray-400">Type</div>
-                                    <div class="text-purple-700 font-medium">Facture de sommation mensuelle</div>
+                                    <div class="text-purple-700 font-medium">Facture mensuelle</div>
                                 </div>
                             @endif
                         </dl>
@@ -186,8 +258,20 @@
                             </form>
                             @endif
 
+                            <form method="POST" action="{{ route('invoices.status', $invoice) }}">
+                                @csrf @method('PATCH')
+                                <label class="block text-xs font-medium text-gray-500 mb-1">Statut de paiement</label>
+                                <div class="flex gap-2">
+                                    <select name="payment_status" class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
+                                        <option value="a_credit" {{ $invoice->payment_status === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                        <option value="acompte" {{ $invoice->payment_status === 'acompte' ? 'selected' : '' }}>Acompte</option>
+                                        <option value="payee" {{ $invoice->payment_status === 'payee' ? 'selected' : '' }}>Payée</option>
+                                    </select>
+                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
+                                </div>
+                            </form>
+
                             @if (!$invoice->sfec_certified && !in_array($invoice->status, ['brouillon', 'annulee']))
-                                @if ($payments->count() > 0)
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
                                     <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
@@ -195,8 +279,8 @@
                                         Certifier SFEC
                                     </button>
                                 </form>
-                                @else
-                                <p class="text-xs text-gray-400 text-center">Enregistrez un paiement pour pouvoir certifier.</p>
+                                @if ($payments->count() === 0)
+                                    <p class="text-xs text-gray-400 text-center">Aucun paiement enregistré — la facture sera certifiée avec son net à payer.</p>
                                 @endif
                             @endif
 
@@ -219,7 +303,7 @@
                     <div class="bg-white shadow-card rounded-2xl p-6">
                         <h3 class="text-lg font-semibold text-gray-800 mb-4">
                             @if ($invoice->is_statement)
-                                Détail des visites facturées
+                                Détail des prestations facturées
                             @else
                                 Lignes de facture
                             @endif
@@ -232,35 +316,53 @@
                             <table class="min-w-full divide-y divide-gray-200 text-sm">
                                 <thead class="bg-gray-50">
                                     <tr>
-                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Désignation</th>
                                         <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
                                         <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Qté</th>
-                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prix unit.</th>
-                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise</th>
-                                        <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net HT</th>
+                                        @if ($canFin)
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prix unit.</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net HT</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
-                                    @foreach ($invoice->items as $item)
+                                    @php
+                                        $groupedItems = \App\Support\ItemGrouper::byCategory($invoice->items);
+                                    @endphp
+                                    @foreach ($groupedItems as $category => $categoryItems)
+                                    <tr class="bg-green-50">
+                                        <td colspan="{{ $canFin ? 6 : 3 }}" class="px-4 py-2 text-xs font-bold uppercase tracking-wide text-green-800">
+                                            {{ $category }}
+                                        </td>
+                                    </tr>
+                                    @foreach ($categoryItems as $item)
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-4 py-2 font-medium text-gray-900">
-                                            {{ $item->description }}
                                             @if ($item->service)
-                                                <div class="text-xs text-gray-400">{{ $item->service->code }}</div>
+                                                {{ $item->service->name }}
+                                                @if ($item->service->code)
+                                                    <div class="text-xs text-gray-400">{{ $item->service->code }}</div>
+                                                @endif
+                                            @else
+                                                {{ $item->description ?: '—' }}
                                             @endif
                                         </td>
                                         <td class="px-4 py-2 text-gray-600">{{ ucfirst($item->type) }}</td>
                                         <td class="px-4 py-2 text-right text-gray-600">{{ $item->quantity }}</td>
-                                        <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
-                                        <td class="px-4 py-2 text-right text-gray-600">
-                                            @if ($item->discount_amount > 0)
-                                                -{{ number_format($item->discount_amount, 0, ',', ' ') }}
-                                            @else
-                                                —
-                                            @endif
-                                        </td>
-                                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ number_format($item->net_amount, 0, ',', ' ') }} FCFA</td>
+                                        @if ($canFin)
+                                            <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
+                                            <td class="px-4 py-2 text-right text-gray-600">
+                                                @if ($item->discount_amount > 0)
+                                                    -{{ number_format($item->discount_amount, 0, ',', ' ') }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
+                                            <td class="px-4 py-2 text-right font-medium text-gray-900">{{ number_format($item->net_amount, 0, ',', ' ') }} FCFA</td>
+                                        @endif
                                     </tr>
+                                    @endforeach
                                     @endforeach
                                 </tbody>
                             </table>
@@ -268,10 +370,11 @@
                         @endif
 
                         <div class="mt-4 flex justify-end">
+                            @if ($canFin)
                             <div class="w-72 space-y-1 text-sm">
                                 @if ($invoice->is_statement)
                                 <div class="flex justify-between">
-                                    <span class="text-gray-500">Montant complet (visites) :</span>
+                                    <span class="text-gray-500">Montant complet (prestations) :</span>
                                     <span class="font-medium">{{ number_format($invoice->subtotal, 0, ',', ' ') }} FCFA</span>
                                 </div>
                                 <div class="flex justify-between text-blue-600">
@@ -323,11 +426,14 @@
                                     <span class="font-bold">{{ number_format($invoice->amountDue, 0, ',', ' ') }} FCFA</span>
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </div>
 
                     {{-- Paiements --}}
-                    <div class="bg-white shadow-card rounded-2xl p-6" x-data="{ open: false, payer: 'assurance' }">
+                    @if ($canFin)
+                    <div class="bg-white shadow-card rounded-2xl p-6"
+                        x-data="{ open: false, payer: '{{ $invoice->is_statement ? 'assurance' : 'patient' }}' }">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="text-lg font-semibold text-gray-800">Paiements ({{ $payments->count() }})</h3>
                             @if ($invoice->amountDue > 0 && !in_array($invoice->status, ['brouillon', 'annulee']))
@@ -438,6 +544,7 @@
                         <p class="text-sm text-gray-500">Aucun paiement enregistré.</p>
                         @endif
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

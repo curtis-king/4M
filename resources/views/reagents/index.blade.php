@@ -25,7 +25,6 @@
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher..."
-                            @input.debounce.400ms="$el.form.submit()"
                             class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
                         <label class="flex items-center text-sm text-gray-600">
                             <input type="checkbox" name="low_stock" value="1" {{ request('low_stock') ? 'checked' : '' }}
