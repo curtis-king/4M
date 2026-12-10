@@ -14,11 +14,19 @@ class VisitController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract.insurer'])
+        $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract.insurer', 'statementItems.invoice'])
             ->withCount('examLines');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+        }
+
+        if ($request->filled('billing')) {
+            if ($request->billing === 'a_facturer') {
+                $query->where('status', 'realisee')->whereDoesntHave('statementItems');
+            } elseif ($request->billing === 'facturee') {
+                $query->whereHas('statementItems');
+            }
         }
 
         if ($request->filled('client_id')) {
@@ -123,7 +131,7 @@ class VisitController extends Controller
     {
         if ($visit->isBilled()) {
             return redirect()->route('visits.show', $visit)
-                ->with('error', 'Cette prestation a déjà été facturée dans une facture mensuelle. Elle ne peut plus être modifiée.');
+                ->with('error', 'Cette prestation a déjà été facturée. Elle ne peut plus être modifiée.');
         }
 
         $validated = $this->validateVisit($request);
@@ -159,7 +167,7 @@ class VisitController extends Controller
     public function destroy(Visit $visit)
     {
         if ($visit->isBilled()) {
-            return back()->with('error', 'Cette prestation a déjà été facturée dans une facture mensuelle et ne peut pas être supprimée.');
+            return back()->with('error', 'Cette prestation a déjà été facturée et ne peut pas être supprimée.');
         }
 
         $visit->delete();

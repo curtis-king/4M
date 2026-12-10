@@ -15,6 +15,8 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <x-billing-tabs />
+
             @if (session('success'))
                 <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">{{ session('success') }}</div>
             @endif
@@ -31,6 +33,11 @@
                             <option value="annulee" {{ request('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
                             <option value="absent" {{ request('status') === 'absent' ? 'selected' : '' }}>Absent</option>
                         </select>
+                        <select name="billing" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
+                            <option value="">Toutes les facturations</option>
+                            <option value="a_facturer" {{ request('billing') === 'a_facturer' ? 'selected' : '' }}>À facturer</option>
+                            <option value="facturee" {{ request('billing') === 'facturee' ? 'selected' : '' }}>Facturées</option>
+                        </select>
                         <input type="date" name="date_from" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
                         <input type="date" name="date_to" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
                         <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Filtrer</button>
@@ -39,48 +46,102 @@
 
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200">
+                        @php $canFin = auth()->user()->can('view financial data'); @endphp
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Entreprise</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Agent</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Agent / Assuré</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Examens</th>
+                                @if ($canFin)
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Montant</th>
+                                @endif
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Facturation</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Facture</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             @forelse ($visits as $visit)
+                                @php
+                                    $billedInvoice = $visit->statementItems->first()?->invoice;
+                                    $isBilled = $visit->isBilled();
+                                    $isRealised = $visit->status === 'realisee';
+                                    $canBillDirect = $isRealised && !$isBilled && !$visit->insurance_contract_id;
+                                    $canBillMonthly = $isRealised && !$isBilled && $visit->insurance_contract_id;
+                                    $statusColors = [
+                                        'planifiee' => 'bg-blue-100 text-blue-800',
+                                        'realisee' => 'bg-green-100 text-green-800',
+                                        'annulee' => 'bg-red-100 text-red-800',
+                                        'absent' => 'bg-yellow-100 text-yellow-800',
+                                    ];
+                                @endphp
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium">{{ $visit->visit_date->format('d/m/Y') }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $visit->client->name }}</td>
                                     <td class="px-6 py-4 whitespace-normal text-sm text-gray-600">{{ $visit->assured_name }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        @php
-                                            $statusColors = [
-                                                'planifiee' => 'bg-blue-100 text-blue-800',
-                                                'realisee' => 'bg-green-100 text-green-800',
-                                                'annulee' => 'bg-red-100 text-red-800',
-                                                'absent' => 'bg-yellow-100 text-yellow-800',
-                                            ];
-                                        @endphp
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$visit->status] ?? 'bg-gray-100 text-gray-800' }}">
                                             {{ ucfirst($visit->status) }}
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $visit->exam_lines_count ?? $visit->examLines->count() }}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
-                                        <a href="{{ route('visits.show', $visit) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
-                                        <a href="{{ route('visits.edit', $visit) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
-                                        <form method="POST" action="{{ route('visits.destroy', $visit) }}" class="inline" onsubmit="return confirm('Supprimer ?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
-                                        </form>
+                                    @if ($canFin)
+                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900">
+                                            {{ number_format($visit->total, 0, ',', ' ') }} FCFA
+                                        </td>
+                                    @endif
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        @if (!$isRealised)
+                                            <span class="text-sm text-gray-400">—</span>
+                                        @elseif ($isBilled)
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Facturée</span>
+                                        @else
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">À facturer</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                        @if ($billedInvoice)
+                                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="text-blue-600 hover:text-blue-900 font-medium">{{ $billedInvoice->number }}</a>
+                                        @else
+                                            <span class="text-gray-400">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
+                                        <div class="flex items-center justify-end gap-3">
+                                            <a href="{{ route('visits.show', $visit) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
+
+                                            @if (!$isBilled)
+                                                <a href="{{ route('visits.edit', $visit) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
+                                            @endif
+
+                                            @can('create invoice')
+                                                @if ($canBillDirect)
+                                                    <form method="POST" action="{{ route('visits.invoice', $visit) }}" class="inline">
+                                                        @csrf
+                                                        <button type="submit" class="font-semibold text-emerald-700 hover:text-emerald-900">Facturer</button>
+                                                    </form>
+                                                @elseif ($canBillMonthly)
+                                                    <a href="{{ route('invoices.statement.create', [
+                                                        'insurer_id' => $visit->insuranceContract?->insurer_id,
+                                                        'company_id' => $visit->client_id,
+                                                        'month' => $visit->visit_date->format('Y-m'),
+                                                        'visit_id' => $visit->id,
+                                                    ]) }}" class="text-indigo-600 hover:text-indigo-900">Facturer en mensuel</a>
+                                                @endif
+                                            @endcan
+
+                                            @if (!$isBilled)
+                                                <form method="POST" action="{{ route('visits.destroy', $visit) }}" class="inline" onsubmit="return confirm('Supprimer ?')">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">Aucune prestation trouvée.</td>
+                                    <td colspan="{{ $canFin ? 8 : 7 }}" class="px-6 py-12 text-center text-gray-500">Aucune prestation trouvée.</td>
                                 </tr>
                             @endforelse
                         </tbody>

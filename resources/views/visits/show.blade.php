@@ -260,6 +260,7 @@
                 @endif
             </div>
 
+            @can('create invoice')
             @if ($visit->status === 'realisee' && !$visit->isBilled())
             <div class="flex justify-end">
                 @if ($visit->insuranceContract)
@@ -273,13 +274,23 @@
                         Facturer dans une facture mensuelle
                     </a>
                 @else
-                    <a href="{{ route('invoices.create', ['client_id' => $visit->client_id, 'visit_id' => $visit->id]) }}"
-                        class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                        Créer une facture
-                    </a>
+                    <div class="flex items-center gap-4">
+                        <a href="{{ route('invoices.create', ['client_id' => $visit->client_id, 'visit_id' => $visit->id]) }}"
+                            class="text-sm font-medium text-gray-500 underline hover:text-gray-700">
+                            Créer et ajuster
+                        </a>
+                        <form method="POST" action="{{ route('visits.invoice', $visit) }}">
+                            @csrf
+                            <button type="submit"
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                                Facturer
+                            </button>
+                        </form>
+                    </div>
                 @endif
             </div>
             @endif
+            @endcan
         </div>
     </div>
 </x-app-layout>

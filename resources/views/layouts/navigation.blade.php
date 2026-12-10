@@ -54,14 +54,17 @@
         @endcan
 
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-primary-600" :class="!sidebarHover && 'lg:hidden'">Facturation</p>
-        @canany(['view invoices', 'create invoice'])
-        <a href="{{ route('invoices.index') }}"
+        @canany(['view invoices', 'create invoice', 'view visits', 'create visit'])
+        @php
+            $billingHome = auth()->user()->can('view visits') ? route('visits.index') : route('invoices.index');
+        @endphp
+        <a href="{{ $billingHome }}"
             :class="!sidebarHover && 'lg:justify-center lg:px-0'"
-            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('invoices.*') ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
+            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('invoices.*', 'visits.*') ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
             <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
             </svg>
-            <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Factures') }}</span>
+            <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Facturation') }}</span>
         </a>
         @endcanany
 
@@ -128,17 +131,6 @@
             <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Import Excel') }}</span>
         </a>
         @endcan
-
-        @canany(['view visits', 'create visit'])
-        <a href="{{ route('visits.index') }}"
-            :class="!sidebarHover && 'lg:justify-center lg:px-0'"
-            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('visits.*') ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
-            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-            </svg>
-            <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Prestations de services') }}</span>
-        </a>
-        @endcanany
 
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-gray-400" :class="!sidebarHover && 'lg:hidden'">Laboratoire</p>
         @canany(['manage services'])

@@ -87,6 +87,10 @@ class Visit extends Model
 
     public function isBilled(): bool
     {
+        if ($this->relationLoaded('statementItems')) {
+            return $this->statementItems->isNotEmpty();
+        }
+
         return $this->statementItems()->exists();
     }
 

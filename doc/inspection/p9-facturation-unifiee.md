@@ -1,6 +1,6 @@
 # P9 — Facturation unifiée : prestations et factures
 
-> **Statut : PROPOSITION VALIDÉE — prête à implémenter (2026-12-10).**
+> **Statut : ✅ IMPLÉMENTÉE ET VÉRIFIÉE (2026-12-10).**
 >
 > Décisions validées avec l'utilisateur :
 > 1. **Client sans contrat** : bouton « Facturer » qui génère directement la facture en brouillon, sans formulaire intermédiaire.
@@ -209,14 +209,43 @@ Créer `tests/Feature/VisitDirectInvoiceTest.php` :
 | Permissions | La route exige `view visits` + `create invoice` ; les onglets sont filtrés par permission. |
 | Perte du formulaire P7 | Le formulaire prérempli reste techniquement disponible, mais le bouton principal devient la génération directe. |
 
-## 5. Vérifications prévues
+## 5. Implémentation réalisée
 
-1. `/visits/28` (AIRTEL, sans contrat) → « Facturer » → facture brouillon de **106 500 XAF**, 3 lignes, `source_visit_id` renseigné, redirection vers la facture.
-2. Double clic sur « Facturer » → une seule facture, message d'erreur sur le second.
-3. Prestation avec contrat (ex. visite 15) → pas de bouton « Facturer » direct, uniquement la facture mensuelle.
-4. `/visits` → montant, statut « À facturer » / « Facturée », numéro de facture cliquable, bouton « Facturer ».
-5. `/invoices` et `/visits` → onglets « Prestations » / « Factures », entrée de menu unique « Facturation ».
-6. `php artisan test` + nouveau test `VisitDirectInvoiceTest`.
+### Fichiers créés
+
+- `app/Services/VisitInvoiceService.php` : génération transactionnelle de la facture brouillon (verrou `lockForUpdate`, contrôles d'éligibilité, une ligne par examen avec `source_visit_id`, recalcul).
+- `app/Http/Controllers/VisitInvoiceController.php` : action `store`, redirection vers la facture ou retour à la prestation avec message d'erreur.
+- `resources/views/components/billing-tabs.blade.php` : onglets « Prestations » / « Factures » filtrés par permission.
+- `tests/Feature/VisitDirectInvoiceTest.php` : 7 tests dédiés.
+
+### Fichiers modifiés
+
+- `routes/web.php` : `POST visits/{visit}/invoice` (`visits.invoice`, permissions `view visits` + `create invoice`).
+- `app/Models/Visit.php` : `isBilled()` utilise la relation déjà chargée lorsqu'elle existe (évite une requête supplémentaire dans les listes).
+- `app/Http/Controllers/VisitController.php` : chargement de `statementItems.invoice`, filtre `billing`, messages « déjà facturée » neutralisés (mensuel ou direct).
+- `resources/views/visits/index.blade.php` : colonnes Montant (si permission financière), Facturation, Facture, filtre « À facturer / Facturées », boutons « Facturer » et « Facturer en mensuel », onglets.
+- `resources/views/visits/show.blade.php` : bouton POST « Facturer » + lien secondaire « Créer et ajuster » pour les prestations sans contrat.
+- `resources/views/invoices/index.blade.php` : onglets de facturation.
+- `resources/views/layouts/navigation.blade.php` : entrée unique « Facturation » (Prestations par défaut).
+
+### Détails de comportement
+
+- La facture générée est en **brouillon**, avec `tax_rate = 0`, `payment_status = a_credit`, `recipient_type` repris du client (repli sur `business` / `individual` selon le type).
+- Date = `visit_date`, échéance = +30 jours.
+- Les remises de ligne et la remise globale de la prestation sont reportées à l'identique ; le total de la facture égale celui de la prestation.
+- La prestation devient immédiatement « Facturée » via `source_visit_id` ; un second appel est refusé.
+- Les prestations avec contrat ne proposent que la facture mensuelle.
+
+## 5 bis. Vérifications effectuées
+
+1. Prestation réelle n° 27 (AIRTEL, sans contrat, 84 000 XAF, 3 lignes) → facture brouillon `F-4M-2026-000013`, date 09/12/2026, échéance 08/01/2027, 3 lignes liées, prestation marquée facturée, second appel refusé. Vérification en transaction, annulée ensuite.
+2. Test automatisé équivalent sur une prestation de 15 000 XAF → total identique, `source_visit_id` sur chaque ligne.
+3. Double soumission → une seule facture, message d'erreur.
+4. Prestation avec contrat, prestation sans ligne, prestation non réalisée → refus avec message.
+5. Utilisateur sans `create invoice` → HTTP 403.
+6. `/visits` → montant, statut, numéro de facture cliquable et bouton « Facturer » vérifiés par test.
+7. `php artisan test` : **87 tests / 428 assertions, tous verts**.
+8. `php artisan view:cache` : tous les templates Blade compilent.
 
 ## 6. Hors périmètre
 

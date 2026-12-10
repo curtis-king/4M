@@ -17,6 +17,7 @@ use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VisitController;
+use App\Http\Controllers\VisitInvoiceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -194,6 +195,9 @@ Route::middleware('auth')->group(function () {
         });
 
         Route::get('/{visit}', [VisitController::class, 'show'])->name('show');
+        Route::post('/{visit}/invoice', [VisitInvoiceController::class, 'store'])
+            ->name('invoice')
+            ->middleware('permission:create invoice');
         Route::delete('/{visit}', [VisitController::class, 'destroy'])->name('destroy')->middleware('permission:delete visit');
     });
 
