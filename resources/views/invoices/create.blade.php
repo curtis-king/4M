@@ -381,8 +381,8 @@
     <script>
         function invoiceForm() {
             return {
-                selectedClientId: '{{ old('client_id') }}',
-                clientSearch: @json($clients->firstWhere('id', old('client_id'))?->name ?? ''),
+                selectedClientId: '{{ old('client_id', $selectedClient?->id) }}',
+                clientSearch: @json($clients->firstWhere('id', old('client_id', $selectedClient?->id))?->name ?? ''),
                 clients: @json($clientOptions),
                 open: false,
                 isWalkIn: {{ old('walk_in_name') ? 'true' : 'false' }},
@@ -400,9 +400,9 @@
                 ),
                 catFilter: 'tous',
                 @php
-                    $defaultItems = old('items') ?: [
+                    $defaultItems = old('items') ?: ($prefillItems ?: [
                         ['service_id' => '', 'service_search' => '', 'designation_mode' => 'service', 'description' => '', 'type' => 'analyse', 'quantity' => 1, 'unit_price' => 0, 'discount_type' => 'aucun', 'discount_value' => 0, 'net_amount' => 0],
-                    ];
+                    ]);
                 @endphp
                 items: {!! json_encode($defaultItems) !!},
                 discount_type: '{{ old('discount_type', 'aucun') }}',

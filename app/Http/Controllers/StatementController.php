@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Insurer;
+use App\Models\Visit;
 use App\Services\StatementService;
 use Illuminate\Http\Request;
 
@@ -24,9 +25,53 @@ class StatementController extends Controller
             $selectedInsurer = Insurer::find($request->integer('insurer_id'));
         }
 
+        $selectedCompanyId = null;
+        if ($request->filled('company_id')) {
+            $selectedCompanyId = $request->input('company_id') === 'all'
+                ? 'all'
+                : (int) $request->input('company_id');
+        }
+
+        $selectedMonth = $request->filled('month')
+            ? (string) $request->input('month')
+            : now()->format('Y-m');
+
+        $selectedVisitId = null;
+        if ($request->filled('visit_id')) {
+            $visit = Visit::with('insuranceContract.insurer')->find($request->integer('visit_id'));
+
+            if (!$visit) {
+                return redirect()->route('visits.index')
+                    ->with('error', 'Prestation introuvable.');
+            }
+
+            if (!$visit->insuranceContract || !$visit->insuranceContract->insurer) {
+                return redirect()->route('visits.show', $visit)
+                    ->with('error', "Cette prestation n'est pas rattachée à un contrat d'assurance : elle ne peut pas être incluse dans une facture mensuelle.");
+            }
+
+            if ($visit->status !== 'realisee' || $visit->isBilled()) {
+                return redirect()->route('visits.show', $visit)
+                    ->with('error', "Cette prestation n'est pas facturable (statut non réalisé ou déjà facturée).");
+            }
+
+            $selectedInsurer = $visit->insuranceContract->insurer;
+            $selectedCompanyId = (int) $visit->client_id;
+            $selectedMonth = $visit->visit_date->format('Y-m');
+            $selectedVisitId = (int) $visit->id;
+        }
+
         $entrepriseSites = Client::with('sites')->where('type', 'entreprise')->has('sites')->orderBy('name')->get(['id', 'name']);
 
-        return view('invoices.statement-create', compact('insurers', 'selectedInsurer', 'insurerDiscounts', 'entrepriseSites'));
+        return view('invoices.statement-create', compact(
+            'insurers',
+            'selectedInsurer',
+            'insurerDiscounts',
+            'entrepriseSites',
+            'selectedCompanyId',
+            'selectedMonth',
+            'selectedVisitId'
+        ));
     }
 
     public function options(Request $request)

@@ -24,13 +24,13 @@
 
             {{-- Barre de statut de facturation --}}
             @if ($visit->isBilled())
-                @php $statement = $visit->statementItems->first()?->invoice; @endphp
-                @if ($statement)
+                @php $billedInvoice = $visit->statementItems->first()?->invoice; @endphp
+                @if ($billedInvoice)
                     <div class="bg-green-50 border border-green-200 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-2">
                         <div class="text-sm text-green-800">
-                            <span class="font-semibold">Déjà facturée</span> dans la facture mensuelle
-                            <a href="{{ route('invoices.show', $statement) }}" class="font-semibold text-green-700 underline">{{ $statement->number }}</a>
-                            du {{ $statement->date->format('d/m/Y') }}.
+                            <span class="font-semibold">Déjà facturée</span> dans la facture{{ $billedInvoice->is_statement ? ' mensuelle' : '' }}
+                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="font-semibold text-green-700 underline">{{ $billedInvoice->number }}</a>
+                            du {{ $billedInvoice->date->format('d/m/Y') }}.
                         </div>
                     </div>
                 @endif
@@ -262,10 +262,22 @@
 
             @if ($visit->status === 'realisee' && !$visit->isBilled())
             <div class="flex justify-end">
-                <a href="{{ route('invoices.statement.create', ['insurer_id' => $visit->insuranceContract?->insurer_id]) }}"
-                    class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    Facturer dans une facture mensuelle
-                </a>
+                @if ($visit->insuranceContract)
+                    <a href="{{ route('invoices.statement.create', [
+                        'insurer_id' => $visit->insuranceContract->insurer_id,
+                        'company_id' => $visit->client_id,
+                        'month' => $visit->visit_date->format('Y-m'),
+                        'visit_id' => $visit->id,
+                    ]) }}"
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        Facturer dans une facture mensuelle
+                    </a>
+                @else
+                    <a href="{{ route('invoices.create', ['client_id' => $visit->client_id, 'visit_id' => $visit->id]) }}"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        Créer une facture
+                    </a>
+                @endif
             </div>
             @endif
         </div>

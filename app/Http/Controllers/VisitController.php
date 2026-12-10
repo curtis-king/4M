@@ -101,7 +101,7 @@ class VisitController extends Controller
             'agents',
             'insuranceContract.insurer',
             'examLines.service',
-            'statementItems.invoice' => fn ($q) => $q->where('is_statement', true),
+            'statementItems.invoice',
         ]);
 
         return view('visits.show', compact('visit'));

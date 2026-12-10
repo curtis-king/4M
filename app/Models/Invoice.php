@@ -81,7 +81,9 @@ class Invoice extends Model
         static::creating(function (Invoice $invoice) {
             if (empty($invoice->number)) {
                 $year = $invoice->date?->year ?? date('Y');
-                $last = static::where('number', 'like', "F-4M-{$year}-%")
+                // Format historique : F-4M-YYYY-NNNNNN (6 chiffres). Le LIKE à 6
+                // underscores ignore les anciens numéros mensuels F-4M-YYYY-MM-NNNNNN.
+                $last = static::where('number', 'like', "F-4M-{$year}-______")
                     ->orderByDesc('number')
                     ->first();
 

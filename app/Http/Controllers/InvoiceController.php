@@ -7,9 +7,11 @@ use App\Models\CompanySetting;
 use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Models\Visit;
 use App\Services\SfecException;
 use App\Services\SfecService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
@@ -73,11 +75,47 @@ class InvoiceController extends Controller
         $serviceOptions = $this->servicePayload($services);
 
         $selectedClient = null;
-        if ($request->filled('client_id')) {
-            $selectedClient = Client::with(['insuranceContracts.insurer', 'agents'])->find($request->client_id);
+        $prefillItems = [];
+
+        $selectedVisit = null;
+        if ($request->filled('visit_id')) {
+            $selectedVisit = Visit::with(['client', 'examLines.service'])->find($request->integer('visit_id'));
+
+            if ($selectedVisit) {
+                if ($request->filled('client_id') && (int) $request->input('client_id') !== (int) $selectedVisit->client_id) {
+                    $selectedVisit = null;
+                } elseif ($selectedVisit->status !== 'realisee' || $selectedVisit->isBilled()) {
+                    return redirect()->route('visits.show', $selectedVisit)
+                        ->with('error', "Cette prestation n'est pas facturable (statut non réalisé ou déjà facturée).");
+                } elseif ($selectedVisit->examLines->isEmpty()) {
+                    return redirect()->route('visits.show', $selectedVisit)
+                        ->with('error', 'Cette prestation ne contient aucune ligne à facturer.');
+                } else {
+                    $request->merge(['client_id' => $selectedVisit->client_id]);
+
+                    $prefillItems = $selectedVisit->examLines->map(fn ($line) => [
+                        'source_visit_id' => $selectedVisit->id,
+                        'service_id' => $line->service_id ? (string) $line->service_id : '',
+                        'service_search' => $line->description ?: ($line->service?->name ?? ''),
+                        'designation_mode' => $line->service_id ? 'service' : 'libre',
+                        'description' => $line->description ?: ($line->service?->name ?? ''),
+                        'type' => 'analyse',
+                        'item_type' => 'service',
+                        'quantity' => (float) $line->quantity,
+                        'unit_price' => (float) $line->unit_price,
+                        'discount_type' => $line->discount_type,
+                        'discount_value' => (float) $line->discount_value,
+                        'net_amount' => (float) $line->net_amount,
+                    ])->values()->all();
+                }
+            }
         }
 
-        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient'));
+        if ($request->filled('client_id')) {
+            $selectedClient = Client::with(['insuranceContracts.insurer', 'agents', 'sites'])->find($request->client_id);
+        }
+
+        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'selectedVisit', 'prefillItems'));
     }
 
     public function store(Request $request)
@@ -117,6 +155,7 @@ class InvoiceController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
             'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
+            'items.*.source_visit_id' => 'nullable|integer|exists:visites,id',
         ]);
 
         $items = $validated['items'];
@@ -129,6 +168,8 @@ class InvoiceController extends Controller
         } else {
             $validated['walk_in_name'] = null;
         }
+
+        $this->assertVisitsBillable($items, $validated['client_id'] ? (int) $validated['client_id'] : null);
 
         $validated['created_by'] = auth()->id();
 
@@ -223,6 +264,7 @@ class InvoiceController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
             'items.*.discount_value' => ['required', 'numeric', 'min:0', $this->percentDiscountRule()],
+            'items.*.source_visit_id' => 'nullable|integer|exists:visites,id',
         ]);
 
         $items = $validated['items'];
@@ -235,6 +277,8 @@ class InvoiceController extends Controller
         } else {
             $validated['walk_in_name'] = null;
         }
+
+        $this->assertVisitsBillable($items, $validated['client_id'] ? (int) $validated['client_id'] : null, $invoice->id);
 
         $invoice->update($validated);
 
@@ -372,6 +416,49 @@ class InvoiceController extends Controller
             'client' => $client,
             'active_contract' => $client->activeContract(),
         ]);
+    }
+
+    /**
+     * Vérifie que les prestations liées aux lignes sont bien facturables :
+     * même client, réalisées, non déjà facturées (ou déjà liées à cette facture en édition).
+     */
+    protected function assertVisitsBillable(array $items, ?int $clientId, ?int $ignoreInvoiceId = null): void
+    {
+        $visitIds = collect($items)
+            ->pluck('source_visit_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($visitIds->isEmpty()) {
+            return;
+        }
+
+        if (!$clientId) {
+            throw ValidationException::withMessages([
+                'items' => 'Une facture sans client ne peut pas être liée à une prestation.',
+            ]);
+        }
+
+        $query = Visit::whereIn('id', $visitIds)
+            ->where('client_id', $clientId)
+            ->where('status', 'realisee');
+
+        if ($ignoreInvoiceId) {
+            $query->where(function ($q) use ($ignoreInvoiceId) {
+                $q->whereDoesntHave('statementItems')
+                    ->orWhereHas('statementItems', fn ($q2) => $q2->where('invoice_id', $ignoreInvoiceId));
+            });
+        } else {
+            $query->whereDoesntHave('statementItems');
+        }
+
+        if ($query->count() !== $visitIds->count()) {
+            throw ValidationException::withMessages([
+                'items' => 'Une ou plusieurs prestations liées ne sont plus facturables (client différent, non réalisées ou déjà facturées).',
+            ]);
+        }
     }
 
     /**

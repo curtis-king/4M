@@ -274,9 +274,10 @@
             return {
                 insurerDiscounts: @json($insurerDiscounts),
                 insurerId: '{{ $selectedInsurer?->id ?? '' }}',
-                month: '{{ now()->format('Y-m') }}',
+                month: @json($selectedMonth ?? now()->format('Y-m')),
                 companies: [],
-                companyId: '',
+                companyId: @json($selectedCompanyId ?? ''),
+                selectedVisitId: @json($selectedVisitId ?? null),
                 agents: [],
                 agentSearch: '',
                 selectedIds: [],
@@ -351,6 +352,7 @@
                         .then(d => {
                             this.companies = d.companies || [];
                             this.loading = false;
+                            if (this.companyId) this.loadTree();
                         })
                         .catch(() => { this.loading = false; });
                 },
@@ -364,6 +366,14 @@
                         .then(d => {
                             this.agents = d.agents || [];
                             this.loading = false;
+
+                            if (this.selectedVisitId) {
+                                const exists = this.agents.some(a =>
+                                    a.visits.some(v => Number(v.id) === Number(this.selectedVisitId))
+                                );
+                                if (exists) this.selectedIds = [Number(this.selectedVisitId)];
+                                this.selectedVisitId = null;
+                            }
                         })
                         .catch(() => { this.loading = false; });
                 },
@@ -372,7 +382,6 @@
                     this.applyDefaultDiscount();
                     if (this.insurerId) {
                         this.loadCompanies();
-                        if (this.companyId) this.loadTree();
                     }
                     this.$watch('month', () => {
                         this.selectedIds = [];
