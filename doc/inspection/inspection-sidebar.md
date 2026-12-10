@@ -20,6 +20,7 @@ Le code des onglets inspectés est globalement **présent et cohérent** (routes
 | P6 | Clé SFEC de production factice (`eee`) | Configuration | Moyen | ✅ Corrigé |
 | P7 | Bouton « Facturer dans une facture mensuelle » inopérant depuis une prestation sans contrat | Code + UX | Moyen | ✅ Corrigé |
 | P8 | Collision de numérotation des factures (formats mélangés) | Code | Bloquant | ✅ Corrigé |
+| P9 | Double process prestations / factures | UX + Processus | Moyen | 📝 Proposition validée |
 
 ---
 
@@ -131,3 +132,5 @@ Aucun onglet n'est « cassé » au niveau du code. Le ressenti d'incomplétude v
 **Tous ces points (P2 à P6) ont été corrigés le 2026-12-10.** Les fiches `p2` à `p6` contiennent le détail des corrections.
 
 **P7** (bouton de facturation depuis une prestation) et **P8** (collision de numérotation des factures, découverte pendant la vérification de P7) ont été corrigés le 2026-12-10. Détails dans `p7-facturation-prestation.md` et `p8-numerotation-facture-collision.md`.
+
+**P9** propose d'unifier le processus de facturation sans fusionner les tables : génération directe d'une facture brouillon depuis une prestation sans contrat, file d'attente de facturation dans `/visits`, et entrée de menu unique « Facturation » avec onglets « Prestations » / « Factures ». Détails et questions ouvertes dans `p9-facturation-unifiee.md`. **Proposition validée, en attente d'implémentation.**
