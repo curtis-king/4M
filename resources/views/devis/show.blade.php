@@ -6,13 +6,17 @@
                 Devis {{ $devis->number }}
             </h2>
             <div class="flex gap-2">
+                @can('print devis')
                 <a href="{{ route('devis.print', $devis) }}" target="_blank" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Imprimer
                 </a>
+                @endcan
                 @if ($devis->status === 'brouillon')
+                    @can('edit devis')
                     <a href="{{ route('devis.edit', $devis) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         Modifier
                     </a>
+                    @endcan
                 @endif
             </div>
         </div>
@@ -170,6 +174,7 @@
                                     'refuse' => ['refuse' => 'Refusé', 'brouillon' => 'Relancer en brouillon'],
                                 ][$devis->status] ?? [];
                             @endphp
+                            @can('edit devis')
                             <form method="POST" action="{{ route('devis.status', $devis) }}">
                                 @csrf @method('PATCH')
                                 <div class="flex gap-2">
@@ -181,26 +186,31 @@
                                     <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
                                 </div>
                             </form>
+                            @endcan
 
                             @if (in_array($devis->status, ['envoye', 'accepte']))
-                            <form method="POST" action="{{ route('devis.convert', $devis) }}">
-                                @csrf
-                                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                    onclick="return confirm('Convertir ce devis en facture ? Un devis n\'est pas modifiable après conversion.')">
-                                    Convertir en facture
-                                </button>
-                            </form>
+                                @can('convert devis')
+                                <form method="POST" action="{{ route('devis.convert', $devis) }}">
+                                    @csrf
+                                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
+                                        onclick="return confirm('Convertir ce devis en facture ? Un devis n\'est pas modifiable après conversion.')">
+                                        Convertir en facture
+                                    </button>
+                                </form>
+                                @endcan
                             @endif
                             @endif
 
                             @if ($devis->status === 'brouillon')
+                            @can('delete devis')
                             <form method="POST" action="{{ route('devis.destroy', $devis) }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                    onclick="return confirm('Supprimer ce devis ?')">
+                                    onclick="return confirm(@js('Supprimer le devis '.$devis->number.' ?'))">
                                     Supprimer
                                 </button>
                             </form>
+                            @endcan
                             @endif
                         </div>
                     </div>

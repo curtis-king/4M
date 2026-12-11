@@ -1,7 +1,7 @@
 @php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
                 @if ($invoice->is_statement)
                     Facture mensuelle {{ $invoice->number }}
@@ -24,7 +24,7 @@
                         Imprimer
                     </a>
                 @endif
-                @if ($invoice->status === 'brouillon' && !$invoice->is_statement)
+                @if ($invoice->status === 'brouillon' && !$invoice->is_statement && auth()->user()->can('edit invoice'))
                     <a href="{{ route('invoices.edit', $invoice) }}" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
                         Modifier
@@ -241,9 +241,11 @@
                     </div>
 
                     {{-- Actions statut --}}
+                    @canany(['edit invoice', 'print invoice', 'delete invoice'])
                     <div class="bg-white shadow-card rounded-2xl p-6">
                         <h3 class="text-sm font-semibold text-gray-700 mb-3">Actions</h3>
                         <div class="space-y-2">
+                            @can('edit invoice')
                             @if ($invoice->status !== 'payee' && $invoice->status !== 'annulee')
                             <form method="POST" action="{{ route('invoices.status', $invoice) }}">
                                 @csrf @method('PATCH')
@@ -270,7 +272,9 @@
                                     <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
                                 </div>
                             </form>
+                            @endcan
 
+                            @can('print invoice')
                             @if (!$invoice->sfec_certified && !in_array($invoice->status, ['brouillon', 'annulee']))
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
@@ -283,18 +287,22 @@
                                     <p class="text-xs text-gray-400 text-center">Aucun paiement enregistré — la facture sera certifiée avec son net à payer.</p>
                                 @endif
                             @endif
+                            @endcan
 
+                            @can('delete invoice')
                             @if (in_array($invoice->status, ['brouillon', 'annulee']))
                             <form method="POST" action="{{ route('invoices.destroy', $invoice) }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                    onclick="return confirm('Supprimer cette facture ?')">
+                                    onclick="return confirm(@js('Supprimer la facture '.$invoice->number.' ?'))">
                                     Supprimer
                                 </button>
                             </form>
                             @endif
+                            @endcan
                         </div>
                     </div>
+                    @endcanany
                 </div>
 
                 {{-- Contenu principal --}}
@@ -437,14 +445,17 @@
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="text-lg font-semibold text-gray-800">Paiements ({{ $payments->count() }})</h3>
                             @if ($invoice->amountDue > 0 && !in_array($invoice->status, ['brouillon', 'annulee']))
+                            @can('manage payments')
                             <button @click="open = !open"
                                 class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
                                 + Enregistrer un paiement
                             </button>
+                            @endcan
                             @endif
                         </div>
 
                         {{-- Formulaire paiement --}}
+                        @can('manage payments')
                         <div x-show="open" x-cloak class="mb-4 bg-gray-50 border border-gray-200 rounded-lg p-4">
                             <form method="POST" action="{{ route('payments.store', $invoice) }}" class="space-y-3">
                                 @csrf
@@ -506,6 +517,7 @@
                                 </div>
                             </form>
                         </div>
+                        @endcan
 
                         @if ($payments->count())
                         <div class="overflow-x-auto">
@@ -529,11 +541,13 @@
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->reference ?? '—' }}</td>
                                         <td class="px-4 py-2 text-right font-medium text-green-600">{{ number_format($payment->amount, 0, ',', ' ') }} FCFA</td>
                                         <td class="px-4 py-2 text-right">
+                                            @can('manage payments')
                                             <form method="POST" action="{{ route('payments.destroy', [$invoice, $payment]) }}" class="inline"
                                                 onsubmit="return confirm('Supprimer ce paiement ?')">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-red-600 hover:text-red-900 text-xs">Supprimer</button>
                                             </form>
+                                            @endcan
                                         </td>
                                     </tr>
                                     @endforeach

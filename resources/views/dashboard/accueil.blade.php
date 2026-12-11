@@ -16,18 +16,24 @@
         <div class="rounded-2xl bg-white shadow-card p-5">
             <h3 class="text-sm font-semibold text-gray-800 mb-3">Actions rapides</h3>
             <div class="flex flex-wrap gap-3">
+                @can('create client')
                 <a href="{{ route('clients.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Nouveau client
                 </a>
+                @endcan
+                @can('create devis')
                 <a href="{{ route('devis.create') }}" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     Nouveau devis
                 </a>
+                @endcan
+                @can('create visit')
                 <a href="{{ route('visits.create') }}" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     Nouvelle prestation
                 </a>
+                @endcan
             </div>
         </div>
 

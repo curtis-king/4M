@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-semibold text-xl text-gray-900 leading-tight">Assureurs</h2>
                 <p class="text-sm text-gray-500 mt-0.5">Compagnies d'assurance</p>
@@ -17,11 +17,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
-                    {{ session('success') }}
-                </div>
-            @endif
+            <x-flash class="mb-4" />
 
             <div class="bg-white shadow-card rounded-2xl overflow-hidden" x-data="insurerList()">
                 <div class="p-6 border-b border-gray-200">

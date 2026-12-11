@@ -55,6 +55,11 @@ class Client extends Model
         return $this->hasMany(Visit::class, 'client_id');
     }
 
+    public function devis(): HasMany
+    {
+        return $this->hasMany(Devis::class, 'client_id');
+    }
+
     public function insuranceContracts(): HasMany
     {
         return $this->hasMany(InsuranceContract::class, 'client_id');

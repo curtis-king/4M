@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Utilisateurs</h2>
             <a href="{{ route('users.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -71,7 +71,8 @@
                                     <td class="px-6 py-3 text-right text-sm">
                                         <a href="{{ route('users.edit', $user) }}" class="text-gray-400 hover:text-gray-600 mr-3">Modifier</a>
                                         @if ($user->id !== auth()->id())
-                                            <form method="POST" action="{{ route('users.destroy', $user) }}" class="inline" onsubmit="return confirm('Supprimer cet utilisateur ?')">
+                                            <form method="POST" action="{{ route('users.destroy', $user) }}" class="inline"
+                                                onsubmit="return confirm(@js('Supprimer l\'utilisateur « '.$user->name.' » ? Ses factures et devis seront conservés.'))">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-gray-400 hover:text-red-500">Supprimer</button>
                                             </form>

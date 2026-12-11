@@ -1,5 +1,7 @@
 @php
-    $lowStockCount = \App\Models\Reagent::whereColumn('quantity', '<=', 'min_quantity')->count();
+    $lowStockCount = auth()->user()->can('manage reagents')
+        ? \App\Models\Reagent::whereColumn('quantity', '<=', 'min_quantity')->count()
+        : 0;
 @endphp
 
 <header class="flex h-16 shrink-0 items-center gap-4 border-b border-gray-100 bg-white px-4 sm:px-6 lg:px-8">
@@ -75,6 +77,7 @@
         <div x-show="open" x-cloak x-transition
              class="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-gray-100 bg-white p-2 shadow-card">
             <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Notifications</p>
+            @can('manage reagents')
             @if ($lowStockCount > 0)
                 <a href="{{ route('reagents.index') }}" class="flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-gray-50">
                     <span class="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber-500"></span>
@@ -86,6 +89,9 @@
             @else
                 <p class="px-3 py-2 text-sm text-gray-400">Aucune nouvelle notification.</p>
             @endif
+            @else
+                <p class="px-3 py-2 text-sm text-gray-400">Aucune nouvelle notification.</p>
+            @endcan
         </div>
     </div>
 

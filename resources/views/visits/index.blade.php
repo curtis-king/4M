@@ -1,14 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Prestations de services</h2>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a href="{{ route('visits.calendar') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Calendrier
                 </a>
+                @can('create visit')
                 <a href="{{ route('visits.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     + Nouvelle prestation
                 </a>
+                @endcan
             </div>
         </div>
     </x-slot>
@@ -17,9 +19,7 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <x-billing-tabs />
 
-            @if (session('success'))
-                <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">{{ session('success') }}</div>
-            @endif
+            <x-flash class="mb-4" />
 
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <div class="p-6 border-b border-gray-200">
@@ -111,7 +111,9 @@
                                             <a href="{{ route('visits.show', $visit) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
 
                                             @if (!$isBilled)
+                                                @can('edit visit')
                                                 <a href="{{ route('visits.edit', $visit) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
+                                                @endcan
                                             @endif
 
                                             @can('create invoice')
@@ -131,10 +133,13 @@
                                             @endcan
 
                                             @if (!$isBilled)
-                                                <form method="POST" action="{{ route('visits.destroy', $visit) }}" class="inline" onsubmit="return confirm('Supprimer ?')">
+                                                @can('delete visit')
+                                                <form method="POST" action="{{ route('visits.destroy', $visit) }}" class="inline"
+                                                    onsubmit="return confirm(@js('Supprimer la prestation du '.$visit->visit_date->format('d/m/Y').' ?'))">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
                                                 </form>
+                                                @endcan
                                             @endif
                                         </div>
                                     </td>

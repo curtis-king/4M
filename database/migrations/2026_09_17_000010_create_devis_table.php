@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('devis', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('client_id')->nullable()->constrained('clients')->cascadeOnDelete();
+            $table->foreignId('client_id')->nullable()->constrained('clients')->restrictOnDelete();
             $table->string('walk_in_name')->nullable();
             $table->foreignId('agent_id')->nullable()->constrained('agents')->nullOnDelete();
             $table->string('number')->unique();
@@ -26,7 +26,7 @@ return new class extends Migration
             $table->decimal('discount_amount', 12, 2)->default(0);
             $table->decimal('total', 12, 2)->default(0);
             $table->text('notes')->nullable();
-            $table->foreignId('created_by')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('invoice_id')->nullable()->constrained('invoices')->nullOnDelete();
             $table->timestamps();
         });

@@ -1,14 +1,15 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Factures</h2>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 @can('export financial data')
                 <a href="{{ route('finance.exports') }}" class="inline-flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
                     Export Sage
                 </a>
                 @endcan
+                @can('create invoice')
                 <a href="{{ route('invoices.statement.create') }}" class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Facture mensuelle
@@ -17,6 +18,7 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Nouvelle facture
                 </a>
+                @endcan
             </div>
         </div>
     </x-slot>
@@ -236,18 +238,22 @@
                                                 </svg>
                                             </a>
                                             @if ($invoice->status !== 'annulee')
+                                            @can('print invoice')
                                             <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Imprimer">
                                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0M6.34 18l.229 2.523a1.125 1.125 0 001.12 1.227h8.622a1.125 1.125 0 001.12-1.227L17.66 18M6.34 18H4.75A1.75 1.75 0 013 16.25v-4.875c0-1.036.84-1.875 1.875-1.875h14.25A1.875 1.875 0 0121 11.375v4.875A1.75 1.75 0 0119.25 18H17.66M6.34 18h11.32M6.75 7.5V4.875c0-.621.504-1.125 1.125-1.125h8.25c.621 0 1.125.504 1.125 1.125V7.5" />
                                                 </svg>
                                             </a>
+                                            @endcan
                                             @endif
                                             @if ($invoice->status === 'brouillon')
+                                                @can('edit invoice')
                                                 <a href="{{ route('invoices.edit', $invoice) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Modifier">
                                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                                     </svg>
                                                 </a>
+                                                @endcan
                                             @endif
                                         </div>
                                     </td>
@@ -256,7 +262,9 @@
                                 <tr>
                                     <td colspan="{{ $canFin ? 8 : 5 }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucune facture trouvée.</p>
+                                        @can('create invoice')
                                         <a href="{{ route('invoices.create') }}" class="inline-block mt-3 text-sm text-primary-600 hover:text-primary-800 font-medium">+ Créer une facture</a>
+                                        @endcan
                                     </td>
                                 </tr>
                             @endforelse

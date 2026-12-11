@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('invoices', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('client_id')->nullable()->constrained('clients')->cascadeOnDelete();
+            $table->foreignId('client_id')->nullable()->constrained('clients')->restrictOnDelete();
             $table->string('walk_in_name')->nullable();
             $table->foreignId('agent_id')->nullable()->constrained('agents')->nullOnDelete();
             $table->string('number')->unique();
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->decimal('patient_amount', 12, 2)->default(0);
             $table->decimal('paid_amount', 12, 2)->default(0);
             $table->text('notes')->nullable();
-            $table->foreignId('created_by')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('sfec_certified')->default(false);
             $table->string('sfec_certification_number')->nullable();
             $table->text('sfec_signature')->nullable();

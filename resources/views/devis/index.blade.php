@@ -1,13 +1,15 @@
 @php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Devis</h2>
             <div class="flex items-center gap-2">
+                @can('create devis')
                 <a href="{{ route('devis.create') }}" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Nouveau devis
                 </a>
+                @endcan
             </div>
         </div>
     </x-slot>
@@ -208,11 +210,13 @@
                                                 </svg>
                                             </a>
                                             @if ($item->status === 'brouillon')
+                                                @can('edit devis')
                                                 <a href="{{ route('devis.edit', $item) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Modifier">
                                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                                     </svg>
                                                 </a>
+                                                @endcan
                                             @endif
                                             @if (in_array($item->status, ['envoye', 'accepte']) && \Illuminate\Support\Facades\Gate::allows('convert devis'))
                                                 <form method="POST" action="{{ route('devis.convert', $item) }}" class="inline">
@@ -232,7 +236,9 @@
                                 <tr>
                                     <td colspan="{{ $canFin ? 7 : 6 }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucun devis trouvé.</p>
+                                        @can('create devis')
                                         <a href="{{ route('devis.create') }}" class="inline-block mt-3 text-sm text-primary-600 hover:text-primary-800 font-medium">+ Créer un devis</a>
+                                        @endcan
                                     </td>
                                 </tr>
                             @endforelse

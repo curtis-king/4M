@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Catalogue des examens</h2>
             <a href="{{ route('services.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 + Nouveau service
@@ -10,9 +10,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">{{ session('success') }}</div>
-            @endif
+            <x-flash class="mb-4" />
 
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <div class="border-b border-gray-200 px-6 pt-4 flex flex-wrap gap-2">
@@ -110,7 +108,8 @@
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
                                                 <a href="{{ route('services.edit', $service) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
-                                                <form method="POST" action="{{ route('services.destroy', $service) }}" class="inline" onsubmit="return confirm('Supprimer ce service ?')">
+                                                <form method="POST" action="{{ route('services.destroy', $service) }}" class="inline"
+                                                    onsubmit="return confirm(@js('Supprimer le service « '.$service->name.' » ?'))">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
                                                 </form>

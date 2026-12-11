@@ -16,22 +16,30 @@ class SearchController extends Controller
             return response()->json(['clients' => [], 'invoices' => []]);
         }
 
-        $clients = Client::where('name', 'like', "%{$q}%")
-            ->orWhere('phone', 'like', "%{$q}%")
-            ->orWhere('email', 'like', "%{$q}%")
-            ->orderBy('name')
-            ->limit(5)
-            ->get();
+        $user = $request->user();
+        $canViewClients = $user->can('view clients');
+        $canViewInvoices = $user->can('view invoices');
 
-        $invoices = Invoice::with('client')
-            ->where('number', 'like', "%{$q}%")
-            ->orWhere('voucher_number', 'like', "%{$q}%")
-            ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$q}%"))
-            ->latest('date')
-            ->limit(5)
-            ->get();
+        $clients = $canViewClients
+            ? Client::where('name', 'like', "%{$q}%")
+                ->orWhere('phone', 'like', "%{$q}%")
+                ->orWhere('email', 'like', "%{$q}%")
+                ->orderBy('name')
+                ->limit(5)
+                ->get()
+            : collect();
 
-        $canViewFinancial = auth()->user()->can('view financial data');
+        $invoices = $canViewInvoices
+            ? Invoice::with('client')
+                ->where('number', 'like', "%{$q}%")
+                ->orWhere('voucher_number', 'like', "%{$q}%")
+                ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$q}%"))
+                ->latest('date')
+                ->limit(5)
+                ->get()
+            : collect();
+
+        $canViewFinancial = $user->can('view financial data');
 
         return response()->json([
             'clients' => $clients->map(fn (Client $c) => [

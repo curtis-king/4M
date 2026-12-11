@@ -109,7 +109,7 @@
                             <label for="currency" class="block text-sm font-medium text-gray-700">Devise </label>
                             <select name="currency" id="currency" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                <option value="XAF" selected>XAF (FCFA)</option>
+                                <option value="XAF" selected>FCFA (XAF)</option>
                                 <option value="USD">USD</option>
                             </select>
                         </div>

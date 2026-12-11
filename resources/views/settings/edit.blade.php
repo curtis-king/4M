@@ -5,9 +5,7 @@
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">{{ session('success') }}</div>
-            @endif
+            <x-flash class="mb-4" />
 
             <form method="POST" action="{{ route('settings.update') }}" class="space-y-6">
                 @csrf @method('PUT')
@@ -88,8 +86,8 @@
                             <label class="block text-sm font-medium text-gray-700">Environnement</label>
                             <select name="sfec_environment"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm text-sm">
-                                <option value="sandbox" {{ $settings->sfec_environment === 'sandbox' ? 'selected' : '' }}>Sandbox (test)</option>
-                                <option value="production" {{ $settings->sfec_environment === 'production' ? 'selected' : '' }}>Production</option>
+                                <option value="sandbox" {{ old('sfec_environment', $settings->sfec_environment) === 'sandbox' ? 'selected' : '' }}>Sandbox (test)</option>
+                                <option value="production" {{ old('sfec_environment', $settings->sfec_environment) === 'production' ? 'selected' : '' }}>Production</option>
                             </select>
                         </div>
                         <div>

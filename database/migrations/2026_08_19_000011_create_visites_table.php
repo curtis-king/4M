@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('visites', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('client_id')->constrained('clients')->cascadeOnDelete();
+            $table->foreignId('client_id')->constrained('clients')->restrictOnDelete();
             $table->foreignId('agent_id')->nullable()->constrained('agents')->nullOnDelete();
             $table->date('visit_date');
             $table->enum('status', ['planifiee', 'realisee', 'annulee', 'absent'])->default('planifiee');

@@ -1,22 +1,19 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Clients</h2>
+            @can('create client')
             <a href="{{ route('clients.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Nouveau client
             </a>
+            @endcan
         </div>
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                    {{ session('success') }}
-                </div>
-            @endif
+            <x-flash class="mb-4" />
 
             @php
                 $total = \App\Models\Client::count();
@@ -106,18 +103,25 @@
                                     </td>
                                     <td class="px-6 py-3 text-center text-sm text-gray-500">{{ $client->invoices_count }}</td>
                                     <td class="px-6 py-3 text-right text-sm">
+                                        @can('edit client')
                                         <a href="{{ route('clients.edit', $client) }}" class="text-gray-400 hover:text-gray-600 mr-3">Modifier</a>
-                                        <form method="POST" action="{{ route('clients.destroy', $client) }}" class="inline" onsubmit="return confirm('Supprimer ?')">
+                                        @endcan
+                                        @can('delete client')
+                                        <form method="POST" action="{{ route('clients.destroy', $client) }}" class="inline"
+                                            onsubmit="return confirm(@js('Supprimer définitivement le client « '.$client->name.' » ?'))">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-gray-400 hover:text-red-500">Supprimer</button>
                                         </form>
+                                        @endcan
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="6" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucun client trouvé.</p>
+                                        @can('create client')
                                         <a href="{{ route('clients.create') }}" class="inline-block mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium">+ Créer un client</a>
+                                        @endcan
                                     </td>
                                 </tr>
                             @endforelse

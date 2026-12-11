@@ -25,10 +25,10 @@ class ClientController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhere('company_name', 'like', "%{$search}%")
-                  ->orWhere('niu', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('company_name', 'like', "%{$search}%")
+                    ->orWhere('niu', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -144,6 +144,26 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
+        $documents = [
+            'facture(s)' => $client->invoices()->count(),
+            'prestation(s)' => $client->visits()->count(),
+            'devis' => $client->devis()->count(),
+        ];
+
+        $documents = array_filter($documents);
+
+        if ($documents !== []) {
+            $detail = collect($documents)
+                ->map(fn ($count, $label) => "{$count} {$label}")
+                ->implode(', ');
+
+            return redirect()->route('clients.index')->with(
+                'error',
+                "Impossible de supprimer « {$client->name} » : ce client possède {$detail}. "
+                .'Supprimez d\'abord ses documents ou conservez la fiche.'
+            );
+        }
+
         $client->delete();
 
         return redirect()->route('clients.index')->with('success', 'Client supprimé.');

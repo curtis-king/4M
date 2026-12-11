@@ -1,11 +1,11 @@
 @php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
                 Prestation du {{ $visit->visit_date->format('d/m/Y') }}
             </h2>
-            @if ($visit->status === 'brouillon' || !$visit->isBilled())
+            @if (($visit->status === 'brouillon' || !$visit->isBilled()) && auth()->user()->can('edit visit'))
                 <a href="{{ route('visits.edit', $visit) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Modifier
                 </a>

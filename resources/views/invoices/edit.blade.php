@@ -10,10 +10,17 @@
             'type' => $c->type,
             'display_type' => $c->display_type,
         ])->all();
+
+        $selectedClientId = (string) old('client_id', $invoice->client_id ?? '');
+        $selectedClient = $selectedClientId !== ''
+            ? $clients->firstWhere('id', (int) $selectedClientId)?->load(['insuranceContracts.insurer', 'agents', 'sites'])
+            : null;
     @endphp
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
+            <x-flash class="mb-4" />
+
             <form method="POST" action="{{ route('invoices.update', $invoice) }}" x-data="invoiceForm()" class="space-y-6">
                 @csrf @method('PUT')
 
@@ -66,7 +73,7 @@
                             <select name="agent_id" id="agent_id" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                                 <option value="">— Aucun —</option>
                                 @foreach ($selectedClient?->agents ?? [] as $agent)
-                                    <option value="{{ $agent->id }}" {{ $invoice->agent_id == $agent->id ? 'selected' : '' }}>
+                                    <option value="{{ $agent->id }}" {{ old('agent_id', $invoice->agent_id) == $agent->id ? 'selected' : '' }}>
                                         {{ $agent->name }}{{ $agent->matricule ? ' ('.$agent->matricule.')' : '' }}
                                     </option>
                                 @endforeach
@@ -76,28 +83,28 @@
                             <label for="recipient_type" class="block text-sm font-medium text-gray-700">Type destinataire SFEC *</label>
                             <select name="recipient_type" id="recipient_type" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                <option value="individual" {{ $invoice->recipient_type === 'individual' ? 'selected' : '' }}>Particulier</option>
-                                <option value="business" {{ $invoice->recipient_type === 'business' ? 'selected' : '' }}>Entreprise</option>
-                                <option value="government" {{ $invoice->recipient_type === 'government' ? 'selected' : '' }}>Gouvernement</option>
-                                <option value="foreign" {{ $invoice->recipient_type === 'foreign' ? 'selected' : '' }}>Étranger</option>
+                                <option value="individual" {{ old('recipient_type', $invoice->recipient_type) === 'individual' ? 'selected' : '' }}>Particulier</option>
+                                <option value="business" {{ old('recipient_type', $invoice->recipient_type) === 'business' ? 'selected' : '' }}>Entreprise</option>
+                                <option value="government" {{ old('recipient_type', $invoice->recipient_type) === 'government' ? 'selected' : '' }}>Gouvernement</option>
+                                <option value="foreign" {{ old('recipient_type', $invoice->recipient_type) === 'foreign' ? 'selected' : '' }}>Étranger</option>
                             </select>
                         </div>
                         <div>
                             <label for="date" class="block text-sm font-medium text-gray-700">Date facture *</label>
-                            <input type="date" name="date" id="date" value="{{ $invoice->date->format('Y-m-d') }}" required
+                            <input type="date" name="date" id="date" value="{{ old('date', $invoice->date->format('Y-m-d')) }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
                         <div>
                             <label for="due_date" class="block text-sm font-medium text-gray-700">Date échéance *</label>
-                            <input type="date" name="due_date" id="due_date" value="{{ $invoice->due_date->format('Y-m-d') }}" required
+                            <input type="date" name="due_date" id="due_date" value="{{ old('due_date', $invoice->due_date->format('Y-m-d')) }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                         </div>
                         <div>
                             <label for="currency" class="block text-sm font-medium text-gray-700">Devise *</label>
                             <select name="currency" id="currency" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                <option value="XAF" {{ $invoice->currency === 'XAF' ? 'selected' : '' }}>XAF (FCFA)</option>
-                                <option value="USD" {{ $invoice->currency === 'USD' ? 'selected' : '' }}>USD</option>
+                                <option value="XAF" {{ old('currency', $invoice->currency) === 'XAF' ? 'selected' : '' }}>FCFA (XAF)</option>
+                                <option value="USD" {{ old('currency', $invoice->currency) === 'USD' ? 'selected' : '' }}>USD</option>
                             </select>
                         </div>
                         <div>
@@ -177,7 +184,7 @@
                             </div>
                             <div>
                                 <label for="pec_number" class="block text-sm font-medium text-gray-700">N° PEC</label>
-                                <input type="text" name="pec_number" value="{{ $invoice->pec_number }}"
+                                <input type="text" name="pec_number" value="{{ old('pec_number', $invoice->pec_number) }}"
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                             </div>
                         </div>
@@ -299,7 +306,7 @@
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-                            <textarea name="notes" rows="2" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">{{ $invoice->notes }}</textarea>
+                            <textarea name="notes" rows="2" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">{{ old('notes', $invoice->notes) }}</textarea>
                         </div>
                     </div>
                     <div class="mt-4 flex justify-end">
@@ -336,14 +343,14 @@
     <script>
         function invoiceForm() {
             return {
-                selectedClientId: '{{ $invoice->client_id }}',
+                selectedClientId: @json($selectedClientId),
                 clientSearch: @json($selectedClient?->name ?? ''),
                 clients: @json($clientOptions),
-                isWalkIn: {{ $invoice->client_id ? 'false' : 'true' }},
-                walkInName: '{{ $invoice->walk_in_name }}',
+                isWalkIn: {{ $selectedClientId ? 'false' : 'true' }},
+                walkInName: @json(old('walk_in_name', $invoice->walk_in_name)),
                 agents: @json($selectedClient->agents ?? []),
                 contracts: @json($selectedClient?->insuranceContracts ?? []),
-                selectedContractId: '{{ $invoice->insurance_contract_id }}',
+                selectedContractId: '{{ old('insurance_contract_id', $invoice->insurance_contract_id) }}',
                 invoiceType: '{{ old('invoice_type', $invoice->invoice_type ?? 'standard') }}',
                 ...servicePickerMixin(
                     @json($serviceOptions),
@@ -353,10 +360,10 @@
                     '{{ csrf_token() }}'
                 ),
                 catFilter: 'tous',
-                items: @json($invoice->items),
-                discount_type: '{{ $invoice->discount_type }}',
-                discount_value: {{ $invoice->discount_value }},
-                tax_rate: {{ $invoice->tax_rate }},
+                items: @json(old('items', $invoice->items)),
+                discount_type: '{{ old('discount_type', $invoice->discount_type) }}',
+                discount_value: {{ old('discount_value', $invoice->discount_value) }},
+                tax_rate: {{ old('tax_rate', $invoice->tax_rate) }},
 
                 get selectedContract() { return this.contracts.find(c => c.id == this.selectedContractId) || null; },
 

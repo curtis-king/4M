@@ -1,7 +1,7 @@
 @php $canFin = auth()->user()->can('view financial data'); @endphp
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <a href="{{ route('clients.index') }}" class="text-gray-400 hover:text-gray-600 transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
@@ -22,20 +22,17 @@
                     </div>
                 </div>
             </div>
+            @can('edit client')
             <a href="{{ route('clients.edit', $client) }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 Modifier
             </a>
+            @endcan
         </div>
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                    {{ session('success') }}
-                </div>
-            @endif
+            <x-flash class="mb-4" />
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {{-- Sidebar --}}
@@ -221,7 +218,9 @@
                         @else
                         <div class="text-center py-10">
                             <p class="text-sm text-gray-400">Aucune facture.</p>
+                            @can('create invoice')
                             <a href="{{ route('invoices.create', ['client_id' => $client->id]) }}" class="text-sm text-blue-600 hover:text-blue-800 mt-2 inline-block">+ Créer une facture</a>
+                            @endcan
                         </div>
                         @endif
                     </div>
@@ -231,7 +230,8 @@
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Agents / Employés</span>
-                                <div x-data="{ open: false }">
+                                @can('edit client')
+                                <div x-data="{ open: false }" class="relative">
                                     <button @click="open = !open" class="text-sm text-gray-800 font-medium hover:text-gray-600">+ Ajouter</button>
                                     <div x-show="open" x-cloak class="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-10">
                                         <form method="POST" action="{{ route('clients.agents.store', $client) }}" class="space-y-3">
@@ -246,6 +246,7 @@
                                         </form>
                                     </div>
                                 </div>
+                                @endcan
                             </div>
 
                             @if ($client->agents->count())
@@ -265,10 +266,13 @@
                                         <div class="text-sm font-medium text-gray-900">{{ $agent->name }}</div>
                                         <div class="text-xs text-gray-400 mt-0.5">{{ $agent->matricule ?? '—' }}{{ $agent->phone ? ' · ' . $agent->phone : '' }}</div>
                                     </div>
-                                    <form method="POST" action="{{ route('clients.agents.destroy', [$client, $agent]) }}" onsubmit="return confirm('Supprimer ?')">
+                                    @can('edit client')
+                                    <form method="POST" action="{{ route('clients.agents.destroy', [$client, $agent]) }}"
+                                        onsubmit="return confirm(@js('Supprimer l\'agent « '.$agent->name.' » ?'))">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                     </form>
+                                    @endcan
                                 </div>
                                 @endforeach
                             </div>
@@ -284,6 +288,7 @@
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Sites / établissements</span>
+                                @can('edit client')
                                 <div x-data="{ open: false }" class="relative">
                                     <button @click="open = !open" class="text-sm text-gray-800 font-medium hover:text-gray-600">+ Ajouter</button>
                                     <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-10 text-left">
@@ -299,6 +304,7 @@
                                         </form>
                                     </div>
                                 </div>
+                                @endcan
                             </div>
 
                             @if ($client->sites->count())
@@ -311,11 +317,14 @@
                                             <div class="text-xs text-gray-400 mt-0.5">{{ $site->city ?: '—' }}</div>
                                         </div>
                                         <div class="flex items-center gap-3">
+                                            @can('edit client')
                                             <button type="button" @click="editing = true" class="text-xs text-gray-400 hover:text-gray-700">Modifier</button>
-                                            <form method="POST" action="{{ route('clients.sites.destroy', [$client, $site]) }}" onsubmit="return confirm('Supprimer ?')">
+                                            <form method="POST" action="{{ route('clients.sites.destroy', [$client, $site]) }}"
+                                                onsubmit="return confirm(@js('Supprimer le site « '.$site->name.' » ?'))">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                             </form>
+                                            @endcan
                                         </div>
                                     </div>
                                     <form x-show="editing" x-cloak method="POST" action="{{ route('clients.sites.update', [$client, $site]) }}" class="flex items-center gap-2">
@@ -339,6 +348,7 @@
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Contrats d'assurance</span>
+                                @can('edit client')
                                 <div x-data="{ open: false }" class="relative">
                                     <button @click="open = !open" class="text-sm text-gray-800 font-medium hover:text-gray-600">+ Ajouter</button>
                                     <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-10 text-left">
@@ -366,6 +376,7 @@
                                         </form>
                                     </div>
                                 </div>
+                                @endcan
                             </div>
 
                             @if ($client->insuranceContracts->count())
@@ -393,11 +404,14 @@
                                         <span class="text-xs px-2 py-0.5 rounded {{ $contract->is_active ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600' }}">
                                             {{ $contract->is_active ? 'Actif' : 'Inactif' }}
                                         </span>
+                                        @can('edit client')
                                         <button @click="editOpen = !editOpen" class="text-xs text-gray-400 hover:text-gray-700">Modifier</button>
-                                        <form method="POST" action="{{ route('clients.contracts.destroy', [$client, $contract]) }}" onsubmit="return confirm('Supprimer ce contrat ?')">
+                                        <form method="POST" action="{{ route('clients.contracts.destroy', [$client, $contract]) }}"
+                                            onsubmit="return confirm(@js('Supprimer le contrat « '.$contract->contract_number.' » ?'))">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                         </form>
+                                        @endcan
 
                                         <div x-show="editOpen" x-cloak @click.outside="editOpen = false" class="absolute right-0 top-6 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-10 text-left">
                                             <form method="POST" action="{{ route('clients.contracts.update', [$client, $contract]) }}" class="space-y-3">
