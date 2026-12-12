@@ -342,8 +342,17 @@
                 loadCompanies() {
                     if (!this.insurerId) return;
                     this.loading = true;
-                    fetch(`{{ route('invoices.statement.options') }}?insurer_id=${this.insurerId}&month=${this.month}`)
-                        .then(r => r.json())
+                    fetch(`{{ route('invoices.statement.options') }}?insurer_id=${this.insurerId}&month=${this.month}`, {
+                        headers: { Accept: 'application/json' },
+                    })
+                        .then(r => {
+                            if (r.status === 401 || r.status === 419) {
+                                window.location.href = '{{ route('login') }}';
+                                throw new Error('session-expired');
+                            }
+                            if (!r.ok) throw new Error('options');
+                            return r.json();
+                        })
                         .then(d => {
                             this.companies = d.companies || [];
                             this.loading = false;
@@ -356,8 +365,17 @@
                     if (!this.insurerId || !this.companyId) return;
                     this.loading = true;
                     this.agentSearch = '';
-                    fetch(`{{ route('invoices.statement.options') }}?insurer_id=${this.insurerId}&company_id=${this.companyId}&month=${this.month}`)
-                        .then(r => r.json())
+                    fetch(`{{ route('invoices.statement.options') }}?insurer_id=${this.insurerId}&company_id=${this.companyId}&month=${this.month}`, {
+                        headers: { Accept: 'application/json' },
+                    })
+                        .then(r => {
+                            if (r.status === 401 || r.status === 419) {
+                                window.location.href = '{{ route('login') }}';
+                                throw new Error('session-expired');
+                            }
+                            if (!r.ok) throw new Error('options');
+                            return r.json();
+                        })
                         .then(d => {
                             this.agents = d.agents || [];
                             this.loading = false;

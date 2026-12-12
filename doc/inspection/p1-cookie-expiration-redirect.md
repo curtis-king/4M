@@ -1,5 +1,8 @@
 # P1 — Redirection vers la connexion à l'expiration du cookie de session
 
+> Statut : **implémenté et vérifié**
+> Branche : `feature/mise-a-jour-1`
+
 ## Résumé
 Lorsque le cookie de session (`labo-4m-session`) expire ou est invalide, l'application doit rediriger l'utilisateur vers la page de connexion (`/login`). Actuellement, l'appel à `GET /invoices/statement/create` avec un cookie expiré retourne un `302` (redirection), mais il faut vérifier que cette redirection cible bien la page de connexion et non une autre destination, et que l'expérience utilisateur est claire (message d'information, préservation de l'URL demandée pour redirection après login).
 
@@ -32,6 +35,28 @@ Résultat attendu : redirection vers `http://127.0.0.1:8000/login`.
 2. Après connexion réussie → redirection vers l'URL initialement demandée (intended URL).
 3. Message utilisateur clair indiquant que la session a expiré.
 4. L'endpoint `GET /invoices/statement/options` (requête XHR/JSON) doit retourner une réponse `401 Unauthorized` ou `419 Session Expired` (et non un HTML de login) lorsque appelé en AJAX avec une session expirée.
+
+## Implémentation
+
+- `bootstrap/app.php` :
+  - `AuthenticationException` → redirection vers `/login` avec `status`
+    « Votre session a expiré… » et mémorisation de l'URL demandée
+    (`redirect()->guest()`) pour les GET ; réponse JSON `401` pour les XHR.
+  - Jeton CSRF expiré (`TokenMismatchException`, converti en HTTP 419) →
+    redirection vers `/login` avec le même message ; réponse JSON `419` pour
+    les XHR.
+- `resources/views/invoices/statement-create.blade.php` : les appels `fetch`
+  vers `invoices.statement.options` envoient `Accept: application/json` et
+  redirigent le navigateur vers `/login` sur `401`/`419`.
+- La page de connexion affiche déjà `session('status')` via
+  `x-auth-session-status`.
+
+## Vérification
+
+- `tests/Feature/SessionExpirationTest.php` : 5 tests — message affiché sur
+  la page de connexion, URL intended conservée, redirection après connexion
+  vers l'URL demandée, réponse JSON `401` en AJAX, redirection sur CSRF `419`.
+- Suite complète : **103 tests / 474 assertions**.
 
 ## Priorité
 P1 — Bloquant pour l'expérience utilisateur et la sécurité des routes protégées.
