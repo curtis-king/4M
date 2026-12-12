@@ -19,35 +19,44 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($items as $item)
-                    <tr>
-                        <td>{{ $item->assured_name ?: '—' }}</td>
-                        <td>
-                            @php
-                                $sourceVisit = $item->sourceVisit;
-                                $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->designation !== '');
-                            @endphp
-                            @if ($sourceVisit?->objet)
-                                <strong>{{ $sourceVisit->objet }}</strong><br>
+                @php
+                    $assuredGroups = $items
+                        ->sortBy(fn ($item) => mb_strtolower($item->assured_name ?: 'zzz'))
+                        ->groupBy(fn ($item) => $item->assured_name ?: '');
+                @endphp
+                @foreach ($assuredGroups as $assured => $assuredItems)
+                    @foreach ($assuredItems as $item)
+                        <tr>
+                            @if ($loop->first)
+                                <td rowspan="{{ $assuredItems->count() }}" style="vertical-align: top;">{{ $assured !== '' ? $assured : '—' }}</td>
                             @endif
-                            @if ($designations && $designations->isNotEmpty())
-                                @foreach ($designations as $line)
-                                    {{ $line->designation }} @if ($line->service?->code)<span class="muted">({{ $line->service->code }})</span>@endif @if ((float) $line->quantity > 1)<span class="muted">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif<br>
-                                @endforeach
-                            @else
-                                {{ $item->description }}<br>
+                            <td>
+                                @php
+                                    $sourceVisit = $item->sourceVisit;
+                                    $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->designation !== '');
+                                @endphp
+                                @if ($sourceVisit?->objet)
+                                    <strong>{{ $sourceVisit->objet }}</strong><br>
+                                @endif
+                                @if ($designations && $designations->isNotEmpty())
+                                    @foreach ($designations as $line)
+                                        {{ $line->designation }} @if ($line->service?->code)<span class="muted">({{ $line->service->code }})</span>@endif @if ((float) $line->quantity > 1)<span class="muted">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif<br>
+                                    @endforeach
+                                @else
+                                    {{ $item->description }}<br>
+                                @endif
+                                @if ($sourceVisit?->id && $sourceVisit->visit_date)
+                                    <span class="muted">{{ $sourceVisit->visit_date->format('d/m/Y') }}</span>
+                                @endif
+                            </td>
+                            @if ($invoice->preauthorization_code)
+                                <td>{{ $invoice->preauthorization_code }}</td>
                             @endif
-                            @if ($sourceVisit?->id && $sourceVisit->visit_date)
-                                <span class="muted">{{ $sourceVisit->visit_date->format('d/m/Y') }}</span>
-                            @endif
-                        </td>
-                        @if ($invoice->preauthorization_code)
-                            <td>{{ $invoice->preauthorization_code }}</td>
-                        @endif
-                        <td class="right">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
-                        <td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
-                        <td class="right"><strong>{{ number_format($item->insurance_part, 0, ',', ' ') }}</strong></td>
-                    </tr>
+                            <td class="right">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
+                            <td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
+                            <td class="right"><strong>{{ number_format($item->insurance_part, 0, ',', ' ') }}</strong></td>
+                        </tr>
+                    @endforeach
                 @endforeach
             </tbody>
             <tfoot>

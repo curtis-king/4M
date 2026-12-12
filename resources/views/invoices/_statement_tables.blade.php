@@ -24,50 +24,60 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200">
-                        @foreach ($items as $item)
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-4 py-2 text-gray-900 whitespace-nowrap">
-                                    @if ($item->assured_name)
-                                        <a href="{{ $item->sourceVisit?->id ? route('visits.show', $item->sourceVisit) : '#' }}"
-                                            class="font-medium text-gray-900 hover:text-blue-600">{{ $item->assured_name }}</a>
-                                    @else
-                                        —
+                        @php
+                            $assuredGroups = $items
+                                ->sortBy(fn ($item) => mb_strtolower($item->assured_name ?: 'zzz'))
+                                ->groupBy(fn ($item) => $item->assured_name ?: '');
+                        @endphp
+                        @foreach ($assuredGroups as $assured => $assuredItems)
+                            @foreach ($assuredItems as $item)
+                                <tr class="hover:bg-gray-50">
+                                    @if ($loop->first)
+                                        <td rowspan="{{ $assuredItems->count() }}" class="px-4 py-2 align-top text-gray-900 whitespace-nowrap border-r border-gray-100">
+                                            @if ($assured !== '')
+                                                @php $firstVisit = $assuredItems->first()->sourceVisit; @endphp
+                                                <a href="{{ $firstVisit?->id ? route('visits.show', $firstVisit) : '#' }}"
+                                                    class="font-medium text-gray-900 hover:text-blue-600">{{ $assured }}</a>
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
                                     @endif
-                                </td>
-                                <td class="px-4 py-2">
-                                    @php
-                                        $sourceVisit = $item->sourceVisit;
-                                        $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->designation !== '');
-                                    @endphp
-                                    @if ($sourceVisit?->objet)
-                                        <div class="font-medium text-gray-900">{{ $sourceVisit->objet }}</div>
+                                    <td class="px-4 py-2">
+                                        @php
+                                            $sourceVisit = $item->sourceVisit;
+                                            $designations = $sourceVisit?->examLines?->filter(fn ($l) => $l->designation !== '');
+                                        @endphp
+                                        @if ($sourceVisit?->objet)
+                                            <div class="font-medium text-gray-900">{{ $sourceVisit->objet }}</div>
+                                        @endif
+                                        @if ($designations && $designations->isNotEmpty())
+                                            <ul class="space-y-0.5">
+                                                @foreach ($designations as $line)
+                                                    <li class="text-gray-700">
+                                                        {{ $line->designation }}
+                                                        @if ($line->service?->code)<span class="text-xs text-gray-400">({{ $line->service->code }})</span>@endif
+                                                        @if ((float) $line->quantity > 1)<span class="text-xs text-gray-400">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @else
+                                            <div>{{ $item->description }}</div>
+                                        @endif
+                                        @if ($sourceVisit?->id && $sourceVisit->visit_date)
+                                            <div class="text-xs text-gray-400">{{ $sourceVisit->visit_date->format('d/m/Y') }}</div>
+                                        @endif
+                                    </td>
+                                    @if ($invoice->preauthorization_code)
+                                        <td class="px-4 py-2 font-medium text-gray-900 whitespace-nowrap">{{ $invoice->preauthorization_code }}</td>
                                     @endif
-                                    @if ($designations && $designations->isNotEmpty())
-                                        <ul class="space-y-0.5">
-                                            @foreach ($designations as $line)
-                                                <li class="text-gray-700">
-                                                    {{ $line->designation }}
-                                                    @if ($line->service?->code)<span class="text-xs text-gray-400">({{ $line->service->code }})</span>@endif
-                                                    @if ((float) $line->quantity > 1)<span class="text-xs text-gray-400">× {{ number_format((float) $line->quantity, 0, ',', ' ') }}</span>@endif
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    @else
-                                        <div>{{ $item->description }}</div>
+                                    @if ($canFin)
+                                        <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
+                                        <td class="px-4 py-2 text-right text-gray-600">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
+                                        <td class="px-4 py-2 text-right font-medium text-blue-700">{{ number_format($item->insurance_part, 0, ',', ' ') }}</td>
                                     @endif
-                                    @if ($sourceVisit?->id && $sourceVisit->visit_date)
-                                        <div class="text-xs text-gray-400">{{ $sourceVisit->visit_date->format('d/m/Y') }}</div>
-                                    @endif
-                                </td>
-                                @if ($invoice->preauthorization_code)
-                                    <td class="px-4 py-2 font-medium text-gray-900 whitespace-nowrap">{{ $invoice->preauthorization_code }}</td>
-                                @endif
-                                @if ($canFin)
-                                <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
-                                <td class="px-4 py-2 text-right text-gray-600">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
-                                <td class="px-4 py-2 text-right font-medium text-blue-700">{{ number_format($item->insurance_part, 0, ',', ' ') }}</td>
-                            @endif
-                            </tr>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                     <tfoot>
