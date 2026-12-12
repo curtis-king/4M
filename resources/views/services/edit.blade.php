@@ -16,6 +16,8 @@
         @endif
 
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
+            <x-flash class="mb-4" />
+
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <form method="POST" action="{{ route('services.update', $service) }}" class="p-6 space-y-6">
                     @csrf @method('PUT')

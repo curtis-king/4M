@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-semibold text-xl text-gray-900 leading-tight">Facture mensuelle</h2>
                 <p class="text-sm text-gray-500 mt-0.5">Génération de la facture mensuelle d'un assureur à partir des prestations réalisées</p>
@@ -10,12 +10,7 @@
 
     <div class="py-6">
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="statementWizard()">
-            @if (session('error'))
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">{{ session('error') }}</div>
-            @endif
-            @if ($errors->has('discount_value'))
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">{{ $errors->first('discount_value') }}</div>
-            @endif
+            <x-flash />
 
             <div class="bg-white shadow-card rounded-2xl p-6">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">

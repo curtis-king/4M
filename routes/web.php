@@ -3,13 +3,13 @@
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompanySettingController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FinanceController;
-use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InsurerController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReagentController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
@@ -118,12 +118,16 @@ Route::middleware('auth')->group(function () {
     // Factures
     Route::middleware('permission:view invoices')->prefix('invoices')->name('invoices.')->group(function () {
         // Factures mensuelles d'assurance (déclaré avant le wildcard {invoice})
-        Route::get('/statement/create', [StatementController::class, 'create'])->name('statement.create');
-        Route::get('/statement/options', [StatementController::class, 'options'])->name('statement.options');
-        Route::post('/statement', [StatementController::class, 'store'])->name('statement.store')->middleware('permission:create invoice');
+        Route::middleware('permission:create invoice')->group(function () {
+            Route::get('/statement/create', [StatementController::class, 'create'])->name('statement.create');
+            Route::get('/statement/options', [StatementController::class, 'options'])->name('statement.options');
+            Route::post('/statement', [StatementController::class, 'store'])->name('statement.store');
+        });
 
         Route::get('/', [InvoiceController::class, 'index'])->name('index');
-        Route::get('/api/client/{client}', [InvoiceController::class, 'apiClientData'])->name('api.client');
+        Route::get('/api/client/{client}', [InvoiceController::class, 'apiClientData'])
+            ->name('api.client')
+            ->middleware('permission:create invoice|edit invoice|create visit|edit visit');
 
         Route::middleware('permission:create invoice')->group(function () {
             Route::get('/create', [InvoiceController::class, 'create'])->name('create');
@@ -148,7 +152,9 @@ Route::middleware('auth')->group(function () {
     // Devis
     Route::middleware('permission:view devis')->prefix('devis')->name('devis.')->group(function () {
         Route::get('/', [DevisController::class, 'index'])->name('index');
-        Route::get('/api/client/{client}', [DevisController::class, 'apiClientData'])->name('api.client');
+        Route::get('/api/client/{client}', [DevisController::class, 'apiClientData'])
+            ->name('api.client')
+            ->middleware('permission:create devis|edit devis');
 
         Route::middleware('permission:create devis')->group(function () {
             Route::get('/create', [DevisController::class, 'create'])->name('create');
@@ -201,10 +207,14 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{visit}', [VisitController::class, 'destroy'])->name('destroy')->middleware('permission:delete visit');
     });
 
+    // Options de services : nécessaires aux formulaires de facturation/devis/prestation
+    Route::get('/services/options', [ServiceController::class, 'options'])
+        ->name('services.options')
+        ->middleware('permission:manage services|create invoice|edit invoice|create devis|edit devis|create visit|edit visit');
+
     // Services
     Route::middleware('permission:manage services')->prefix('services')->name('services.')->group(function () {
         Route::get('/', [ServiceController::class, 'index'])->name('index');
-        Route::get('/options', [ServiceController::class, 'options'])->name('options');
         Route::get('/create', [ServiceController::class, 'create'])->name('create');
         Route::post('/', [ServiceController::class, 'store'])->name('store');
         Route::patch('/{service}/quick-update', [ServiceController::class, 'quickUpdate'])->name('quick-update');

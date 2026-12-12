@@ -5,6 +5,8 @@
 
     <div class="py-6">
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
+            <x-flash class="mb-4" />
+
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <form method="POST" action="{{ route('reagents.store') }}" class="p-6 space-y-6">
                     @csrf
@@ -13,7 +15,6 @@
                             <label for="name" class="block text-sm font-medium text-gray-700">Nom du réactif *</label>
                             <input type="text" name="name" id="name" value="{{ old('name') }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                            @error('name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label for="reference" class="block text-sm font-medium text-gray-700">Référence fournisseur</label>
@@ -24,7 +25,6 @@
                             <label for="unit" class="block text-sm font-medium text-gray-700">Unité *</label>
                             <input type="text" name="unit" id="unit" value="{{ old('unit') }}" required placeholder="ml, g, kits..."
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                            @error('unit') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label for="quantity" class="block text-sm font-medium text-gray-700">Stock actuel *</label>

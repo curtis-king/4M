@@ -36,18 +36,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
-                    {{ session('error') }}
-                </div>
-            @endif
+            <x-flash />
 
             {{-- Résumé des montants --}}
             @if ($canFin)
@@ -441,7 +430,7 @@
                     {{-- Paiements --}}
                     @if ($canFin)
                     <div class="bg-white shadow-card rounded-2xl p-6"
-                        x-data="{ open: false, payer: '{{ $invoice->is_statement ? 'assurance' : 'patient' }}' }">
+                        x-data="{ open: {{ $errors->hasAny(['amount', 'payment_date', 'method', 'payer', 'reference', 'notes']) ? 'true' : 'false' }}, payer: @js(old('payer', $invoice->is_statement ? 'assurance' : 'patient')) }">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="text-lg font-semibold text-gray-800">Paiements ({{ $payments->count() }})</h3>
                             @if ($invoice->amountDue > 0 && !in_array($invoice->status, ['brouillon', 'annulee']))
@@ -462,7 +451,7 @@
                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Montant *</label>
-                                        <input type="text" name="amount" inputmode="decimal" placeholder="Ex : 1500 ou 1500,50" required
+                                        <input type="text" name="amount" inputmode="decimal" placeholder="Ex : 1500 ou 1500,50" value="{{ old('amount') }}" required
                                             class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                         <p class="text-xs text-gray-400 mt-1">
                                             <span x-show="payer === 'assurance'">Reste : {{ number_format($invoice->insuranceRemaining > 0 ? $invoice->insuranceRemaining : $invoice->amountDue, 0, ',', ' ') }} FCFA</span>
@@ -471,17 +460,15 @@
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Date *</label>
-                                        <input type="date" name="payment_date" value="{{ now()->format('Y-m-d') }}" required
+                                        <input type="date" name="payment_date" value="{{ old('payment_date', now()->format('Y-m-d')) }}" required
                                             class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Moyen *</label>
                                         <select name="method" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
-                                            <option value="especes">Espèces</option>
-                                            <option value="virement">Virement</option>
-                                            <option value="mobile_money">Mobile Money</option>
-                                            <option value="cheque">Chèque</option>
-                                            <option value="carte">Carte</option>
+                                            @foreach (['especes' => 'Espèces', 'virement' => 'Virement', 'mobile_money' => 'Mobile Money', 'cheque' => 'Chèque', 'carte' => 'Carte'] as $methodValue => $methodLabel)
+                                                <option value="{{ $methodValue }}" {{ old('method', 'especes') === $methodValue ? 'selected' : '' }}>{{ $methodLabel }}</option>
+                                            @endforeach
                                         </select>
                                     </div>
                                     <div>
@@ -504,11 +491,11 @@
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Référence</label>
-                                        <input type="text" name="reference" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
+                                        <input type="text" name="reference" value="{{ old('reference') }}" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Notes</label>
-                                        <input type="text" name="notes" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
+                                        <input type="text" name="notes" value="{{ old('notes') }}" class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                     </div>
                                 </div>
                                 <div class="flex gap-2">

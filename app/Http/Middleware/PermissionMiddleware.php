@@ -11,7 +11,15 @@ class PermissionMiddleware
 {
     public function handle(Request $request, Closure $next, string ...$permissions): Response
     {
-        if (! $request->user() || ! $request->user()->hasAllPermissions($permissions)) {
+        $user = $request->user();
+
+        // Chaque paramètre peut contenir plusieurs permissions séparées par « | » :
+        // l'utilisateur doit alors en posséder au moins une.
+        $allowed = $user && collect($permissions)->every(
+            fn (string $permission) => $user->hasAnyPermission(explode('|', $permission))
+        );
+
+        if (! $allowed) {
             throw UnauthorizedException::forPermissions($permissions);
         }
 

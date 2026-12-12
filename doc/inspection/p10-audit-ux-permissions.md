@@ -133,12 +133,23 @@ concernés.
 7. Locale `fr` (`.env`, `.env.example`, `lang/fr`), calendrier en français,
    flash, responsive des en-têtes, libellés devise, confirmations nommées,
    popover agents corrigé.
+8. Retours d'erreur complétés sur les formulaires restants : paiement
+   (`invoices/show`, panneau réouvert et valeurs conservées), édition des
+   services et réactifs, création de réactif, imports Excel, wizard mensuel,
+   devis et prestations.
+9. Routes durcies : wizard mensuel (`create`/`options`) réservé à
+   `create invoice`, API client factures/devis filtrées par permission
+   d'écriture, options de services accessibles aux profils de facturation.
+10. Middleware `permission` : support de `a|b` (au moins une permission),
+    sans changer le comportement « toutes les permissions » des paramètres
+    séparés par des virgules.
+11. En-têtes responsives complétés (devis, facture mensuelle, assureurs).
 
 ## 8. Vérification
 
-- `php artisan test` : **93 tests / 453 assertions** (dont 4 tests
-  `DeletionSafetyTest` et 2 tests `PermissionUiTest` sur la visibilité des
-  actions selon les permissions).
+- `php artisan test` : **98 tests / 462 assertions** (dont 5 tests
+  `PermissionRouteTest` sur les routes durcies et l'affichage des erreurs de
+  paiement, 4 tests `DeletionSafetyTest` et 2 tests `PermissionUiTest`).
 - `php artisan migrate --force` : migration corrective appliquée sur MySQL ;
   contraintes vérifiées en base (`RESTRICT` sur `client_id`, `SET NULL` sur
   `created_by`).

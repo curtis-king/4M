@@ -113,9 +113,10 @@ class StatementWithoutAdvanceTest extends TestCase
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         Permission::firstOrCreate(['name' => 'view invoices']);
+        Permission::firstOrCreate(['name' => 'create invoice']);
 
         $user = User::factory()->create();
-        $user->givePermissionTo('view invoices');
+        $user->givePermissionTo(['view invoices', 'create invoice']);
 
         $insurer = $this->insurer();
         $client = $this->client();
