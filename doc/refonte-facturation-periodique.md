@@ -8,6 +8,11 @@
 > niveaux : **une facture numérotée par visite**, puis des **factures
 > périodiques** regroupant ces factures individuelles.
 >
+> Mise à jour du 16/12/2026 (audit SFEC et tests sandbox) : question 9 du § 10
+> tranchée d'après la documentation officielle (docs.sfec.gouv.cg/api, section
+> « Prise en charge par un tiers ») ; nouveau § 12 « Alignement SFEC — travaux
+> nécessaires », avec les résultats des appels réels en sandbox au § 12.5.
+>
 > Documents liés :
 > - `doc/workflows-parcours-utilisateurs.md` (description de l’existant)
 > - `doc/inspection/p9-facturation-unifiee.md` (choix précédents, à faire évoluer)
@@ -393,7 +398,7 @@ des restes dus, des statuts et des exports comptables.
 | `resources/views/visits/index.blade.php` | Statuts de facturation à redéfinir : facture de visite générée / incluse dans une période / payée. |
 | `resources/views/invoices/*` | Liste, détail, impression et édition à distinguer par type de document ; l’édition manuelle ne doit pas casser les factures de visite générées. |
 | `resources/views/invoices/statement-create.blade.php` | Remplacé par un assistant « facture périodique » avec sélection de période libre et destinataire non assuré possible. |
-| `app/Services/SfecService.php` | Branche `is_statement` à revoir : faut-il certifier les factures de visite, les factures périodiques, ou les deux ? |
+| `app/Services/SfecService.php` | Branche `is_statement` à revoir : question tranchée (§ 10 Q9, § 12.3) — le connecteur doit émettre `third_party_coverage`, `is_third_party_share`, les avoirs (`creditNote`) et le taux de change ; détail des travaux au § 12. |
 | `app/Services/Finance/AccountExportService.php` | Exports Sage : éviter de compter deux fois la même prestation (facture de visite + facture périodique). |
 | `app/Services/Finance/BalanceStatementService.php` | Libellés et calculs de balance à adapter aux nouveaux types. |
 | `resources/views/insurers/assures.blade.php` | Historique des factures périodiques assureur à adapter. |
@@ -472,10 +477,15 @@ doit laisser la suite de tests verte et être commitée séparément.
   bord et écrans de paiement.
 - Tests d’exports et de statuts.
 
-### Phase 5 — Nettoyage et retrait de l’ancien parcours
-- Retirer ou rediriger l’ancien assistant mensuel.
+### Phase 5 — Nettoyage et retrait de l'ancien parcours
+- Retirer ou rediriger l'ancien assistant mensuel.
 - Mettre à jour la documentation utilisateur et les tests historiques.
 - Vérifier les performances et les indexes de recherche par période/client.
+
+> Les travaux de conformité SFEC (connecteur v2, tiers payant, avoirs, devises,
+> quotas) sont détaillés au § 12 ; ils se distribuent dans les phases 1 à 5.
+> Les WP2/WP3 sont conditionnés par la réponse du support SFEC (§ 12.2,
+> autorisation sectorielle).
 
 ---
 
@@ -509,8 +519,31 @@ doit laisser la suite de tests verte et être commitée séparément.
 8. **Sort des anciennes factures mensuelles** : historique figé ou rattrapage
    rétroactif ? *Recommandation : historique figé d’abord.*
 9. **Certification SFEC** : faut-il certifier chaque facture de visite, chaque
-   facture périodique, ou les deux ? À vérifier avec la contrainte SFEC et le
-   besoin comptable.
+   facture périodique, ou les deux ?
+   **Tranchée le 16/12/2026 d'après la documentation officielle SFEC**
+   (docs.sfec.gouv.cg/api, section « Prise en charge par un tiers ») :
+   **les deux documents se suivent, sous une forme précise** — modèle cible au
+   § 12.3. En bref :
+   - la facture de visite d'un client **assuré** est la « facture du client » :
+     `salesInvoice` au montant complet, portant le bloc `third_party_coverage`
+     (`payer_name`, `payer_niu`, `payer_amount` = part assureur,
+     `customer_amount` = part patient) ; la somme des deux parts doit valoir
+     `amount_due` au centime près, et `amount_due` reste le TTC **complet** ;
+   - la facture périodique **assureur** est la « facture de la part du tiers
+     payeur » : marqueur `is_third_party_share: true`, **sans TVA**
+     (`total_tax_amount` = 0, `additional_cent_tax` = 0, aucun article taxé),
+     elle peut regrouper les parts de plusieurs factures de visite et n'est
+     liée à aucune d'elles (traçabilité locale via `included_amount`, § 6.3) ;
+   - la facture de visite d'un client **non assuré** est un `salesInvoice`
+     simple, sans bloc ni marqueur.
+   Reste à confirmer auprès du support SFEC : autorisation du secteur du labo
+   pour le tiers payant (prérequis bloquant, sinon refus `400` — **refus
+   effectivement observé en sandbox le 16/12/2026, § 12.5**), sémantique
+   « exonéré ou chiffre d'affaires » de la part du tiers (la doc se contredit),
+   taxes additionnelles du secteur (§ 12.2). La facture périodique d'un client
+   **non assuré** n'a pas de contrepartie native SFEC et ferait double comptage
+   du chiffre d'affaires si les deux documents étaient certifiés : cas à
+   trancher — voir § 12.3, dernière ligne.
 10. **Factures manuelles existantes** : restent-elles éditables comme aujourd’hui
     sans être rattachées à une visite ? *Proposition : oui, en les distinguant
     clairement des factures de visite et périodiques.*
@@ -528,7 +561,221 @@ doit laisser la suite de tests verte et être commitée séparément.
 - **Nouveautés clés** : périodes semaine / mois / 2 mois / personnalisée,
   facturation périodique des non-assurés, hiérarchie documentaire et suivi des
   inclusions.
+- **SFEC (mis à jour le 16/12)** : les deux documents certifiés se suivent —
+  facture de visite avec bloc `third_party_coverage` (visite assurée) et
+  facture périodique assureur avec `is_third_party_share` (sans TVA). Écarts
+  constatés entre le code et la doc officielle, et travaux d'alignement : § 12.
 - **Impact** : modèle de données, `StatementService`, `VisitInvoiceService`,
   paiements, exports comptables, SFEC, impressions et vues.
-- **Méthode** : ne pas tout casser d’un coup ; figer les décisions du § 10 puis
+- **Méthode** : ne pas tout casser d'un coup ; figer les décisions du § 10 puis
   avancer par phases avec tests et commits atomiques.
+
+---
+
+## 12. Alignement SFEC — travaux nécessaires
+
+> Ajout du 16/12/2026 à la suite de l'audit de la documentation officielle SFEC
+> (https://docs.sfec.gouv.cg/api, pages « Certifier une facture » et
+> « Secteurs et taxes additionnelles »), croisée avec le code. La spec de
+> référence du dépôt (`doc/openapi.yaml`, v1.0.0, identique au fichier téléchargé
+> le 27/10/2026) est **périmée** : elle ne contient ni la prise en charge par un
+> tiers, ni les avoirs sur compte (`creditNoteOnAccount`), ni les factures
+> d'acompte (`depositInvoice`), ni la retenue à la source (RAS), ni le taux de
+> change (`exchange_rate`). Elle doit être remplacée par la référence OpenAPI en
+> ligne (WP10).
+
+### 12.1 Constats — écart entre le code et la doc officielle SFEC
+
+| # | Constat | Preuve | Gravité |
+|---|---------|--------|---------|
+| A1 | Aucun champ « tiers payant » n'est émis : pas de `third_party_coverage` (facture du client), pas de `is_third_party_share` (facture de la part assureur) | grep `SfecService.php` : 0 occurrence | 🔴 Élevée |
+| A2 | La part patient d'une visite assurée n'est jamais déclarée : la facture de visite est refusée pour les visites assurées et le relevé ne porte que la part assureur | `VisitInvoiceService.php:24-28` ; `SfecService.php:133-145` | 🔴 Élevée |
+| A3 | Le relevé mensuel est certifié en `salesInvoice` simple, montants portés en exonéré, sans marqueur `is_third_party_share` | `SfecService.php:278-308` | 🔴 Élevée |
+| A4 | Aucun avoir (`creditNote`) n'est émis : une facture certifiée puis annulée localement (`annulee`) reste certifiée côté SFEC, sans contre-passation | absence de `creditNote` dans `SfecService.php` | 🟠 Moyenne |
+| A5 | La devise USD est acceptée par le code mais `exchange_rate` n'est jamais envoyé : le SFEC refuse en `400` tout USD sans taux | `SfecService.php:272-276` vs doc « USD sans taux : refusé » | 🟠 Moyenne (latente) |
+| A6 | `assertPayloadConsistency()` est du code mort : appelé ligne 310, après le `return` de la ligne 278, il ne s'exécute jamais | `SfecService.php:278` puis `:310` | 🟠 Moyenne |
+| A7 | `NiuRule` impose un préfixe M/P que la doc API ne mentionne pas (elle exige seulement 16-17 caractères) — risque de faux refus de NIU valides | `app/Rules/NiuRule.php:14` vs doc | 🟡 Faible (à confirmer, § 12.2 Q4) |
+| A8 | Pas de gestion du quota `429` (en-têtes `X-RateLimit-*`) ni de retry/backoff | `SfecService::certify()` | 🟢 Faible |
+| A9 | Champs optionnels utiles non émis : `custom_lines_above` (réf. contrat, bon de commande — imprimés sur la facture), `cashier_name`, `delivery_address`, `transaction_location`, `taxpayer_niu`, `additional_taxes` | grep `SfecService.php` : 0 occurrence | 🟡 Faible à moyenne |
+
+Contexte équitable : le relevé « part assureur » a été audité et corrigé en
+novembre (`doc/inspection/audit-sfec-remise-globale.md`, P3.1 — montant certifié
+faux de 10 340 XAF sur F-4M-2026-000010, depuis corrigé). L'arithmétique du
+payload est juste ; c'est le **modèle documentaire** (quels documents émettre,
+avec quels champs métier SFEC) qui est à aligner.
+
+Conformité déjà vérifiée, à conserver : `amount_due` = net à payer commercial
+(jamais le reste après règlements) ; NIU obligatoire pour un destinataire
+`business` (`SfecService.php:253-259`) ; gestion du `409` « numéro déjà utilisé »
+par récupération de la certification existante ; `electronic_stamp_duty` = 0 ;
+devise XAF par défaut ; `amount_due` toujours transmis (obligatoire en `400`
+sinon pour un `salesInvoice`).
+
+### 12.2 Questions externes — à poser au support SFEC avant de coder
+
+1. **Autorisation sectorielle** : le secteur « laboratoire / analyses médicales »
+   est-il autorisé à la prise en charge par un tiers ? Sans autorisation, toute
+   requête portant le bloc ou le marqueur est refusée en `400` ; l'autorisation
+   peut mettre jusqu'à 5 minutes à être prise en compte. **Prérequis bloquant**
+   pour WP2/WP3. **Confirmé en sandbox le 16/12/2026** (clé de test d'un
+   contribuable du secteur commerce) : refus `400 INVALID_VALUE` sur
+   `third_party_coverage` et sur `is_third_party_share`, message « the activity
+   sector of this business is not allowed third-party coverage » — voir § 12.5.
+2. **Exonéré ou chiffre d'affaires** : la doc affirme que la facture de la part
+   du tiers payeur « est comptée en entier dans le chiffre d'affaires, et pas
+   dans le total exonéré », mais son exemple JSON renseigne `total_exempt_amount`
+   avec le montant complet. Quelle valeur envoyer exactement ?
+3. **Taxes additionnelles du secteur** : la liste (codes et taux) est chargée en
+   direct depuis le SFEC sur la page dédiée ; quelles taxes s'appliquent au
+   secteur du labo ? Le calcul du `tax_amount` incombe à l'intégration.
+4. **Format NIU** : le préfixe M/P imposé par `NiuRule` est-il bien une
+   contrainte SFEC, ou la règle est-elle « 16 ou 17 caractères » seulement ?
+   **Testé en sandbox le 16/12/2026** : le NIU du tiers payeur (`payer_niu`)
+   n'est soumis à aucun contrôle de format ni d'existence — la valeur `ABC` est
+   acceptée par la validation (seule l'autorisation sectorielle la refuse). La
+   règle M/P de `NiuRule` ne vient donc pas de la validation du tiers payeur ;
+   elle reste à confirmer pour le NIU du destinataire (`recipient_niu`).
+5. **Régime TVA des actes médicaux** (comptabilité / administration fiscale,
+   pas SFEC) : le labo émet aujourd'hui en `tax_rate` 0. Confirmer le régime
+   applicable — la doc SFEC impose que la TVA de la facture du client ne soit
+   « jamais réduite » du fait du tiers payant, ce qui suppose un régime TVA
+   effectif à clarifier.
+
+### 12.3 Modèle de payload cible par type de document
+
+| Document du nouveau modèle | Type SFEC | Champs clés | TVA |
+|---|---|---|---|
+| Facture de visite, client non assuré | `salesInvoice` | payload standard ; `amount_due` = total dû | selon régime (cf. § 12.2 Q5) |
+| Facture de visite, client assuré (= « facture du client ») | `salesInvoice` | + `third_party_coverage { payer_name, payer_niu, payer_amount = part assureur, customer_amount = part patient }` ; `payer_amount + customer_amount = amount_due` au centime près ; `amount_due` reste le TTC **complet** ; la facture éditée affiche « Prise en charge … » et « Total reçu » | TVA du régime applicable, jamais réduite du fait du tiers payant |
+| Facture périodique assureur (= « facture de la part du tiers payeur ») | `salesInvoice` | + `is_third_party_share: true` ; peut regrouper les parts de plusieurs factures de visite ; **aucun lien formel** avec elles (traçabilité locale via `included_amount`, § 6.3) | **aucune** : `total_tax_amount` = 0, `additional_cent_tax` = 0, aucun article taxé |
+| Facture périodique client non assuré | ⚠️ à trancher | pas de contrepartie native SFEC au regroupement de factures **déjà certifiées** : certifier les deux documents double le chiffre d'affaires côté SFEC. Options : (a) périodique non certifiée (document de regroupement interne, imprimable) ; (b) certifier la périodique et non les factures de visite ; (c) autre schéma. Décision interne, puis question au support | — |
+| Annulation d'un document certifié | `creditNote` | `reference_invoice_id` = numéro du document d'origine (facture de vente certifiée et existante, sinon `404`/`400`) ; plafonds `amount_due + total_debours` et `total_amount` à 0,01 près ; `creditNoteOnAccount` si aucune facture d'origine ; un avoir porte sa propre part (bloc ou marqueur, comme le document annulé) | propre à l'avoir |
+
+Règles communes SFEC à coder : le bloc `third_party_coverage` **et** le marqueur
+`is_third_party_share` sont exclusifs (jamais ensemble, sinon `400`) ; seuls
+`salesInvoice` et `creditNote` les acceptent (`creditNoteOnAccount` les refuse) ;
+ni le bloc ni le marqueur n'entrent dans la signature ; une facture de vente
+sans `amount_due` est refusée en `400`.
+
+### 12.4 Travaux (WP) — à distribuer dans les phases du § 9
+
+| WP | Contenu | Dépend de | Phase |
+|----|---------|-----------|-------|
+| WP1 — Connecteur SFEC v2 | `SfecService` : ajout `third_party_coverage`, `is_third_party_share`, `exchange_rate` (obligatoire en USD), `additional_taxes`, `custom_lines_above`, `cashier_name` ; réparer `assertPayloadConsistency()` (A6, code mort) et l'étendre aux nouvelles contraintes (somme `payer_amount + customer_amount` = `amount_due` au centime ; facture part tier = zéro TVA ; bloc/marqueur exclusifs) ; gestion des `400` structurés (`errors[].field`, `code`) en plus du `409` existant | Réponses § 12.2 Q1/Q2 | 1 |
+| WP2 — Facture de visite assurée conforme | Génération de la facture de visite (split part assureur / ticket patient) + certification en « facture du client » avec bloc tiers payant ; impression avec ligne « Prise en charge » et « Total reçu » ; paiement patient imputé sur cette facture | WP1, autorisation sectorielle | 2 |
+| WP3 — Facture périodique assureur conforme | Marqueur `is_third_party_share`, zéro TVA, regroupement des parts via `included_amount` ; traçabilité locale des factures de visite incluses (SFEC n'impose aucun lien) ; paiement assureur imputé sur la périodique (cf. § 6.4, décision allocations) | WP1, WP2, décision § 6.4 | 3 |
+| WP4 — Périodique client non assuré | Arbitrage « certifiée ou non » (§ 12.3, ligne 4) puis implémentation | Décision interne + support | 3 |
+| WP5 — Avoirs / annulations | Émission `creditNote` (ou `creditNoteOnAccount`) à l'annulation de tout document certifié ; respect des plafonds SFEC ; synchronisation du statut local `annulee` ; un avoir ne peut pas viser un acompte ni une facture déjà entièrement créditée | WP1 | 3-4 |
+| WP6 — Devises et taux | `exchange_rate` : obligatoire en USD (sinon `400`), XAF → `1` ou absent, EUR → parité `655.957` ou taux fourni ; montants toujours en XAF dans le payload ; taux à 6 décimales max ; un acompte doit reprendre devise et taux de sa facture de vente | WP1 | 2 |
+| WP7 — Taxes additionnelles | Calcul et envoi `additional_taxes` (`tax_code` de la liste sectorielle, `tax_amount` calculé localement — le SFEC ne recalcule pas) | Réponse § 12.2 Q3 | 4 |
+| WP8 — Numérotation et unicité | `invoice_id` unique par contribuable (`409` si doublon) ; séries distinctes facture de visite / facture périodique (§ 6.5) ; ne pas régresser sur l'histoire P8 (collision de numéros) | — | 1 |
+| WP9 — Robustesse HTTP | Retry/backoff sur `429` et `5xx` ; idempotence (le `409` existant devient la référence) ; journalisation des payloads rejetés avec les `errors[].field` du SFEC | WP1 | 4 |
+| WP10 — Hygiène de la spec | Remplacer `doc/openapi.yaml` (v1.0.0 périmée) par la référence OpenAPI en ligne ; consigner la date de consultation dans `doc/inspection/` ; instituer une vérification de la doc SFEC à chaque évolution du connecteur (pas de veille = retour des écarts A1-A9) | — | 1 |
+
+### 12.5 Tests API sandbox — 16/12/2026
+
+> But : vérifier le comportement réel du SFEC sur la prise en charge par un tiers
+> et sur la consultation d'une facture d'assureur. Clé de sandbox fournie par
+> l'utilisateur, non enregistrée dans le dépôt. Base :
+> `https://sandbox.api.sfec.gouv.cg`.
+
+**Portée de la clé — VÉRIFIÉ.** La clé est rattachée à un contribuable de
+démonstration (`SOCIETE D'IMPORTATION ET DE DISTRIBUTION DU CONGO`, NIU
+`M210000001852339`, secteur commerce), **pas au contribuable 4M**. Son secteur
+n'est **pas autorisé** à la prise en charge par un tiers : toute certification
+portant le bloc ou le marqueur est refusée. Les tests ci-dessous valident donc
+les règles de validation et l'absence de modèle « assureur » côté SFEC, pas la
+certification effective d'un document tiers.
+
+#### Résultats des appels
+
+| # | Requête | Résultat | Interprétation |
+|---|---------|----------|----------------|
+| T1 | `salesInvoice` 10 000, bloc `payer_amount` 8 000 + `customer_amount` 2 000 | `400` — `third_party_coverage` `INVALID_VALUE` : « the activity sector of this business is not allowed third-party coverage » | L'autorisation sectorielle est un prérequis réel, pas théorique. |
+| T2 | Même facture, `payer_amount` 8 000 + `customer_amount` 1 000 | `400` — `AMOUNT_MISMATCH` : « payer_amount + customer_amount must equal amount_due » | Le contrôle arithmétique passe **avant** le contrôle sectoriel. |
+| T3 | Bloc **et** `is_third_party_share: true` | `400` — `INVALID_VALUE` : « an invoice carries either a third-party coverage or the third-party share marker, never both » | Exclusivité confirmée, avant le contrôle sectoriel. |
+| T4 | `salesInvoice` 8 000, `is_third_party_share: true`, TVA 0 | `400` — `is_third_party_share` `INVALID_VALUE` (secteur non autorisé) | Le marqueur est soumis à la même autorisation. |
+| T5 | `is_third_party_share: true` avec TVA 18 % | `400` — `INVALID_VALUE` : « a third-party share invoice carries no VAT and no additional cent tax » | Zéro TVA confirmé, contrôle avant le secteur. |
+| T6 | Bloc sur un `creditNoteOnAccount` | `400` — `INVALID_VALUE` : « only a salesInvoice or a creditNote can carry a third-party coverage » | Types autorisés confirmés. |
+| T7 | `payer_amount: 0` | `400` — `INVALID_VALUE` : « payer_amount must be above 0 » | Part du tiers strictement positive. |
+| T8 | `customer_amount` absent | `400` — `REQUIRED` : « third_party_coverage.customer_amount is required » | Part du client obligatoire, même à 0. |
+| T9 | `payer_name` de 201 caractères | `400` — `INVALID_LENGTH` (200 max) | Limite confirmée. |
+| T10 | `payer_niu` de 101 caractères | `400` — `INVALID_LENGTH` (100 max) | Limite confirmée. |
+| T11 | `payer_niu: "ABC"` | Seul le refus sectoriel est renvoyé | **Aucun contrôle de format ni d'existence** du NIU du tiers. |
+| T12 | Marqueur sur un `creditNoteOnAccount` | `400` — même message que T6 | Types autorisés confirmés pour le marqueur aussi. |
+| T13 | `GET /invoices` avec `payer_name`, `buyer_name`, `payer_niu` | `totalPages` identique (81) ; `invoice_type=bogus` renvoie 0 | **Les filtres par payeur/client sont ignorés** ; seuls `invoice_type` et les dates filtrent. |
+| T14 | `GET /invoices/TEST-REMISE-0AF245` | Champs plats, `third_party_coverage: null`, `is_third_party_share: false` | Le détail est bien complet, mais ne contient que les données du document. |
+| T15 | Balayage de décembre 2026 (236 factures) | 0 facture avec bloc ou marqueur | Cohérent : le secteur de la clé n'autorise pas le tiers payant. |
+
+#### Ce que cela implique pour la conception
+
+1. **Le SFEC n'a pas de notion d'assureur ni d'assuré.** Il n'existe ni entité
+   « assureur », ni liste d'assurés, ni endpoint pour rattacher plusieurs
+   assurés à un document. Le tiers payeur n'est qu'un nom et un NIU libres
+   (`payer_name`, `payer_niu`), sans vérification d'existence.
+2. **Impossible de récupérer « la facture d'une assurance avec tous ses
+   assurés » via le SFEC.** La consultation est limitée au `business_id` du
+   vendeur lié à la clé ; les filtres par payeur ou client sont ignorés ; et la
+   facture de la part du tiers (`is_third_party_share`) n'est liée à aucune
+   facture de visite. Le regroupement assureur + assurés est donc **obligatoirement
+   local** : le SFEC ne certifie que le total du document périodique.
+3. **La facture périodique assureur reste un document local.** SFEC ne fournit
+   ni la liste des assurés, ni le rapprochement avec les factures de visite ;
+   `invoice_period_items` / `included_amount` (§ 6.3) est la seule source de
+   vérité pour l'écran, l'impression et le lettrage.
+4. **Attention au sens de `amount_due` sur la facture du client.** Il reste le
+   TTC complet, part assureur incluse ; c'est `customer_amount` qui représente
+   le ticket patient. Le suivi local du reste dû patient ne doit pas être dérivé
+   de `amount_due`.
+5. **Pas de double comptage si les deux documents sont certifiés** : la facture
+   du client ne compte que `customer_amount` dans le chiffre d'affaires, la
+   facture de la part du tiers compte le reste une seule fois (doc officielle).
+   La facture périodique d'un client **non assuré** reste sans contrepartie
+   SFEC et doit être tranchée (§ 12.3, dernière ligne).
+
+#### Actions ouvertes
+
+1. Demander au support SFEC l'**autorisation du secteur laboratoire** pour la
+   prise en charge par un tiers, en sandbox **et** en production (propagation
+   jusqu'à 5 minutes).
+2. Obtenir une **clé sandbox rattachée au contribuable 4M** (ou à un
+   contribuable du secteur laboratoire) : la clé actuelle appartient à un
+   contribuable commerce et ne permet pas de valider la certification effective.
+3. Après autorisation, rejouer T1 et T4 (attendu `201`), relire les documents
+   via `GET /invoices/{id}` et vérifier l'écho de `third_party_coverage` et de
+   `is_third_party_share`.
+4. Tester ensuite les avoirs (`creditNote` avec bloc / avec marqueur), la
+   sémantique `total_exempt_amount` vs chiffre d'affaires (§ 12.2 Q2) et le taux
+   de change USD.
+5. Conserver les scripts de test hors dépôt, clé en variable d'environnement
+   uniquement (aucun secret versionné).
+
+### 12.6 Critères d'acceptation SFEC (en sandbox, par WP)
+
+1. **WP2** — Une visite assurée certifie une facture client dont la somme
+   `payer_amount + customer_amount` égale `amount_due` au centime ; la facture
+   SFEC éditée affiche la ligne « Prise en charge » et le « Total reçu » de la
+   part patient.
+2. **WP3** — Une facture périodique assureur part en `is_third_party_share: true`
+   sans aucun montant de TVA, et regroupe au moins deux factures de visite.
+3. **WP5** — Une facture annulée localement génère un `creditNote` SFEC acceptée
+   (plafonds respectés) ; un second crédit de la même facture est refusé
+   proprement, avec le message du SFEC restitué à l'utilisateur.
+4. **WP6** — Une facture USD sans taux est refusée **localement avant envoi** ;
+   une facture USD avec taux passe la certification sandbox.
+5. **WP1** — `assertPayloadConsistency()` s'exécute réellement : test unitaire
+   qui échoue sur un payload volontairement incohérent.
+6. **WP9** — Un `429` SFEC est restitué à l'utilisateur avec le délai indiqué par
+   `X-RateLimit-Reset`, sans doublon de certification au retry.
+7. **WP10** — `doc/openapi.yaml` contient `third_party_coverage`,
+   `is_third_party_share`, `depositInvoice` et `creditNoteOnAccount` (preuve que
+   la spec à jour est en place).
+8. **WP3 (traçabilité locale)** — Une facture périodique assureur regroupant
+   plusieurs assurés affiche et imprime la liste locale des factures de visite
+   incluses, alors que le SFEC ne renvoie ni liste d'assurés ni lien vers les
+   factures d'origine (constaté § 12.5, T13-T15).
+
+> **État au 16/12/2026** : les critères 1 à 3 et 8 restent **non validables**
+> avec la clé sandbox actuelle, dont le secteur n'autorise pas le tiers payant
+> (§ 12.5). Les critères 4 à 7 peuvent être préparés et testés indépendamment de
+> l'autorisation sectorielle.
