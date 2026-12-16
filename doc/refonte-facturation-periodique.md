@@ -683,9 +683,18 @@ sans `amount_due` est refusée en `400`.
 démonstration (`SOCIETE D'IMPORTATION ET DE DISTRIBUTION DU CONGO`, NIU
 `M210000001852339`, secteur commerce), **pas au contribuable 4M**. Son secteur
 n'est **pas autorisé** à la prise en charge par un tiers : toute certification
-portant le bloc ou le marqueur est refusée. Les tests ci-dessous valident donc
-les règles de validation et l'absence de modèle « assureur » côté SFEC, pas la
-certification effective d'un document tiers.
+portant le bloc ou le marqueur est refusée.
+
+**Deuxième clé testée.** La clé sandbox configurée dans l'application
+(`company_settings.sfec_api_key_sandbox`) est rattachée à `PHARMACIE JULYD`
+(NIU `P210000000099417`) ; son secteur refuse lui aussi le tiers payant, avec le
+même message. Aucune des deux clés disponibles ne permet donc de certifier un
+document tiers. À noter : la clé configurée dans l'application n'est pas celle
+du contribuable 4M.
+
+Les tests ci-dessous valident donc les règles de validation et l'absence de
+modèle « assureur » côté SFEC, pas la certification effective d'un document
+tiers.
 
 #### Résultats des appels
 
@@ -711,8 +720,10 @@ certification effective d'un document tiers.
 
 1. **Le SFEC n'a pas de notion d'assureur ni d'assuré.** Il n'existe ni entité
    « assureur », ni liste d'assurés, ni endpoint pour rattacher plusieurs
-   assurés à un document. Le tiers payeur n'est qu'un nom et un NIU libres
-   (`payer_name`, `payer_niu`), sans vérification d'existence.
+   assurés à un document. Les chemins `/insurers`, `/insureds`,
+   `/third-parties`, `/businesses`, `/taxpayers`, `/statements`, `/reports` et
+   `/payers` renvoient tous `404`. Le tiers payeur n'est qu'un nom et un NIU
+   libres (`payer_name`, `payer_niu`), sans vérification d'existence.
 2. **Impossible de récupérer « la facture d'une assurance avec tous ses
    assurés » via le SFEC.** La consultation est limitée au `business_id` du
    vendeur lié à la clé ; les filtres par payeur ou client sont ignorés ; et la
