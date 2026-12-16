@@ -31,6 +31,12 @@
             <main class="flex-1 overflow-y-auto">
                 {{ $slot }}
             </main>
+
+            <footer class="shrink-0 border-t border-gray-200 bg-white px-4 py-2">
+                <div class="flex justify-center">
+                    <x-site-signature />
+                </div>
+            </footer>
         </div>
     </div>
 </body>

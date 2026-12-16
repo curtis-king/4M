@@ -208,6 +208,9 @@
                 <div class="mt-8 flex justify-center border-t border-gray-100 pt-6">
                     <img src="{{ asset('img/iso 9001.jpg') }}" alt="Certification ISO 9001" class="h-28 w-auto object-contain">
                 </div>
+                <div class="mt-6 flex justify-center">
+                    <x-site-signature />
+                </div>
             </div>
         </footer>
     </body>

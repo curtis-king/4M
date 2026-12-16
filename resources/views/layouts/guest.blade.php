@@ -129,6 +129,7 @@
                 <p class="text-center text-xs text-gray-400">
                     © {{ date('Y') }} CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE — Laboratoire d'analyses médicales
                 </p>
+                <x-site-signature class="mt-1" />
             </div>
         </div>
     </div>

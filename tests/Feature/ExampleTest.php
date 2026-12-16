@@ -18,4 +18,12 @@ class ExampleTest extends TestCase
 
         $response->assertStatus(200);
     }
+
+    public function test_public_page_shows_the_author_signature(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('https://topinfocongo.com/', false)
+            ->assertSee('TOP INFO');
+    }
 }
