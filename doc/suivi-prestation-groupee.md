@@ -1,0 +1,232 @@
+# Suivi — Prestation groupée par société et visite par assuré
+
+> Branche : `feature/visites-par-assure`
+> Dernière mise à jour : 16 décembre 2026
+> Spécification technique : `doc/prestation-groupee-technique.md`
+> Plan fonctionnel : `doc/prestations-par-assure.md`
+
+---
+
+## 1. Décisions actées
+
+- [x] Prestation groupée **réservée aux sociétés** (`clients.type = entreprise`).
+- [x] **1 visite = 1 assuré** : une prestation groupée est un **lot de visites**
+      reliées par `visites.collective_batch_id`.
+- [x] Zone de saisie **séparée par employé** (carte par employé : identité, date,
+      statut, examens, contrôle alimentaire, totaux).
+- [x] **Date propre à chaque employé** (les consultations peuvent être espacées et
+      un lot peut chevaucher deux mois).
+- [x] Aucune modification de `visit_exams` ; `visit_agents` conservé avec un seul
+      agent par nouvelle visite.
+- [x] Facturation : `StatementService` inchangé (un item par visite = un item par
+      employé pour les nouveaux lots) ; le fallback multi-agents historique reste
+      en place pour les anciennes visites.
+- [x] Anciennes visites multi-agents conservées en l’état (pas d’éclatement
+      automatique dans cette itération).
+
+### Choix par défaut appliqués en v1 (à confirmer avec le client)
+
+- [x] Heure de consultation : non ajoutée (date seule en v1).
+- [x] Statut par défaut d’une carte : `realisee`.
+- [x] En-tête commun : société + contrat + date par défaut ; objet, notes, remise,
+      contrôle alimentaire sont par employé.
+- [x] Aucune analyse partagée entre deux employés.
+- [x] Encaissement patient par employé (`patient_paid` par visite, sans plafond
+      `max:patient_amount` pour l’instant).
+- [x] Affichage : lot signalé sur la fiche visite, index = une ligne par visite.
+- [x] Ajout d’un agent de la société directement depuis l’écran groupé, sans
+      quitter la saisie (bouton après la dernière carte).
+
+---
+
+## 2. Avancement par phase
+
+| Phase | Contenu | Statut |
+|---|---|---|
+| 0 | Documentation technique et suivi | ✅ Fait |
+| 1 | Migration `collective_batch_id` + modèle `Visit` | ✅ Fait |
+| 2 | Contrôleur : routes, validation imbriquée, transaction de création | ✅ Fait |
+| 3 | Vue `visits/grouped-create.blade.php` + lien dans l’index | ✅ Fait |
+| 4 | Affichage détail (encart lot + autres employés) | ✅ Fait |
+| 5 | Création inline d’un agent de la société + bouton d’ajout après la dernière carte | ✅ Fait |
+| 6 | Tests `GroupedVisitTest` + non-régression | ✅ Fait |
+| 7 | Vérifications finales (`php artisan test`, lint ciblé, `migrate --pretend`) | ✅ Fait |
+
+Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à trancher
+
+---
+
+## 3. Journal des modifications
+
+### 16/12/2026 — Cadrage
+
+- Création de la branche `feature/visites-par-assure` depuis `main`.
+- Rédaction de `doc/prestations-par-assure.md` (analyse + plan révisé).
+- Rédaction de `doc/refonte-creation-prestation.md` (remarque UX).
+- Rédaction de `doc/prestation-groupee-technique.md` (spécification technique).
+- Création de ce document de suivi.
+
+### 16/12/2026 — Implémentation
+
+- **Base de données**
+  - Nouvelle migration `2026_12_16_000001_add_collective_batch_id_to_visites_table`
+    ajoutant `visites.collective_batch_id` (`string(36)`, nullable, indexé).
+  - `Visit` : `collective_batch_id` dans `$fillable` ; méthode `batchSiblings()`
+    (autres visites du même lot, triées par date puis id, avec `agent` et `agents`
+    préchargés).
+- **Routes**
+  - `GET /visits/grouped/create` (`visits.grouped.create`) →
+    `VisitController@groupedCreate`.
+  - `POST /visits/grouped` (`visits.grouped.store`) →
+    `VisitController@groupedStore`.
+  - `POST /visits/grouped/agents` (`visits.grouped.agents.store`) →
+    `VisitController@groupedStoreAgent` (permission supplémentaire
+    `edit client`).
+  - Placées avant `GET /visits/{visit}`, sous `permission:view visits` +
+    `permission:create visit`.
+- **Contrôleur**
+  - `groupedCreate()` : ne charge que les clients `entreprise` et les services
+    actifs.
+  - `groupedStore()` :
+    - normalise les lignes d’examens imbriquées (`normalizeGroupedExamItems`) et
+      ignore les lignes entièrement vides ;
+    - valide le client `entreprise`, le contrat cohérent, chaque carte
+      (`visit_date`, `status`, champs alimentaires, remise, `patient_paid`,
+      `exam_items`) ;
+    - refuse un assuré non identifiable, un agent hors société, un doublon
+      d’agent, ou un agent et un nom libre simultanément ;
+    - crée toutes les visites dans une `DB::transaction` avec un
+      `collective_batch_id = Str::uuid()`, un pivot `visit_agents` à une ligne
+      pour les agents référencés, les lignes d’examens propres et
+      `recalculate()` par visite ;
+    - redirige vers la première visite créée avec un message de confirmation.
+  - `groupedStoreAgent()` : crée un agent rattaché à une société `entreprise`
+    (validation `client_id`, `name`, `email`, `phone`, `matricule`), renvoie le
+    JSON `201 { agent: { id, name, matricule, phone } }` pour l’appel fetch de la
+    vue, ou `back()` avec message pour un appel non JSON.
+  - Refactorisation interne : `examItemRules($prefix)` et `normalizeExamItem()`
+    partagés avec le formulaire simple, sans changer son comportement
+    (`validateVisit()` fusionne bien les règles via `array_merge`).
+- **Interface**
+  - Nouvelle vue `resources/views/visits/grouped-create.blade.php` :
+    - en-tête société / contrat / date par défaut avec « Appliquer cette date à
+      tous les employés » ;
+    - cartes employés séparées (agent de la société ou nom libre), date et
+      statut propres, tableau de prestations avec recherche de service et saisie
+      libre, contrôle alimentaire par employé, remise/patient_paid/notes par
+      employé, totaux et part assurance par carte, total du lot ;
+    - réinitialisation des cartes et du contrat au changement de société ;
+    - reconstruction des cartes depuis `old('assureds')` après erreur.
+  - Libellés : « Agents / employés de la prestation »,
+    « + Ajouter un agent/employé », « Retirer cet agent/employé ».
+  - Le bouton « + Ajouter un agent/employé » est placé **juste après la dernière
+    carte** (et non plus dans l’en-tête), pour éviter de remonter en haut du
+    formulaire.
+  - Création inline d’un agent de la société depuis une carte (« + Créer un
+    agent de la société », visible avec `@can('edit client')`) : mini-formulaire
+    nom / matricule / téléphone (pas de `<form>` imbriqué, ajout par fetch JSON
+    vers `visits.grouped.agents.store` avec jeton CSRF), ajout à
+    `companyAgents`, sélection immédiate sur la carte, gestion des erreurs
+    422/réseau, conservation des autres cartes et lignes déjà saisies.
+  - `visits/index.blade.php` : bouton « + Prestation groupée » visible avec
+    `@can('create visit')`.
+  - `visits/show.blade.php` : encart bleu « Prestation groupée » avec liens vers
+    les autres visites du lot.
+  - Aucun asset compilé ni build Vite lancé sur cette branche ; classes Tailwind
+    vérifiées comme déjà présentes dans le CSS compilé existant.
+- **Tests**
+  - Nouveau fichier `tests/Feature/GroupedVisitTest.php` (20 tests, 108
+    assertions) couvrant : rendu et permission de l’écran, affichage conditionné
+    du bouton de création inline d’agent, création JSON d’un agent de la société
+    et utilisation immédiate dans un lot, refus d’un particulier, validation du
+    nom, permissions `create visit` + `edit client`, création de 2 visites en
+    lot, dates distinctes et périodes de relevé, refus d’un particulier, agent
+    hors société, doublon, contrat incohérent, assuré manquant ou double
+    identité, agent + nom libre, contrôle alimentaire par employé, relevé
+    mensuel avec un item par employé, facture directe sans assurance, rollback
+    sur entrée invalide en 2e position, affichage des sœurs sur la fiche détail.
+  - Suite historique conservée (`CollectiveVisitSmokeTest`,
+    `StatementAssuredGroupingTest`, etc.) : tous les tests passent.
+
+---
+
+## 4. Fichiers touchés / créés
+
+### Nouveaux fichiers
+
+- `doc/prestation-groupee-technique.md`
+- `doc/suivi-prestation-groupee.md`
+- `database/migrations/2026_12_16_000001_add_collective_batch_id_to_visites_table.php`
+- `resources/views/visits/grouped-create.blade.php`
+- `tests/Feature/GroupedVisitTest.php`
+
+### Fichiers modifiés
+
+- `app/Models/Visit.php`
+- `app/Http/Controllers/VisitController.php`
+- `routes/web.php`
+- `resources/views/visits/index.blade.php`
+- `resources/views/visits/show.blade.php`
+
+### Fichiers non touchés (travaux non liés / non suivis)
+
+- `Mail_Prestataire_Clinique.docx` (suppression non indexée conservée)
+- `README.md`, `doc/guide-deploiement.md`
+- `PENTEST_*.md`, `gitleaks.tar.gz`, `nuclei.zip`
+
+---
+
+## 5. Commandes de vérification exécutées
+
+| Commande | Résultat |
+|---|---|
+| `php artisan test --filter=GroupedVisitTest` | ✅ 20 tests, 108 assertions, 0 échec |
+| `php artisan test` | ✅ 125 tests, 591 assertions, 0 échec |
+| `php vendor/bin/pint --test tests/Feature/GroupedVisitTest.php database/migrations/2026_12_16_000001_add_collective_batch_id_to_visites_table.php` | ✅ conforme |
+| `php artisan route:list --path=visits/grouped` | ✅ 3 routes trouvées (`GET visits/grouped/create`, `POST visits/grouped`, `POST visits/grouped/agents`) |
+| `php artisan migrate --pretend` | ✅ SQL généré : `alter table visites add collective_batch_id varchar(36) null` + index |
+| `git diff --check` | ✅ aucun problème d’espaces |
+| `php vendor/bin/pint --test` (dépôt entier) | ⚠️ échec préexistant sur de nombreux fichiers du dépôt, dont `Visit.php` / `VisitController.php` déjà non conformes sur `main` ; les nouveaux fichiers sont conformes, aucun reformatage global effectué |
+
+### Limites de vérification
+
+- La migration n’a pas été appliquée sur la base MySQL locale (seulement
+  `migrate --pretend` et migrations SQLite des tests).
+- Les interactions Alpine/JS de la nouvelle vue (dont le mini-formulaire de
+  création d’agent) n’ont pas été testées dans un navigateur ; le rendu serveur,
+  l’endpoint JSON et la syntaxe JS sont couverts, pas le parcours DOM réel.
+- Aucun build Vite n’a été lancé, conformément à la règle de la branche ; le CSS
+  compilé existant contient les classes utilisées (152 classes vérifiées, 0
+  manquante).
+
+---
+
+## 6. Questions restant ouvertes (hors périmètre v1)
+
+- Heure de consultation par employé (`visit_time`) : à ajouter si le client en
+  ressent le besoin.
+- Éclatement des anciennes visites multi-agents en production (requête de
+  recensement dans la doc technique).
+- Encadrement du `patient_paid` par le montant patient dû (`max:patient_amount`).
+- Refonte du formulaire simple (1 assuré par visite) et de l’UX
+  (`doc/refonte-creation-prestation.md`).
+- Édition groupée de tout un lot en une seule fois (v1 = édition par visite).
+- L’écran d’édition historique d’une visite accepte encore plusieurs agents :
+  éditer une visite issue d’un lot avec ce formulaire peut casser l’invariant
+  « 1 visite = 1 assuré ». À restreindre dans une itération ultérieure (ou lors
+  de la refonte du formulaire d’édition).
+- Outil manuel d’éclatement des anciennes visites multi-agents si la production
+  en contient.
+
+---
+
+## 7. Prochaines étapes recommandées
+
+1. Relire et committer les changements sur `feature/visites-par-assure` (sans
+   inclure les fichiers non liés).
+2. Après déploiement : sauvegarder la base, exécuter
+   `php artisan migrate --force`, puis recenser les anciennes visites
+   multi-agents avec la requête SQL de la doc technique.
+3. Faire un test manuel navigateur de la saisie groupée (ajout/suppression de
+   cartes, sélection de service, calculs, erreurs de validation) sur un
+   environnement de recette avec les assets compilés de `main`.

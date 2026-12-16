@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -35,6 +36,7 @@ class Visit extends Model
         'insurance_covered',
         'patient_amount',
         'patient_paid',
+        'collective_batch_id',
     ];
 
     protected function casts(): array
@@ -83,6 +85,23 @@ class Visit extends Model
     public function statementItems(): HasMany
     {
         return $this->hasMany(InvoiceItem::class, 'source_visit_id');
+    }
+
+    /**
+     * Autres visites rattachées au même lot de prestation groupée.
+     */
+    public function batchSiblings(): Collection
+    {
+        if (! $this->collective_batch_id) {
+            return new Collection;
+        }
+
+        return static::where('collective_batch_id', $this->collective_batch_id)
+            ->whereKeyNot($this->getKey())
+            ->with(['agent', 'agents'])
+            ->orderBy('visit_date')
+            ->orderBy('id')
+            ->get();
     }
 
     public function isBilled(): bool

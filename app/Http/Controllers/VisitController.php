@@ -9,6 +9,9 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class VisitController extends Controller
 {
@@ -65,6 +68,15 @@ class VisitController extends Controller
         return view('visits.create', compact('clients', 'services', 'serviceOptions'));
     }
 
+    public function groupedCreate()
+    {
+        $clients = Client::where('type', 'entreprise')->orderBy('name')->get();
+        $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
+        $serviceOptions = $this->servicePayload($services);
+
+        return view('visits.grouped-create', compact('clients', 'serviceOptions'));
+    }
+
     public function store(Request $request)
     {
         $validated = $this->validateVisit($request);
@@ -99,6 +111,164 @@ class VisitController extends Controller
         $visit->recalculate();
 
         return redirect()->route('visits.show', $visit)->with('success', 'Prestation créée avec succès.');
+    }
+
+    public function groupedStore(Request $request)
+    {
+        $this->normalizeGroupedExamItems($request);
+
+        $validated = $request->validate(array_merge([
+            'client_id' => [
+                'required',
+                Rule::exists('clients', 'id')->where(fn ($query) => $query->where('type', 'entreprise')),
+            ],
+            'insurance_contract_id' => 'nullable|exists:insurance_contracts,id',
+            'default_date' => 'nullable|date',
+            'assureds' => 'required|array|min:1',
+            'assureds.*.agent_id' => 'nullable|integer|exists:agents,id',
+            'assureds.*.beneficiary_name' => 'nullable|string|max:255',
+            'assureds.*.visit_date' => 'required|date',
+            'assureds.*.status' => 'required|in:planifiee,realisee,annulee,absent',
+            'assureds.*.objet' => 'nullable|string|max:255',
+            'assureds.*.notes' => 'nullable|string',
+            'assureds.*.discount_value' => 'nullable|numeric|min:0|max:100',
+            'assureds.*.patient_paid' => 'nullable|numeric|min:0',
+            'assureds.*.produit_alimentaire' => 'nullable|string|max:255',
+            'assureds.*.numero_lot' => 'nullable|string|max:100',
+            'assureds.*.origine_produit' => 'nullable|string|max:255',
+            'assureds.*.date_prelevement' => 'nullable|date',
+            'assureds.*.type_controle' => 'nullable|in:routine,surveillance,plainte,certification',
+            'assureds.*.statut_resultat' => 'nullable|in:en_attente,conforme,non_conforme',
+            'assureds.*.exam_items' => 'nullable|array',
+        ], $this->examItemRules('assureds.*.exam_items')));
+
+        $clientId = (int) $validated['client_id'];
+        $contractId = ! empty($validated['insurance_contract_id']) ? (int) $validated['insurance_contract_id'] : null;
+
+        if ($contractId) {
+            $contract = InsuranceContract::find($contractId);
+
+            if (! $contract || $contract->client_id != $clientId || $contract->insurer_id == $clientId) {
+                return back()->withErrors(['insurance_contract_id' => 'Ce contrat d\'assurance ne correspond pas au client sélectionné.'])->withInput();
+            }
+        }
+
+        $assureds = array_values($validated['assureds']);
+        $errors = [];
+        $seenAgentIds = [];
+
+        foreach ($assureds as $index => $entry) {
+            $agentId = ! empty($entry['agent_id']) ? (int) $entry['agent_id'] : null;
+            $beneficiaryName = trim((string) ($entry['beneficiary_name'] ?? ''));
+
+            if ($agentId && $beneficiaryName !== '') {
+                $errors["assureds.{$index}.beneficiary_name"] = 'Choisissez soit un employé de la société, soit un nom libre, pas les deux.';
+            } elseif (! $agentId && $beneficiaryName === '') {
+                $errors["assureds.{$index}.agent_id"] = 'Identifiez l\'employé de chaque carte (agent de la société ou nom libre).';
+            }
+
+            if ($agentId) {
+                if (! Agent::where('id', $agentId)->where('client_id', $clientId)->exists()) {
+                    $errors["assureds.{$index}.agent_id"] = 'Cet employé ne fait pas partie de la société sélectionnée.';
+                } elseif (in_array($agentId, $seenAgentIds, true)) {
+                    $errors["assureds.{$index}.agent_id"] = 'Cet employé figure déjà dans une autre carte de la prestation groupée.';
+                }
+
+                $seenAgentIds[] = $agentId;
+            }
+        }
+
+        if ($errors) {
+            return back()->withErrors($errors)->withInput();
+        }
+
+        $batchId = (string) Str::uuid();
+
+        $visits = DB::transaction(function () use ($assureds, $clientId, $contractId, $batchId) {
+            $created = [];
+
+            foreach ($assureds as $entry) {
+                $examItems = $entry['exam_items'] ?? [];
+                unset($entry['exam_items']);
+
+                $agentId = ! empty($entry['agent_id']) ? (int) $entry['agent_id'] : null;
+                $beneficiaryName = trim((string) ($entry['beneficiary_name'] ?? ''));
+                $discount = (float) ($entry['discount_value'] ?? 0);
+
+                $visit = Visit::create([
+                    'client_id' => $clientId,
+                    'agent_id' => $agentId,
+                    'beneficiary_name' => $agentId ? null : $beneficiaryName,
+                    'objet' => $entry['objet'] ?? null,
+                    'produit_alimentaire' => $entry['produit_alimentaire'] ?? null,
+                    'numero_lot' => $entry['numero_lot'] ?? null,
+                    'origine_produit' => $entry['origine_produit'] ?? null,
+                    'date_prelevement' => $entry['date_prelevement'] ?? null,
+                    'type_controle' => $entry['type_controle'] ?? null,
+                    'statut_resultat' => $entry['statut_resultat'] ?? null,
+                    'insurance_contract_id' => $contractId,
+                    'visit_date' => $entry['visit_date'],
+                    'status' => $entry['status'],
+                    'notes' => $entry['notes'] ?? null,
+                    'patient_paid' => (float) ($entry['patient_paid'] ?? 0),
+                    'discount_type' => $discount > 0 ? 'pourcentage' : 'aucun',
+                    'discount_value' => $discount,
+                    'collective_batch_id' => $batchId,
+                ]);
+
+                if ($agentId) {
+                    $visit->agents()->sync([$agentId]);
+                }
+
+                $this->syncExamLines($visit, $examItems);
+                $visit->recalculate();
+                $created[] = $visit;
+            }
+
+            return $created;
+        });
+
+        $count = count($visits);
+
+        return redirect()->route('visits.show', $visits[0])
+            ->with('success', $count > 1
+                ? "Prestation groupée enregistrée : {$count} employés."
+                : 'Prestation enregistrée.');
+    }
+
+    public function groupedStoreAgent(Request $request)
+    {
+        $validated = $request->validate([
+            'client_id' => [
+                'required',
+                Rule::exists('clients', 'id')->where(fn ($query) => $query->where('type', 'entreprise')),
+            ],
+            'name' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'phone' => 'nullable|string|max:20',
+            'matricule' => 'nullable|string|max:50',
+        ]);
+
+        $client = Client::where('type', 'entreprise')->findOrFail($validated['client_id']);
+        $agent = $client->agents()->create([
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'matricule' => $validated['matricule'] ?? null,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'agent' => [
+                    'id' => (string) $agent->id,
+                    'name' => $agent->name,
+                    'matricule' => $agent->matricule,
+                    'phone' => $agent->phone,
+                ],
+            ], 201);
+        }
+
+        return back()->with('success', 'Agent ajouté.');
     }
 
     public function show(Visit $visit)
@@ -197,7 +367,7 @@ class VisitController extends Controller
     {
         $this->normalizeExamItems($request);
 
-        return $request->validate([
+        return $request->validate(array_merge([
             'client_id' => 'required|exists:clients,id',
             'agent_id' => 'nullable|exists:agents,id',
             'beneficiary_name' => 'nullable|string|max:255',
@@ -217,19 +387,25 @@ class VisitController extends Controller
             'agent_ids' => 'nullable|array',
             'agent_ids.*' => 'integer|exists:agents,id',
             'exam_items' => 'nullable|array',
-            'exam_items.*.designation_mode' => 'nullable|in:service,libre',
-            'exam_items.*.service_id' => 'nullable|required_if:exam_items.*.designation_mode,service|exists:services,id',
-            'exam_items.*.description' => 'required|string|max:255',
-            'exam_items.*.quantity' => 'required|numeric|min:0.01',
-            'exam_items.*.unit_price' => 'required|numeric|min:0',
-            'exam_items.*.discount_type' => 'required|in:aucun,pourcentage,montant',
-            'exam_items.*.discount_value' => 'required|numeric|min:0',
-            'exam_items.*.result' => 'nullable|string',
-            'exam_items.*.resultat_valeur' => 'nullable|string|max:255',
-            'exam_items.*.unite_mesure' => 'nullable|string|max:50',
-            'exam_items.*.valeur_limite' => 'nullable|string|max:255',
-            'exam_items.*.est_conforme' => 'nullable|boolean',
-        ]);
+        ], $this->examItemRules('exam_items')));
+    }
+
+    protected function examItemRules(string $prefix): array
+    {
+        return [
+            "{$prefix}.*.designation_mode" => 'nullable|in:service,libre',
+            "{$prefix}.*.service_id" => "nullable|required_if:{$prefix}.*.designation_mode,service|exists:services,id",
+            "{$prefix}.*.description" => 'required|string|max:255',
+            "{$prefix}.*.quantity" => 'required|numeric|min:0.01',
+            "{$prefix}.*.unit_price" => 'required|numeric|min:0',
+            "{$prefix}.*.discount_type" => 'required|in:aucun,pourcentage,montant',
+            "{$prefix}.*.discount_value" => 'required|numeric|min:0',
+            "{$prefix}.*.result" => 'nullable|string',
+            "{$prefix}.*.resultat_valeur" => 'nullable|string|max:255',
+            "{$prefix}.*.unite_mesure" => 'nullable|string|max:50',
+            "{$prefix}.*.valeur_limite" => 'nullable|string|max:255',
+            "{$prefix}.*.est_conforme" => 'nullable|boolean',
+        ];
     }
 
     /**
@@ -241,33 +417,79 @@ class VisitController extends Controller
     {
         $items = $request->input('exam_items');
 
-        if (!is_array($items)) {
+        if (! is_array($items)) {
             return;
         }
 
-        foreach ($items as &$item) {
-            if (!is_array($item)) {
+        foreach ($items as $index => $item) {
+            if (! is_array($item)) {
                 continue;
             }
 
-            $serviceId = $item['service_id'] ?? null;
-            $mode = $item['designation_mode'] ?? (empty($serviceId) ? 'libre' : 'service');
-            $mode = in_array($mode, ['service', 'libre'], true) ? $mode : 'service';
-            $item['designation_mode'] = $mode;
-
-            if (empty(trim((string) ($item['description'] ?? '')))) {
-                $item['description'] = $mode === 'service' && $serviceId
-                    ? (Service::find($serviceId)?->name ?? '')
-                    : '';
-            }
-
-            if ($mode === 'libre') {
-                $item['service_id'] = null;
-            }
+            $items[$index] = $this->normalizeExamItem($item);
         }
-        unset($item);
 
         $request->merge(['exam_items' => $items]);
+    }
+
+    protected function normalizeGroupedExamItems(Request $request): void
+    {
+        $assureds = $request->input('assureds');
+
+        if (! is_array($assureds)) {
+            return;
+        }
+
+        foreach ($assureds as $entryIndex => $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $items = $entry['exam_items'] ?? null;
+            if (! is_array($items)) {
+                continue;
+            }
+
+            $normalized = [];
+            foreach ($items as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $item = $this->normalizeExamItem($item);
+
+                // Une ligne laissée entièrement vide est ignorée.
+                if (empty($item['service_id']) && trim((string) ($item['description'] ?? '')) === '') {
+                    continue;
+                }
+
+                $normalized[] = $item;
+            }
+
+            $assureds[$entryIndex]['exam_items'] = array_values($normalized);
+        }
+
+        $request->merge(['assureds' => $assureds]);
+    }
+
+    protected function normalizeExamItem(array $item): array
+    {
+        $serviceId = $item['service_id'] ?? null;
+        $mode = $item['designation_mode'] ?? (empty($serviceId) ? 'libre' : 'service');
+        $mode = in_array($mode, ['service', 'libre'], true) ? $mode : 'service';
+        $item['designation_mode'] = $mode;
+
+        if (empty(trim((string) ($item['description'] ?? '')))) {
+            $item['description'] = $mode === 'service' && $serviceId
+                ? (Service::find($serviceId)?->name ?? '')
+                : '';
+        }
+
+        if ($mode === 'libre') {
+            $item['service_id'] = null;
+        }
+
+        return $item;
     }
 
     protected function normalizeDiscount(array &$validated): void

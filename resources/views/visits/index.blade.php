@@ -7,6 +7,9 @@
                     Calendrier
                 </a>
                 @can('create visit')
+                <a href="{{ route('visits.grouped.create') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    + Prestation groupée
+                </a>
                 <a href="{{ route('visits.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     + Nouvelle prestation
                 </a>

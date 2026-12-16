@@ -18,6 +18,21 @@
             <x-flash />
 
             {{-- Barre de statut de facturation --}}
+            @if ($visit->collective_batch_id && ($siblings = $visit->batchSiblings())->isNotEmpty())
+                <div class="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-4 space-y-2">
+                    <div class="text-sm font-semibold text-blue-900">Prestation groupée</div>
+                    <p class="text-xs text-blue-800">Cet employé fait partie d’un lot de {{ $siblings->count() + 1 }} visites. Autres employés du même lot :</p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($siblings as $sibling)
+                            <a href="{{ route('visits.show', $sibling) }}"
+                                class="inline-flex items-center rounded-full bg-white border border-blue-200 px-3 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100 transition">
+                                {{ $sibling->assured_name }} — {{ $sibling->visit_date->format('d/m/Y') }}
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             @if ($visit->isBilled())
                 @php $billedInvoice = $visit->statementItems->first()?->invoice; @endphp
                 @if ($billedInvoice)

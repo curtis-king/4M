@@ -193,6 +193,11 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permission:create visit')->group(function () {
             Route::get('/create', [VisitController::class, 'create'])->name('create');
             Route::post('/', [VisitController::class, 'store'])->name('store');
+            Route::get('/grouped/create', [VisitController::class, 'groupedCreate'])->name('grouped.create');
+            Route::post('/grouped', [VisitController::class, 'groupedStore'])->name('grouped.store');
+            Route::post('/grouped/agents', [VisitController::class, 'groupedStoreAgent'])
+                ->name('grouped.agents.store')
+                ->middleware('permission:edit client');
         });
 
         Route::middleware('permission:edit visit')->group(function () {
