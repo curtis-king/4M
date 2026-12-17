@@ -1,6 +1,6 @@
 # Refonte de la facturation — factures de visite et factures périodiques
 
-> Statut : **cadrage fonctionnel et technique — aucun code implémenté**
+> Statut : **cadrage fonctionnel et technique — implémentation en cours depuis le 17/12/2026**
 > Date : 16 décembre 2026
 > Branche : `feature/visites-par-assure`
 > Objet : documenter la cible proposée pour remplacer le modèle actuel
@@ -12,6 +12,14 @@
 > tranchée d'après la documentation officielle (docs.sfec.gouv.cg/api, section
 > « Prise en charge par un tiers ») ; nouveau § 12 « Alignement SFEC — travaux
 > nécessaires », avec les résultats des appels réels en sandbox au § 12.5.
+>
+> Mise à jour du 17/12/2026 (arbitrage client) : **le tiers payant SFEC est hors
+> périmètre v1** (autorisation sectorielle toujours bloquante). Nouvelle règle
+> de certification retenue : une facture de visite d'un client **non assuré**
+> (particulier sans contrat, hors entreprise) est certifiée **directement** ;
+> pour un client **assuré ou rattaché à une entreprise**, la certification SFEC
+> se fait **uniquement sur la facture périodique** (mensuelle ou période libre).
+> Voir § 1 D6 et § 12.7.
 >
 > Documents liés :
 > - `doc/workflows-parcours-utilisateurs.md` (description de l’existant)
@@ -50,6 +58,18 @@ assurée.
   Une prestation groupée crée déjà **une visite par employé**. Chaque visite
   produira donc sa propre facture individuelle. Une facture périodique pourra
   ensuite regrouper tout ou partie de ces factures.
+
+- **D6 — Certification SFEC (arbitrage du 17/12/2026).**
+  - **Client non assuré** (particulier sans contrat d'assurance, hors
+    entreprise) : la **facture de visite** est certifiée SFEC directement.
+  - **Client assuré ou rattaché à une entreprise** (visite avec contrat
+    d'assurance, ou client de type entreprise / employé d'entreprise) : la
+    facture de visite **n'est pas certifiable** ; la certification se fait
+    **uniquement sur la facture périodique** (mensuelle ou période libre).
+  - **Tiers payant SFEC mis de côté pour la v1** : pas de bloc
+    `third_party_coverage`, pas de marqueur `is_third_party_share`. On ne
+    dépend plus de l'autorisation sectorielle SFEC pour livrer le besoin
+    client. Les travaux § 12 restent documentés pour une phase ultérieure.
 
 > Conséquence : la mention « Facturer dans une facture mensuelle » sur une visite
 > assurée n’est plus la seule action de facturation. La facture de visite devient
@@ -520,11 +540,21 @@ doit laisser la suite de tests verte et être commitée séparément.
    rétroactif ? *Recommandation : historique figé d’abord.*
 9. **Certification SFEC** : faut-il certifier chaque facture de visite, chaque
    facture périodique, ou les deux ?
-   **Tranchée le 16/12/2026 d'après la documentation officielle SFEC**
-   (docs.sfec.gouv.cg/api, section « Prise en charge par un tiers ») :
-   **les deux documents se suivent, sous une forme précise** — modèle cible au
-   § 12.3. En bref :
-   - la facture de visite d'un client **assuré** est la « facture du client » :
+   **Tranchée le 17/12/2026 (nouvelle décision client, remplace la piste tiers
+   payant ci-dessous)** :
+   - client **non assuré** (particulier sans contrat, hors entreprise) →
+     certification **directe de la facture de visite** ;
+   - client **assuré ou rattaché à une entreprise** → la facture de visite
+     n'est pas certifiée ; certification **uniquement de la facture
+     périodique** (assureur pour la part assurance, entreprise pour ses
+     factures non assurées) ;
+   - **tiers payant SFEC hors périmètre v1** : pas de `third_party_coverage`,
+     pas de `is_third_party_share` ; l'autorisation sectorielle SFEC n'est
+     plus un prérequis de livraison. Voir § 12.7.
+   L'analyse antérieure (conservée pour mémoire) concluait à deux documents
+   certifiés avec `third_party_coverage` et `is_third_party_share` :
+
+   - la facture de visite d'un client **assuré** était la « facture du client » :
      `salesInvoice` au montant complet, portant le bloc `third_party_coverage`
      (`payer_name`, `payer_niu`, `payer_amount` = part assureur,
      `customer_amount` = part patient) ; la somme des deux parts doit valoir
@@ -790,3 +820,26 @@ tiers.
 > avec la clé sandbox actuelle, dont le secteur n'autorise pas le tiers payant
 > (§ 12.5). Les critères 4 à 7 peuvent être préparés et testés indépendamment de
 > l'autorisation sectorielle.
+
+### 12.7 Décision du 17/12/2026 — tiers payant hors v1, certification conditionnelle
+
+La livraison du besoin client (facture de visite + facture périodique) **ne
+dépend plus de l'autorisation sectorielle SFEC**. Le tiers payant SFEC
+(`third_party_coverage` / `is_third_party_share`) est reporté à une phase
+ultérieure ; les WP2 et WP3 du § 12.4 restent documentés mais ne bloquent pas
+la v1.
+
+Règle de certification appliquée en v1 :
+
+| Document | Destinataire / situation | Certification SFEC |
+|---|---|---|
+| Facture de visite | Particulier **non assuré**, sans rattachement entreprise | **Autorisée** (certification directe) |
+| Facture de visite | Visite avec contrat d'assurance, ou client de type entreprise / employé rattaché | **Bloquée** : message demandant d'utiliser la facture périodique |
+| Facture périodique | Destinataire **assureur** ou **entreprise** | **Autorisée** |
+| Facture périodique | Destinataire particulier non assuré | **Bloquée** : les factures de visite ont déjà été certifiées directement |
+| Facture manuelle / historique | Hors nouveau circuit | Comportement existant conservé |
+
+La facture périodique d'un assureur agrège la part assurance des factures de
+visite (montant inclus figé dans le lien local) ; celle d'une entreprise
+agrège ses factures de visite non assurées. Dans les deux cas, la source de
+vérité du regroupement reste locale (`invoice_period_items.included_amount`).
