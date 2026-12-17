@@ -31,6 +31,10 @@ class SfecService
      */
     public function certify(Invoice $invoice): array
     {
+        if ($reason = $invoice->sfecCertificationBlockReason()) {
+            throw new SfecException($reason);
+        }
+
         $company = CompanySetting::instance();
 
         $environment = $company->sfec_environment ?: 'sandbox';

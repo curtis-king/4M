@@ -70,7 +70,7 @@
 
         <div class="document-title">
             @if ($invoice->is_statement)
-                FACTURE MENSUELLE
+                FACTURE PÉRIODIQUE
             @elseif ($invoice->is_controle_alimentaire)
                 FACTURE — CONTRÔLE ALIMENTAIRE
             @else
@@ -227,7 +227,7 @@
 
             <span class="label">Objet / prestation :</span>
 
-            Facture mensuelle du
+            Facture périodique du
             {{ $invoice->statement_start_date?->format('d/m/Y') }}
             au
             {{ $invoice->statement_end_date?->format('d/m/Y') }}

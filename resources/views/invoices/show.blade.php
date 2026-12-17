@@ -3,8 +3,8 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
-                @if ($invoice->is_statement)
-                    Facture mensuelle {{ $invoice->number }}
+                @if ($invoice->isPeriodic())
+                    Facture périodique {{ $invoice->number }}
                 @elseif ($invoice->is_controle_alimentaire)
                     Facture Contrôle Alimentaire {{ $invoice->number }}
                 @else
@@ -220,10 +220,10 @@
                                     <div class="text-gray-900">{{ $invoice->insuranceContract->insurer->name }} — {{ $invoice->insuranceContract->coverage_rate }}%</div>
                                 </div>
                             @endif
-                            @if ($invoice->is_statement)
+                            @if ($invoice->isPeriodic())
                                 <div class="border-t border-gray-200 pt-2 mt-2">
                                     <div class="text-xs text-gray-400">Type</div>
-                                    <div class="text-purple-700 font-medium">Facture mensuelle</div>
+                                    <div class="text-purple-700 font-medium">Facture périodique</div>
                                 </div>
                             @endif
                         </dl>
@@ -264,7 +264,8 @@
                             @endcan
 
                             @can('print invoice')
-                            @if (!$invoice->sfec_certified && !in_array($invoice->status, ['brouillon', 'annulee']))
+                            @php $certificationBlock = $invoice->sfecCertificationBlockReason(); @endphp
+                            @if (!$invoice->sfec_certified && !$certificationBlock && !in_array($invoice->status, ['brouillon', 'annulee']))
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
                                     <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
@@ -275,6 +276,10 @@
                                 @if ($payments->count() === 0)
                                     <p class="text-xs text-gray-400 text-center">Aucun paiement enregistré — la facture sera certifiée avec son net à payer.</p>
                                 @endif
+                            @elseif (!$invoice->sfec_certified && $certificationBlock)
+                                <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                    {{ $certificationBlock }}
+                                </p>
                             @endif
                             @endcan
 

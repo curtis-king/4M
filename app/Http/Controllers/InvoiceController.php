@@ -211,6 +211,10 @@ class InvoiceController extends Controller
             return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures mensuelles ne sont pas modifiables manuellement. Supprimez-la puis régénérez si nécessaire.');
         }
 
+        if ($invoice->isIncludedInActivePeriodic()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Cette facture de visite est incluse dans une facture périodique active. Annulez la facture périodique avant de la modifier.');
+        }
+
         $clients = Client::orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
@@ -227,6 +231,10 @@ class InvoiceController extends Controller
 
         if ($invoice->is_statement) {
             return redirect()->route('invoices.show', $invoice)->with('error', 'Les factures mensuelles ne sont pas modifiables manuellement.');
+        }
+
+        if ($invoice->isIncludedInActivePeriodic()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Cette facture de visite est incluse dans une facture périodique active. Annulez la facture périodique avant de la modifier.');
         }
 
         if ($request->has('items') && is_string($request->input('items'))) {
@@ -309,6 +317,10 @@ class InvoiceController extends Controller
 
         if (!in_array($invoice->status, ['brouillon', 'annulee'])) {
             return redirect()->route('invoices.index')->with('error', 'Facture non supprimable.');
+        }
+
+        if ($invoice->isIncludedInActivePeriodic()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', "Cette facture de visite est incluse dans une facture périodique active. Annulez d'abord la facture périodique.");
         }
 
         $invoice->delete();

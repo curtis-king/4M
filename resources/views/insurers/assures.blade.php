@@ -23,7 +23,7 @@
                 <a href="{{ route('invoices.statement.create', ['insurer_id' => $insurer->id]) }}"
                     class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                    Facture mensuelle
+                    Facture périodique
                 </a>
             </div>
         </div>
@@ -273,11 +273,11 @@
                 </div>
             </div>
 
-            {{-- Historique des factures mensuelles --}}
+            {{-- Historique des factures périodiques --}}
             <div class="bg-white shadow-card rounded-2xl mt-6">
                 <div class="px-6 py-4 border-b border-gray-200">
                     <h3 class="text-sm font-semibold text-gray-700">
-                        Factures mensuelles
+                        Factures périodiques
                         <span class="ml-1 text-xs text-gray-400">({{ $statements->count() }})</span>
                     </h3>
                 </div>
@@ -324,7 +324,7 @@
                     </table>
                 </div>
                 @else
-                <div class="px-6 py-8 text-center text-sm text-gray-500">Aucune facture mensuelle générée.</div>
+                <div class="px-6 py-8 text-center text-sm text-gray-500">Aucune facture périodique générée.</div>
                 @endif
             </div>
         </div>

@@ -85,7 +85,12 @@ class Visit extends Model
 
     public function statementItems(): HasMany
     {
-        return $this->hasMany(InvoiceItem::class, 'source_visit_id');
+        return $this->hasMany(InvoiceItem::class, 'source_visit_id')
+            ->whereHas('invoice', function ($query) {
+                $query->where(function ($q) {
+                    $q->where('is_statement', true)->orWhere('document_type', 'periodic');
+                })->where('document_type', '!=', 'visit');
+            });
     }
 
     public function visitInvoice(): HasOne
@@ -137,9 +142,7 @@ class Visit extends Model
             return false;
         }
 
-        return $invoice->periodicInclusion()
-            ->whereHas('periodicInvoice', fn ($query) => $query->where('status', '!=', 'annulee'))
-            ->exists();
+        return $invoice->periodicInclusion()->exists();
     }
 
     public function getIsControleAlimentaireAttribute(): bool

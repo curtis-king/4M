@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\Insurer;
 use App\Models\Visit;
 use App\Services\StatementService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class StatementController extends Controller
@@ -16,71 +17,117 @@ class StatementController extends Controller
 
     public function create(Request $request)
     {
+        $clients = Client::orderBy('name')->get(['id', 'name', 'type', 'discount_rate', 'recipient_type']);
         $insurers = Insurer::orderBy('name')->get(['id', 'name', 'discount_rate']);
-
         $insurerDiscounts = $insurers->pluck('discount_rate', 'id')->map(fn ($d) => (float) $d);
+        $recipientDiscounts = $clients->pluck('discount_rate', 'id')->map(fn ($d) => (float) $d);
 
-        $selectedInsurer = null;
-        if ($request->filled('insurer_id')) {
-            $selectedInsurer = Insurer::find($request->integer('insurer_id'));
-        }
-
-        $selectedCompanyId = null;
-        if ($request->filled('company_id')) {
-            $selectedCompanyId = $request->input('company_id') === 'all'
-                ? 'all'
-                : (int) $request->input('company_id');
+        $selectedRecipientId = null;
+        if ($request->filled('recipient_id')) {
+            $selectedRecipientId = $request->integer('recipient_id');
+        } elseif ($request->filled('insurer_id')) {
+            $selectedRecipientId = $request->integer('insurer_id');
         }
 
         $selectedMonth = $request->filled('month')
             ? (string) $request->input('month')
             : now()->format('Y-m');
 
+        $selectedStart = $request->filled('start_date')
+            ? (string) $request->input('start_date')
+            : Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
+        $selectedEnd = $request->filled('end_date')
+            ? (string) $request->input('end_date')
+            : Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
+
         $selectedVisitId = null;
+        $selectedVisitInvoiceId = null;
         if ($request->filled('visit_id')) {
-            $visit = Visit::with('insuranceContract.insurer')->find($request->integer('visit_id'));
+            $visit = Visit::with([
+                'insuranceContract.insurer',
+                'visitInvoice.periodicInclusion.periodicInvoice',
+                'statementItems',
+            ])->find($request->integer('visit_id'));
 
             if (!$visit) {
                 return redirect()->route('visits.index')
                     ->with('error', 'Prestation introuvable.');
             }
 
-            if (!$visit->insuranceContract || !$visit->insuranceContract->insurer) {
+            if ($visit->status !== 'realisee') {
                 return redirect()->route('visits.show', $visit)
-                    ->with('error', "Cette prestation n'est pas rattachée à un contrat d'assurance : elle ne peut pas être incluse dans une facture mensuelle.");
+                    ->with('error', "Cette prestation n'est pas facturable (statut non réalisé).");
             }
 
-            if ($visit->status !== 'realisee' || $visit->isBilled()) {
+            $visitInvoice = $visit->visitInvoice;
+            if ($visitInvoice?->periodicInclusion?->periodicInvoice
+                && $visitInvoice->periodicInclusion->periodicInvoice->status !== 'annulee') {
                 return redirect()->route('visits.show', $visit)
-                    ->with('error', "Cette prestation n'est pas facturable (statut non réalisé ou déjà facturée).");
+                    ->with('error', 'Cette facture de visite est déjà incluse dans une facture périodique active.');
             }
 
-            $selectedInsurer = $visit->insuranceContract->insurer;
-            $selectedCompanyId = (int) $visit->client_id;
+            if (!$visitInvoice && $visit->statementItems->isNotEmpty()) {
+                return redirect()->route('visits.show', $visit)
+                    ->with('error', 'Cette prestation est déjà facturée dans un document historique.');
+            }
+
+            $selectedRecipientId = $visit->insuranceContract?->insurer_id ?? $visit->client_id;
             $selectedMonth = $visit->visit_date->format('Y-m');
+            $selectedStart = $visit->visit_date->copy()->startOfMonth()->toDateString();
+            $selectedEnd = $visit->visit_date->copy()->endOfMonth()->toDateString();
             $selectedVisitId = (int) $visit->id;
+            $selectedVisitInvoiceId = $visitInvoice?->id;
+        }
+
+        if ($request->filled('start_date')) {
+            $selectedStart = (string) $request->input('start_date');
+        }
+        if ($request->filled('end_date')) {
+            $selectedEnd = (string) $request->input('end_date');
         }
 
         $entrepriseSites = Client::with('sites')->where('type', 'entreprise')->has('sites')->orderBy('name')->get(['id', 'name']);
 
         return view('invoices.statement-create', compact(
+            'clients',
             'insurers',
-            'selectedInsurer',
             'insurerDiscounts',
+            'recipientDiscounts',
             'entrepriseSites',
-            'selectedCompanyId',
+            'selectedRecipientId',
             'selectedMonth',
-            'selectedVisitId'
+            'selectedStart',
+            'selectedEnd',
+            'selectedVisitId',
+            'selectedVisitInvoiceId'
         ));
     }
 
     public function options(Request $request)
     {
         $validated = $request->validate([
-            'insurer_id' => 'required|exists:clients,id',
+            'recipient_id' => 'required_without:insurer_id|nullable|exists:clients,id',
+            'insurer_id' => 'required_without:recipient_id|nullable|exists:clients,id',
             'company_id' => 'nullable|string',
             'month' => 'nullable|date_format:Y-m',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
+
+        if (!empty($validated['recipient_id'])) {
+            $recipient = Client::findOrFail($validated['recipient_id']);
+
+            if (!empty($validated['start_date']) && !empty($validated['end_date'])) {
+                $start = $validated['start_date'];
+                $end = $validated['end_date'];
+            } else {
+                $month = $validated['month'] ?? now()->format('Y-m');
+                $start = Carbon::parse($month.'-01')->startOfMonth()->toDateString();
+                $end = Carbon::parse($month.'-01')->endOfMonth()->toDateString();
+            }
+
+            return response()->json($this->service->periodicOptions($recipient, $start, $end));
+        }
 
         $insurer = Insurer::findOrFail($validated['insurer_id']);
 
@@ -100,11 +147,17 @@ class StatementController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'insurer_id' => 'required|exists:clients,id',
-            'month' => 'required|date_format:Y-m',
-            'visit_ids' => 'required|array|min:1',
+            'recipient_id' => 'required_without:insurer_id|nullable|exists:clients,id',
+            'insurer_id' => 'required_without:recipient_id|nullable|exists:clients,id',
+            'start_date' => 'required_with:recipient_id|nullable|date',
+            'end_date' => 'required_with:recipient_id|nullable|date|after_or_equal:start_date',
+            'month' => 'required_without:start_date|nullable|date_format:Y-m',
+            'visit_ids' => 'required_without:visit_invoice_ids|nullable|array|min:1',
             'visit_ids.*' => 'integer',
-            'discount_value' => 'required|numeric|min:0',
+            'visit_invoice_ids' => 'required_without:visit_ids|nullable|array|min:1',
+            'visit_invoice_ids.*' => 'integer',
+            'discount_value' => 'nullable|numeric|min:0',
+            'period_type' => 'nullable|string|max:20',
             'subject' => 'nullable|string|max:255',
             'sample_nature' => 'nullable|string|max:255',
             'company_site' => 'nullable|string|max:255',
@@ -112,9 +165,7 @@ class StatementController extends Controller
             'preauthorization_total' => 'nullable|numeric|min:0',
         ]);
 
-        $discountValue = (float) $validated['discount_value'];
-
-        $insurer = Insurer::findOrFail($validated['insurer_id']);
+        $discountValue = (float) ($validated['discount_value'] ?? 0);
 
         $mission = [
             'subject' => $validated['subject'] ?? null,
@@ -125,19 +176,33 @@ class StatementController extends Controller
         ];
 
         try {
-            $invoice = $this->service->create(
-                $insurer,
-                $validated['visit_ids'],
-                $validated['month'],
-                $discountValue,
-                $mission
-            );
+            if (!empty($validated['recipient_id'])) {
+                $recipient = Client::findOrFail($validated['recipient_id']);
+                $invoice = $this->service->createPeriodic(
+                    $recipient,
+                    $validated['visit_invoice_ids'] ?? [],
+                    $validated['start_date'],
+                    $validated['end_date'],
+                    $discountValue,
+                    $mission,
+                    $validated['period_type'] ?? null
+                );
+            } else {
+                $insurer = Insurer::findOrFail($validated['insurer_id']);
+                $invoice = $this->service->create(
+                    $insurer,
+                    $validated['visit_ids'] ?? [],
+                    $validated['month'] ?? null,
+                    $discountValue,
+                    $mission
+                );
+            }
         } catch (\InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }
 
         return redirect()
             ->route('invoices.show', $invoice)
-            ->with('success', 'Facture mensuelle générée avec succès.');
+            ->with('success', 'Facture périodique générée avec succès.');
     }
 }

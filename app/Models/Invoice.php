@@ -156,7 +156,8 @@ class Invoice extends Model
 
     public function periodicInclusion(): HasOne
     {
-        return $this->hasOne(InvoicePeriodItem::class, 'visit_invoice_id');
+        return $this->hasOne(InvoicePeriodItem::class, 'visit_invoice_id')
+            ->whereHas('periodicInvoice', fn (Builder $query) => $query->where('status', '!=', 'annulee'));
     }
 
     public function includedVisitInvoices(): BelongsToMany
@@ -185,11 +186,7 @@ class Invoice extends Model
 
     public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
     {
-        return $query->whereDoesntHave('periodicInclusion', function (Builder $inclusion) {
-            $inclusion->whereHas('periodicInvoice', function (Builder $periodic) {
-                $periodic->where('status', '!=', 'annulee');
-            });
-        });
+        return $query->whereDoesntHave('periodicInclusion');
     }
 
     public function isVisitInvoice(): bool
@@ -200,6 +197,15 @@ class Invoice extends Model
     public function isPeriodic(): bool
     {
         return $this->document_type === 'periodic' || (bool) $this->is_statement;
+    }
+
+    public function isIncludedInActivePeriodic(): bool
+    {
+        if (! $this->isVisitInvoice()) {
+            return false;
+        }
+
+        return $this->periodicInclusion()->exists();
     }
 
     public function getDocumentTypeLabelAttribute(): string
