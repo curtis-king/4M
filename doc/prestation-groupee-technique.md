@@ -208,7 +208,13 @@ Un composant Alpine `groupedVisitForm()` :
     formulaire inline (nom, matricule, téléphone) qui appelle
     `POST /visits/grouped/agents` en JSON, ajoute l’agent à la liste de la
     société, le sélectionne sur la carte et conserve toute la saisie en cours ;
-    un clic sur Entrée dans ce mini-formulaire déclenche aussi l’ajout ;
+    un clic sur Entrée dans ce mini-formulaire déclenche aussi l’ajout.
+    **Attention** : le champ « Nom de l’agent » ne doit pas porter d’attribut
+    HTML `required`, car ce bloc est masqué par `x-show` par défaut ; un champ
+    requis caché bloque silencieusement la soumission du formulaire dans
+    Chrome (`An invalid form control with name='' is not focusable`). La
+    validation du nom reste assurée par `createAgent()` (message
+    `entry.newAgentError`) et par `groupedStoreAgent` (`name => required`) ;
   - date de prestation (par carte), statut (par défaut `realisee`) ;
   - tableau d’examens propre à la carte : sélecteur de service avec recherche et
     résultats instantanés (simplifié, état par ligne), bascule « saisie libre »,

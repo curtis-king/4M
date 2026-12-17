@@ -1,7 +1,7 @@
 # Suivi — Prestation groupée par société et visite par assuré
 
 > Branche : `feature/visites-par-assure`
-> Dernière mise à jour : 16 décembre 2026
+> Dernière mise à jour : 17 décembre 2026
 > Spécification technique : `doc/prestation-groupee-technique.md`
 > Plan fonctionnel : `doc/prestations-par-assure.md`
 
@@ -147,6 +147,31 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
     sur entrée invalide en 2e position, affichage des sœurs sur la fiche détail.
   - Suite historique conservée (`CollectiveVisitSmokeTest`,
     `StatementAssuredGroupingTest`, etc.) : tous les tests passent.
+
+### 17/12/2026 — Correctif : bouton « Enregistrer la prestation groupée » inactif
+
+- **Symptôme** : formulaire entièrement rempli, clic sur « Enregistrer la
+  prestation groupée » sans effet et sans message d’erreur visible. Console
+  navigateur : `An invalid form control with name='' is not focusable.`
+- **Cause racine** : le champ caché `entry.newAgent.name` du mini-formulaire
+  « + Créer un agent de la société » portait un attribut HTML `required` alors
+  que son conteneur est masqué par `x-show="clientId && entry.newAgentOpen"`.
+  La validation HTML5 bloquait la soumission sur ce champ requis vide et
+  invisible ; le serveur n’était donc jamais appelé.
+- **Correction** : suppression de l’attribut `required` sur ce seul champ dans
+  `resources/views/visits/grouped-create.blade.php`. Le nom reste validé côté
+  JS par `createAgent()` (message affiché dans `entry.newAgentError`) et côté
+  serveur par `groupedStoreAgent` (`name => required`). Les champs visibles
+  obligatoires (date, statut) conservent leur validation HTML5 native et les
+  erreurs serveur continuent d’être listées en haut du formulaire.
+- **Test de non-régression** : ajout de
+  `GroupedVisitTest::test_grouped_create_page_does_not_require_hidden_inline_agent_name`
+  vérifiant que le champ `entry.newAgent.name` reste présent sans attribut
+  `required` statique.
+- **Vérifications** :
+  - `php artisan test --filter=GroupedVisitTest` : ✅ 21 tests, 111 assertions, 0 échec ;
+  - `php artisan test` : ✅ 135 tests, 668 assertions, 0 échec ;
+  - `git diff --check` : ✅ aucun problème d’espaces.
 
 ---
 

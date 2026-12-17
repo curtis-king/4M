@@ -197,7 +197,7 @@
                                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                                             <div>
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Nom de l'agent *</label>
-                                                <input type="text" x-model="entry.newAgent.name" required :disabled="entry.savingAgent"
+                                                <input type="text" x-model="entry.newAgent.name" :disabled="entry.savingAgent"
                                                     placeholder="Ex : MOKO Jean"
                                                     class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
                                             </div>

@@ -107,6 +107,22 @@ class GroupedVisitTest extends TestCase
             ->assertDontSee('+ Créer un agent de la société', false);
     }
 
+    public function test_grouped_create_page_does_not_require_hidden_inline_agent_name(): void
+    {
+        $this->seed();
+
+        $html = $this->actingAs($this->admin())
+            ->get(route('visits.grouped.create'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('x-model="entry.newAgent.name"', $html);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<input[^>]*x-model="entry\.newAgent\.name"[^>]*\srequired(?:\s|>|=)/',
+            $html
+        );
+    }
+
     public function test_grouped_create_page_requires_create_visit_permission(): void
     {
         $this->seed();
