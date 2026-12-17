@@ -17,7 +17,14 @@ class VisitController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract.insurer', 'statementItems.invoice'])
+        $query = Visit::with([
+            'client',
+            'agent',
+            'agents',
+            'insuranceContract.insurer',
+            'statementItems.invoice',
+            'visitInvoice.periodicInclusion.periodicInvoice',
+        ])
             ->withCount('examLines');
 
         if ($request->filled('status')) {
@@ -280,6 +287,7 @@ class VisitController extends Controller
             'insuranceContract.insurer',
             'examLines.service',
             'statementItems.invoice',
+            'visitInvoice.periodicInclusion.periodicInvoice',
         ]);
 
         return view('visits.show', compact('visit'));

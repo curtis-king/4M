@@ -34,14 +34,32 @@
             @endif
 
             @if ($visit->isBilled())
-                @php $billedInvoice = $visit->statementItems->first()?->invoice; @endphp
+                @php
+                    $visitInvoice = $visit->visitInvoice;
+                    $billedInvoice = $visitInvoice ?? $visit->statementItems->first()?->invoice;
+                    $periodicInclusion = $visitInvoice?->periodicInclusion;
+                    $periodicInvoice = $periodicInclusion?->periodicInvoice;
+                @endphp
                 @if ($billedInvoice)
                     <div class="bg-green-50 border border-green-200 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-2">
                         <div class="text-sm text-green-800">
-                            <span class="font-semibold">Déjà facturée</span> dans la facture{{ $billedInvoice->is_statement ? ' mensuelle' : '' }}
+                            <span class="font-semibold">{{ $visitInvoice ? 'Facture de visite' : 'Déjà facturée' }}</span>
+                            @unless ($visitInvoice) dans la facture{{ $billedInvoice->isPeriodic() ? ' périodique' : '' }} @endunless
                             <a href="{{ route('invoices.show', $billedInvoice) }}" class="font-semibold text-green-700 underline">{{ $billedInvoice->number }}</a>
                             du {{ $billedInvoice->date->format('d/m/Y') }}.
+                            @if ($periodicInvoice && $periodicInvoice->status !== 'annulee')
+                                <div class="mt-1 text-xs text-green-700">
+                                    Incluse dans la facture périodique
+                                    <a href="{{ route('invoices.show', $periodicInvoice) }}" class="font-semibold underline">{{ $periodicInvoice->number }}</a>.
+                                </div>
+                            @endif
                         </div>
+                        @if ($billedInvoice)
+                            <a href="{{ route('invoices.print', $billedInvoice) }}" target="_blank"
+                                class="inline-flex items-center gap-1 text-xs font-medium text-green-700 hover:text-green-900 underline">
+                                Imprimer
+                            </a>
+                        @endif
                     </div>
                 @endif
             @endif
@@ -273,31 +291,32 @@
             @can('create invoice')
             @if ($visit->status === 'realisee' && !$visit->isBilled())
             <div class="flex justify-end">
-                @if ($visit->insuranceContract)
-                    <a href="{{ route('invoices.statement.create', [
-                        'insurer_id' => $visit->insuranceContract->insurer_id,
-                        'company_id' => $visit->client_id,
-                        'month' => $visit->visit_date->format('Y-m'),
-                        'visit_id' => $visit->id,
-                    ]) }}"
-                        class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                        Facturer dans une facture mensuelle
-                    </a>
-                @else
-                    <div class="flex items-center gap-4">
+                <div class="flex items-center gap-4">
+                    @if (!$visit->insuranceContract)
                         <a href="{{ route('invoices.create', ['client_id' => $visit->client_id, 'visit_id' => $visit->id]) }}"
                             class="text-sm font-medium text-gray-500 underline hover:text-gray-700">
                             Créer et ajuster
                         </a>
-                        <form method="POST" action="{{ route('visits.invoice', $visit) }}">
-                            @csrf
-                            <button type="submit"
-                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                                Facturer
-                            </button>
-                        </form>
-                    </div>
-                @endif
+                    @endif
+                    <form method="POST" action="{{ route('visits.invoice', $visit) }}">
+                        @csrf
+                        <button type="submit"
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                            Générer la facture de visite
+                        </button>
+                    </form>
+                </div>
+            </div>
+            @elseif ($visit->status === 'realisee' && $visit->visitInvoice && !$visit->isIncludedInActivePeriodic())
+            <div class="flex justify-end">
+                <a href="{{ route('invoices.statement.create', array_filter([
+                    'recipient_id' => $visit->insuranceContract?->insurer_id ?? $visit->client_id,
+                    'month' => $visit->visit_date->format('Y-m'),
+                    'visit_id' => $visit->id,
+                ])) }}"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    Inclure dans une facture périodique
+                </a>
             </div>
             @endif
             @endcan
