@@ -66,7 +66,7 @@ class StatementController extends Controller
                     ->with('error', 'Cette facture de visite est déjà incluse dans une facture périodique active.');
             }
 
-            if (!$visitInvoice && $visit->statementItems->isNotEmpty()) {
+            if (!$visitInvoice && $visit->billingItems()->exists()) {
                 return redirect()->route('visits.show', $visit)
                     ->with('error', 'Cette prestation est déjà facturée dans un document historique.');
             }

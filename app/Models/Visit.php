@@ -83,6 +83,18 @@ class Visit extends Model
         return $this->hasMany(VisitExam::class);
     }
 
+    /**
+     * Toutes les lignes de facture rattachées à la visite, quel que soit le
+     * type de document (facture de visite, facture manuelle ou historique).
+     */
+    public function billingItems(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class, 'source_visit_id');
+    }
+
+    /**
+     * Lignes des relevés / factures périodiques (hors facture de visite).
+     */
     public function statementItems(): HasMany
     {
         return $this->hasMany(InvoiceItem::class, 'source_visit_id')
@@ -125,11 +137,15 @@ class Visit extends Model
             return true;
         }
 
-        if ($this->relationLoaded('statementItems')) {
-            return $this->statementItems->isNotEmpty();
+        if ($this->relationLoaded('billingItems')) {
+            return $this->billingItems->isNotEmpty();
         }
 
-        return $this->statementItems()->exists();
+        if ($this->statementItems()->exists()) {
+            return true;
+        }
+
+        return $this->billingItems()->exists();
     }
 
     public function isIncludedInActivePeriodic(): bool

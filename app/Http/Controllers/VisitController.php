@@ -33,9 +33,13 @@ class VisitController extends Controller
 
         if ($request->filled('billing')) {
             if ($request->billing === 'a_facturer') {
-                $query->where('status', 'realisee')->whereDoesntHave('statementItems');
+                $query->where('status', 'realisee')
+                    ->whereDoesntHave('visitInvoice')
+                    ->whereDoesntHave('billingItems');
             } elseif ($request->billing === 'facturee') {
-                $query->whereHas('statementItems');
+                $query->where(function ($q) {
+                    $q->whereHas('visitInvoice')->orWhereHas('billingItems');
+                });
             }
         }
 

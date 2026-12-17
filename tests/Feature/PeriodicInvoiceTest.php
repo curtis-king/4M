@@ -342,6 +342,44 @@ class PeriodicInvoiceTest extends TestCase
         $this->actingAs($user)->get(route('invoices.edit', $visitInvoice))->assertOk();
     }
 
+    public function test_legacy_direct_invoice_without_visit_id_still_marks_visit_as_billed(): void
+    {
+        $individual = $this->client('particulier', 'Ngoma Pierre');
+        $visit = $this->visit($individual, '2026-12-08', 12000);
+
+        $legacyInvoice = Invoice::create([
+            'client_id' => $individual->id,
+            'recipient_type' => 'individual',
+            'date' => '2026-12-08',
+            'due_date' => '2027-01-07',
+            'status' => 'brouillon',
+            'currency' => 'XAF',
+            'invoice_type' => 'standard',
+            'tax_rate' => 0,
+            'discount_type' => 'aucun',
+            'discount_value' => 0,
+        ]);
+        $legacyInvoice->items()->create([
+            'source_visit_id' => $visit->id,
+            'description' => 'Analyse',
+            'type' => 'analyse',
+            'item_type' => 'service',
+            'quantity' => 1,
+            'unit_price' => 12000,
+            'discount_type' => 'aucun',
+            'discount_value' => 0,
+        ]);
+        $legacyInvoice->recalculate();
+
+        $this->assertTrue($visit->fresh()->isBilled());
+        $this->assertTrue($visit->fresh()->billingItems()->exists());
+        $this->assertCount(0, $visit->fresh()->statementItems);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('déjà facturée');
+        app(VisitInvoiceService::class)->createFromVisit($visit->fresh());
+    }
+
     public function test_periodic_invoice_view_renders_free_period_wizard(): void
     {
         $user = $this->userWithPermissions();

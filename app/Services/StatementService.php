@@ -57,7 +57,7 @@ class StatementService
             ->where(function (Builder $query) {
                 $query->whereHas('visitInvoice', fn (Builder $invoice) => $invoice->notIncludedInActivePeriodic())
                     ->orWhere(function (Builder $legacy) {
-                        $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('statementItems');
+                        $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('billingItems');
                     });
             });
 
@@ -275,7 +275,7 @@ class StatementService
                 ->where(function (Builder $query) {
                     $query->whereHas('visitInvoice', fn (Builder $invoice) => $invoice->notIncludedInActivePeriodic())
                         ->orWhere(function (Builder $legacy) {
-                            $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('statementItems');
+                            $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('billingItems');
                         });
                 })
                 ->lockForUpdate()

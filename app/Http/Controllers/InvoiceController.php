@@ -459,11 +459,11 @@ class InvoiceController extends Controller
 
         if ($ignoreInvoiceId) {
             $query->where(function ($q) use ($ignoreInvoiceId) {
-                $q->whereDoesntHave('statementItems')
-                    ->orWhereHas('statementItems', fn ($q2) => $q2->where('invoice_id', $ignoreInvoiceId));
+                $q->whereDoesntHave('billingItems')
+                    ->orWhereHas('billingItems', fn ($q2) => $q2->where('invoice_id', $ignoreInvoiceId));
             });
         } else {
-            $query->whereDoesntHave('statementItems');
+            $query->whereDoesntHave('billingItems');
         }
 
         if ($query->count() !== $visitIds->count()) {
