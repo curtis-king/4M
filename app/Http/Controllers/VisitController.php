@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agent;
 use App\Models\Client;
 use App\Models\InsuranceContract;
+use App\Models\Insurer;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
@@ -75,8 +76,9 @@ class VisitController extends Controller
         $clients = Client::whereIn('type', ['entreprise', 'particulier'])->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
+        $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.create', compact('clients', 'services', 'serviceOptions'));
+        return view('visits.create', compact('clients', 'services', 'serviceOptions', 'insurers'));
     }
 
     public function groupedCreate()
@@ -84,8 +86,9 @@ class VisitController extends Controller
         $clients = Client::where('type', 'entreprise')->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
+        $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.grouped-create', compact('clients', 'serviceOptions'));
+        return view('visits.grouped-create', compact('clients', 'serviceOptions', 'insurers'));
     }
 
     public function store(Request $request)

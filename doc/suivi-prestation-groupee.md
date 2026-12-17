@@ -218,6 +218,77 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
   - `php artisan test --filter=GroupedVisitTest` : ✅ 25 tests, 155 assertions, 0 échec ;
   - `php artisan test` : ✅ 139 tests, 712 assertions, 0 échec.
 
+### 17/12/2026 — Création rapide inline (client, assureur, contrat)
+
+- **Objectif UX** : réduire les allers-retours entre onglets lors de la saisie
+  d’une visite, d’une prestation groupée ou d’une facture périodique. Le client
+  peut désormais créer un destinataire, un client et/ou un contrat d’assurance
+  depuis l’écran courant, sans quitter le formulaire.
+- **Endpoints JSON ajoutés** :
+  - `POST /clients/quick` (`clients.quick.store`, `ClientController@quickStore`) :
+    création rapide `assureur`, `entreprise` ou `particulier` ;
+    champs `type`, `name`, `phone` obligatoires, `email`, `city`, `address`,
+    `niu`, `rccm`, `discount_rate` facultatifs ; `recipient_type`, `is_taxable`,
+    `niu`/`rccm` et `discount_rate` normalisés côté serveur selon le type ;
+    réponse `201 { client: { id, name, type, recipient_type, display_type,
+    discount_rate } }`. Permissions : `view clients` + `create client`
+    (entreprise/particulier/assureur) ou `manage insurers` (assureur
+    uniquement) ; un rôle sans `create client` ne peut pas créer
+    d’entreprise ni de particulier.
+  - `POST /clients/{client}/contracts/quick`
+    (`clients.contracts.quick.store`, `ClientController@quickStoreContract`) :
+    crée un contrat pour une entreprise ou un particulier, avec un assureur
+    existant (`insurer_id`) **ou** un nouvel assureur créé dans la même
+    transaction (`new_insurer_name`, `new_insurer_phone`, email/remise
+    facultatifs) ; champs `coverage_rate`, `start_date`, `end_date`,
+    `is_active` ; réponse `201 { contract: {...}, insurer: { id, name } }`.
+    Permissions : `view clients` + `edit client` ; la création d’un nouvel
+    assureur exige en plus `create client` ou `manage insurers`. Refuse en
+    `422` une cible qui n’est pas une entreprise/un particulier, un doublon
+    client + assureur ou des dates incohérentes.
+- **Composants Alpine réutilisables** :
+  - `resources/views/components/quick-client-modal.blade.php` : modale
+    `quickClientModal()` (types filtrés selon permissions, champs adaptés au
+    type, validation et erreurs `422`, fetch JSON avec jeton CSRF, événement
+    fenêtre `quick-client-created` avec `scope`).
+  - `resources/views/components/quick-contract-modal.blade.php` : modale
+    `quickContractModal()` (assureur existant ou option « Nouvel assureur… »,
+    taux de couverture, dates, actif, événement `quick-contract-created`).
+- **Intégrations** :
+  - Assistant de facture périodique (`statement-create.blade.php`) : bouton
+    « ＋ Nouveau destinataire » visible avec `create client` ou
+    `manage insurers` ; le client créé est ajouté dans le bon `<optgroup>`,
+    sélectionné, sa remise par défaut appliquée et les options de la période
+    rechargées automatiquement.
+  - Formulaire de visite simple (`visits/create.blade.php`) et formulaire
+    groupé (`visits/grouped-create.blade.php`) : boutons « ＋ Nouveau
+    client »/« ＋ Nouvelle société » (permission `create client`) et
+    « ＋ Nouveau contrat » (permission `edit client`) ; le client créé est
+    sélectionné et ses agents/contrats chargés ; le contrat créé est ajouté et
+    sélectionné immédiatement. `loadClientData()` fusionne les contrats créés
+    entre-temps pour éviter qu’une réponse réseau antérieure ne les écrase.
+  - `VisitController@create` et `groupedCreate` transmettent désormais la liste
+    des assureurs aux vues pour alimenter la modale de contrat.
+  - Page assureur (`insurers/assures.blade.php`) : le lien « Nouveau client »
+    en nouvel onglet est remplacé par le bouton modal inline ; le client créé
+    est ajouté aux candidats, sélectionné et le panneau « Ajouter » s’ouvre
+    pour finaliser le rattachement à l’assureur.
+- **Tests** (`tests/Feature/QuickCreateUxTest.php`, 12 tests, 135 assertions) :
+  création JSON des 3 types de client + normalisations ; validation type,
+  champs et NIU ; permissions `create client` / `manage insurers` / `edit
+  client` ; contrat avec assureur existant et anti-doublon ; création d’un
+  nouvel assureur + contrat ; refus des cibles non éligibles ; rendu des
+  boutons et modales dans l’assistant périodique, les deux formulaires de
+  visite et la page assureur, avec masquage sans permission.
+- **Vérifications** :
+  - `php artisan test --filter=QuickCreateUxTest` : ✅ 12 tests, 135 assertions, 0 échec ;
+  - `php artisan test` : ✅ 151 tests, 847 assertions, 0 échec ;
+  - `php -l` sur `ClientController`, `VisitController` et le test : ✅ aucune erreur ;
+  - `php artisan route:list --path=clients/quick` et `--path=contracts/quick` : ✅ 2 routes trouvées ;
+  - `php vendor/bin/pint --test app/Http/Controllers/ClientController.php routes/web.php tests/Feature/QuickCreateUxTest.php` : ✅ conforme ;
+  - `git diff --check` : ✅ aucun problème d’espaces ;
+  - contrôle des classes Tailwind des 6 vues concernées contre `public/build/assets/*.css` : ✅ 185 classes statiques, 0 manquante (dynamiques vérifiées aussi ; `max-w-lg` absent du CSS compilé a été remplacé par `max-w-xl`).
+
 ---
 
 ## 4. Fichiers touchés / créés
@@ -229,7 +300,10 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 - `database/migrations/2026_12_16_000001_add_collective_batch_id_to_visites_table.php`
 - `resources/views/visits/grouped-create.blade.php`
 - `resources/views/visits/batch-show.blade.php`
+- `resources/views/components/quick-client-modal.blade.php`
+- `resources/views/components/quick-contract-modal.blade.php`
 - `tests/Feature/GroupedVisitTest.php`
+- `tests/Feature/QuickCreateUxTest.php`
 
 ### Fichiers modifiés
 
@@ -237,10 +311,14 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 - `app/Http/Controllers/VisitController.php`
 - `app/Http/Controllers/VisitInvoiceController.php`
 - `app/Http/Controllers/StatementController.php`
+- `app/Http/Controllers/ClientController.php`
 - `routes/web.php`
 - `resources/views/visits/index.blade.php`
 - `resources/views/visits/show.blade.php`
+- `resources/views/visits/create.blade.php`
+- `resources/views/insurers/assures.blade.php`
 - `resources/views/invoices/statement-create.blade.php`
+- `doc/refonte-facturation-periodique.md`
 
 ### Fichiers non touchés (travaux non liés / non suivis)
 
@@ -263,6 +341,13 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 | `php vendor/bin/pint --test` (dépôt entier) | ⚠️ échec préexistant sur de nombreux fichiers du dépôt, dont `Visit.php` / `VisitController.php` déjà non conformes sur `main` ; les nouveaux fichiers sont conformes, aucun reformatage global effectué |
 | `php artisan test --filter=GroupedVisitTest` (après page du lot) | ✅ 25 tests, 155 assertions, 0 échec |
 | `php artisan test` (après page du lot) | ✅ 139 tests, 712 assertions, 0 échec |
+| `php artisan test --filter=QuickCreateUxTest` | ✅ 12 tests, 135 assertions, 0 échec |
+| `php artisan test` (après création inline) | ✅ 151 tests, 847 assertions, 0 échec |
+| `php artisan route:list --path=clients/quick` / `--path=contracts/quick` | ✅ 2 routes trouvées (`POST clients/quick`, `POST clients/{client}/contracts/quick`) |
+| `php -l app/Http/Controllers/ClientController.php app/Http/Controllers/VisitController.php tests/Feature/QuickCreateUxTest.php` | ✅ aucune erreur de syntaxe |
+| `php vendor/bin/pint --test app/Http/Controllers/ClientController.php routes/web.php tests/Feature/QuickCreateUxTest.php` | ✅ conforme |
+| `php vendor/bin/pint --test app/Http/Controllers/VisitController.php` | ⚠️ échec préexistant (mêmes règles que la version `HEAD` du fichier) ; pas de reformatage global |
+| `git diff --check` | ✅ aucun problème d’espaces |
 
 ### Limites de vérification
 
@@ -271,9 +356,14 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 - Les interactions Alpine/JS de la nouvelle vue (dont le mini-formulaire de
   création d’agent) n’ont pas été testées dans un navigateur ; le rendu serveur,
   l’endpoint JSON et la syntaxe JS sont couverts, pas le parcours DOM réel.
-- Aucun build Vite n’a été lancé, conformément à la règle de la branche ; le CSS
-  compilé existant contient les classes utilisées (152 classes vérifiées, 0
-  manquante).
+- Aucun build Vite n’a été lancé, conformément à la règle de la branche ; les
+  185 classes statiques des vues concernées (dont les 2 nouveaux composants)
+  sont présentes dans le CSS compilé existant, 0 manquante.
+- Les interactions Alpine/JS des modales de création inline (ouverture,
+  fermeture, création, sélection, gestion d’erreurs) n’ont pas été jouées dans
+  un navigateur ; les endpoints JSON, les permissions, le rendu serveur et la
+  présence des modales/boutons sont couverts par `QuickCreateUxTest`, pas le
+  parcours DOM réel.
 
 ---
 

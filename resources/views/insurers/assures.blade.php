@@ -102,12 +102,15 @@
                         <input type="text" x-model="q" @input="filterRows()" placeholder="Rechercher un assuré, n° contrat, statut..."
                             class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
                     </div>
-                    <div x-data="{ open: false }" class="relative flex items-center gap-2">
-                        <a href="{{ route('clients.create', ['type' => 'particulier']) }}" target="_blank" rel="noopener"
-                            class="inline-flex items-center gap-1.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-600 text-sm font-medium px-3 py-1.5 rounded-lg transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                            Nouveau client
-                        </a>
+                    <div x-data="{ open: false }" @quick-client-created.window="if ($event.detail && $event.detail.scope === 'insurer-assure') open = true" class="relative flex items-center gap-2">
+                        @can('create client')
+                            <button type="button"
+                                @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'insurer-assure' })"
+                                class="inline-flex items-center gap-1.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-600 text-sm font-medium px-3 py-1.5 rounded-lg transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                                Nouveau client
+                            </button>
+                        @endcan
                         <button @click="open = !open"
                             class="inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -115,7 +118,7 @@
                         </button>
                         <div x-show="open" x-cloak @click.outside="open = false"
                             class="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-30 text-left">
-                            <form method="POST" action="{{ route('assureurs.assures.store', $insurer) }}" x-data="assureForm()" class="space-y-3">
+                            <form method="POST" action="{{ route('assureurs.assures.store', $insurer) }}" x-data="assureForm()" @quick-client-created.window="addClient($event.detail)" class="space-y-3">
                                 @csrf
                                 <div class="flex rounded-lg border border-gray-200 overflow-hidden">
                                     <button type="button" @click="mode = 'existing'"
@@ -330,6 +333,10 @@
         </div>
     </div>
 
+    @can('create client')
+        <x-quick-client-modal :types="['entreprise', 'particulier']" title="Nouveau client" />
+    @endcan
+
     <script>
         function assureForm() {
             return {
@@ -344,6 +351,20 @@
                     return this.candidates.filter(c =>
                         (c.name + ' ' + (c.display_type || '')).toLowerCase().includes(s)
                     );
+                },
+                addClient(client) {
+                    if (!client || !client.id || client.scope !== 'insurer-assure') return;
+                    if (!this.candidates.some(c => String(c.id) === String(client.id))) {
+                        this.candidates.push({
+                            id: String(client.id),
+                            name: client.name,
+                            display_type: client.display_type || 'Client',
+                        });
+                    }
+                    this.mode = 'existing';
+                    this.candidateId = String(client.id);
+                    this.candidateSearch = client.name + ' (' + (client.display_type || 'Client') + ')';
+                    this.open = false;
                 },
             }
         }

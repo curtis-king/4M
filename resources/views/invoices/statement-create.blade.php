@@ -1,3 +1,10 @@
+@php
+    $canQuickCreateClient = auth()->user()->can('create client') || auth()->user()->can('manage insurers');
+    $quickClientTypes = auth()->user()->can('create client')
+        ? ['assureur', 'entreprise', 'particulier']
+        : ['assureur'];
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -9,13 +16,22 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="statementWizard()">
+        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="statementWizard()" @quick-client-created.window="onClientCreated($event.detail)">
             <x-flash />
 
             <div class="bg-white shadow-card rounded-2xl p-6">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                     <div>
-                        <label for="recipient_id" class="block text-sm font-medium text-gray-700">Destinataire *</label>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="recipient_id" class="block text-sm font-medium text-gray-700">Destinataire *</label>
+                            @if ($canQuickCreateClient)
+                                <button type="button"
+                                    @click="$dispatch('quick-client-open', { type: '{{ $quickClientTypes[0] }}', scope: 'statement' })"
+                                    class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                    ＋ Nouveau destinataire
+                                </button>
+                            @endif
+                        </div>
                         <select id="recipient_id" x-model="recipientId" x-on:change="applyDefaultDiscount(); loadOptions()"
                             class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                             <option value="">— Sélectionner un destinataire —</option>
@@ -26,9 +42,9 @@
                                     'particulier' => ['label' => 'Particuliers', 'clients' => $clients->where('type', 'particulier')],
                                 ];
                             @endphp
-                            @foreach ($recipientGroups as $group)
+                            @foreach ($recipientGroups as $groupKey => $group)
                                 @if ($group['clients']->isNotEmpty())
-                                    <optgroup label="{{ $group['label'] }}">
+                                    <optgroup label="{{ $group['label'] }}" data-recipient-type="{{ $groupKey }}">
                                         @foreach ($group['clients'] as $client)
                                             <option value="{{ $client->id }}" {{ (int) ($selectedRecipientId ?? 0) === (int) $client->id ? 'selected' : '' }}>
                                                 {{ $client->name }}
@@ -38,6 +54,7 @@
                                 @endif
                             @endforeach
                         </select>
+                        <p x-show="notice" x-text="notice" x-cloak class="mt-1 text-xs text-green-600"></p>
                         <p class="text-xs text-gray-400 mt-1">
                             Assureur : part assurance des visites assurées. Entreprise / particulier : part patient des visites non assurées.
                         </p>
@@ -261,10 +278,48 @@
                 discountValue: 0,
                 defaultDiscount: 0,
                 loading: false,
+                notice: '',
                 companySiteMode: '',
                 companySiteOther: '',
                 selectedVisitInvoiceId: @json($selectedVisitInvoiceId ?? null),
                 selectedVisitInvoiceIds: @json($selectedVisitInvoiceIds ?? []),
+
+                onClientCreated(client) {
+                    if (!client || !client.id) return;
+                    if (client.scope && client.scope !== 'statement') return;
+
+                    this.recipientDiscounts[client.id] = parseFloat(client.discount_rate || 0);
+                    this.addRecipientOption(client);
+                    this.recipientId = String(client.id);
+                    this.applyDefaultDiscount();
+                    this.selectedIds = [];
+                    this.notice = client.name + ' créé et sélectionné.';
+                    this.loadOptions();
+                },
+
+                addRecipientOption(client) {
+                    const select = document.getElementById('recipient_id');
+                    if (!select) return;
+                    const labels = {
+                        assureur: 'Assureurs',
+                        entreprise: 'Entreprises',
+                        particulier: 'Particuliers',
+                    };
+                    let group = select.querySelector('optgroup[data-recipient-type="' + client.type + '"]');
+                    if (!group) {
+                        group = document.createElement('optgroup');
+                        group.label = labels[client.type] || 'Autres';
+                        group.dataset.recipientType = client.type;
+                        select.appendChild(group);
+                    }
+                    if (!group.querySelector('option[value="' + client.id + '"]')) {
+                        const option = document.createElement('option');
+                        option.value = String(client.id);
+                        option.textContent = client.name;
+                        group.appendChild(option);
+                    }
+                    select.value = String(client.id);
+                },
 
                 get companySiteValue() {
                     if (this.companySiteMode === '__autre__') return this.companySiteOther;
@@ -383,4 +438,8 @@
             }
         }
     </script>
+
+    @if ($canQuickCreateClient)
+        <x-quick-client-modal :types="$quickClientTypes" title="Nouveau destinataire" />
+    @endif
 </x-app-layout>

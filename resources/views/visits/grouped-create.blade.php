@@ -53,7 +53,7 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <form method="POST" action="{{ route('visits.grouped.store') }}" x-data="groupedVisitForm()" class="p-6 space-y-6">
+                <form method="POST" action="{{ route('visits.grouped.store') }}" x-data="groupedVisitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" class="p-6 space-y-6">
                     @csrf
 
                     @if ($errors->any())
@@ -70,7 +70,16 @@
                     {{-- En-tête commun du lot --}}
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
-                            <label for="client_id" class="block text-sm font-medium text-gray-700">Société *</label>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="client_id" class="block text-sm font-medium text-gray-700">Société *</label>
+                                @can('create client')
+                                    <button type="button"
+                                        @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'grouped' })"
+                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        ＋ Nouvelle société
+                                    </button>
+                                @endcan
+                            </div>
                             <div class="relative mt-1" x-data="{ open: false }" @click.away="open = false">
                                 <input type="text"
                                     x-model="clientSearch"
@@ -99,7 +108,15 @@
                             <p class="mt-1 text-xs text-gray-400">Seules les sociétés (entreprises) peuvent recevoir une prestation groupée.</p>
                         </div>
                         <div>
-                            <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                                @can('edit client')
+                                    <button type="button" x-show="clientId" @click="$dispatch('quick-contract-open', { clientId: clientId, clientName: clientSearch, scope: 'grouped' })"
+                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        ＋ Nouveau contrat
+                                    </button>
+                                @endcan
+                            </div>
                             <select name="insurance_contract_id" id="contract_id" x-model="selectedContractId"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                                 <option value="">— Sans assurance —</option>
@@ -474,6 +491,13 @@
         </div>
     </div>
 
+    @can('create client')
+        <x-quick-client-modal :types="['entreprise']" title="Nouvelle société" />
+    @endcan
+    @can('edit client')
+        <x-quick-contract-modal :insurers="$insurers" />
+    @endcan
+
     <script>
         function groupedVisitForm() {
             const rawEntries = @json($initialEntries);
@@ -787,6 +811,40 @@
                     this.loadClientData();
                 },
 
+                onClientCreated(client) {
+                    if (!client || !client.id) return;
+                    if (client.scope && client.scope !== 'grouped') return;
+                    if (client.type !== 'entreprise') return;
+
+                    const option = {
+                        id: String(client.id),
+                        name: client.name,
+                        type: client.type,
+                        display_type: client.display_type || 'Entreprise',
+                    };
+                    if (!this.clients.some(c => String(c.id) === option.id)) {
+                        this.clients.push(option);
+                    }
+                    this.selectClient(option);
+                },
+
+                onContractCreated(detail) {
+                    if (!detail || !detail.contract) return;
+                    if (detail.scope && detail.scope !== 'grouped') return;
+                    if (String(detail.clientId) !== String(this.clientId)) return;
+
+                    const contract = detail.contract;
+                    if (!this.contracts.some(c => String(c.id) === String(contract.id))) {
+                        this.contracts.push({
+                            id: String(contract.id),
+                            insurer: contract.insurer || 'Assureur',
+                            coverage_rate: contract.coverage_rate,
+                            is_active: contract.is_active,
+                        });
+                    }
+                    this.selectedContractId = String(contract.id);
+                },
+
                 loadClientData() {
                     const requestedId = this.clientId;
                     if (!requestedId) {
@@ -809,13 +867,17 @@
                             });
                             this.companyAgents = mergedAgents;
                             const activeContracts = ((d.client && d.client.insurance_contracts) || []).filter(c => c.is_active);
-                            this.contracts = activeContracts.map(c => ({
+                            const serverContracts = activeContracts.map(c => ({
                                 id: String(c.id),
                                 insurer: c.insurer ? c.insurer.name : 'Assureur',
                                 coverage_rate: c.coverage_rate,
                                 is_active: c.is_active,
                             }));
-                            if (this.contracts.length && !this.contracts.find(c => String(c.id) === String(this.selectedContractId))) {
+                            this.contracts.forEach(c => {
+                                if (!serverContracts.some(m => String(m.id) === String(c.id))) serverContracts.push(c);
+                            });
+                            this.contracts = serverContracts;
+                            if (!this.selectedContractId || !this.contracts.some(c => String(c.id) === String(this.selectedContractId))) {
                                 const active = d.active_contract;
                                 this.selectedContractId = active ? String(active.id) : '';
                             }

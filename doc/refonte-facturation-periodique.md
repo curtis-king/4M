@@ -848,3 +848,106 @@ La facture périodique d'un assureur agrège la part assurance des factures de
 visite (montant inclus figé dans le lien local) ; celle d'une entreprise
 agrège ses factures de visite non assurées. Dans les deux cas, la source de
 vérité du regroupement reste locale (`invoice_period_items.included_amount`).
+
+---
+
+## 13. UX de saisie — création rapide inline (17/12/2026)
+
+### 13.1 Objectif et principe
+
+Réduire les allers-retours entre onglets : depuis l’assistant de facture
+périodique, un formulaire de visite ou la page assureur, l’utilisateur peut
+créer un client (assureur, entreprise, particulier) et/ou un contrat
+d’assurance (avec assureur existant ou nouvel assureur) **sans quitter
+l’écran courant**. La création se fait par appels JSON CSRF, puis la liste
+locale et la sélection du formulaire sont mises à jour immédiatement.
+
+### 13.2 Endpoints additionnels
+
+| Méthode | URI | Nom | Action | Permissions |
+|---|---|---|---|---|
+| POST | `/clients/quick` | `clients.quick.store` | `ClientController@quickStore` | `view clients` + (`create client` pour tous les types, ou `manage insurers` pour `assureur` seul) |
+| POST | `/clients/{client}/contracts/quick` | `clients.contracts.quick.store` | `ClientController@quickStoreContract` | `view clients` + `edit client` ; nouvel assureur : + `create client` ou `manage insurers` |
+
+Contrats de réponse :
+
+- `POST /clients/quick` valide `type` (`assureur|entreprise|particulier`),
+  `name` et `phone` requis, `email`, `city`, `address`, `niu` (règle NIU
+  existante), `rccm`, `discount_rate` facultatifs. Le serveur force
+  `recipient_type` (`business` sauf `particulier` → `individual`),
+  `is_taxable` (faux pour un particulier), réserve `niu`/`rccm` aux
+  entreprises et `discount_rate` aux assureurs. Succès : `201 { client: { id,
+  name, type, recipient_type, display_type, discount_rate } }` ; erreurs :
+  `422 { message, errors }`.
+- `POST /clients/{client}/contracts/quick` accepte soit `insurer_id` (assureur
+  existant), soit `new_insurer_name` + `new_insurer_phone` (+ email/remise
+  facultatifs) pour créer l’assureur dans la même transaction, avec
+  `coverage_rate`, `start_date`, `end_date`, `is_active`. Refuse un client
+  `assureur` cible, un doublon client + assureur et les dates incohérentes.
+  Succès : `201 { contract: { id, contract_number, insurer_id, insurer,
+  coverage_rate, start_date, end_date, is_active }, insurer: { id, name } }`.
+
+### 13.3 Composants et intégrations
+
+- `resources/views/components/quick-client-modal.blade.php` : modale Alpine
+  `quickClientModal()` avec sélecteur de type filtré par permissions, champs
+  conditionnels (NIU/RCCM pour entreprise, remise pour assureur), erreurs
+  serveur affichées, dispatch `quick-client-created` (avec `scope`).
+- `resources/views/components/quick-contract-modal.blade.php` : modale
+  `quickContractModal()` avec liste d’assureurs existants et option
+  « Nouvel assureur… », dispatch `quick-contract-created`.
+- **Assistant facture périodique** (`statement-create.blade.php`,
+  `statementWizard()`) : bouton « ＋ Nouveau destinataire » visible si
+  `create client` ou `manage insurers` ; types proposés = les 3 avec
+  `create client`, sinon `assureur` seulement ; le client créé est ajouté dans
+  l’`<optgroup>` de son type, sélectionné, sa remise initialisée et
+  `loadOptions()` relancé pour la période courante.
+- **Visites** (`visits/create.blade.php`, `visits/grouped-create.blade.php`) :
+  boutons « ＋ Nouveau client »/« ＋ Nouvelle société » (`create client`) et
+  « ＋ Nouveau contrat » (`edit client`) ; `loadClientData()` fusionne les
+  contrats créés localement pour ne pas être écrasés par une réponse de fetch
+  antérieure.
+- **Page assureur** (`insurers/assures.blade.php`) : remplacement du lien
+  « Nouveau client » en `target="_blank"` par la modale inline, puis ajout du
+  client aux candidats et sélection automatique.
+
+### 13.4 Permissions par rôle (matrice existante)
+
+| Rôle | `create client` | `edit client` | `manage insurers` | Création inline accessible |
+|---|---|---|---|---|
+| `administrateur` | oui | oui | oui | Tous types + contrats + nouvel assureur |
+| `secretaire` | oui | oui | non | Tous types + contrats (assureur existant ou créé via `create client`) |
+| `comptable` | non | non | oui | Assistant périodique : **assureur uniquement** ; boutons contrat masqués |
+
+Les boutons sont masqués côté Blade et chaque endpoint revérifie les
+permissions côté serveur (aucune confiance dans l’UI).
+
+### 13.5 Tests et vérifications
+
+- `tests/Feature/QuickCreateUxTest.php` : **12 tests, 135 assertions, 0 échec**
+  (création des 3 types de client, normalisations, validations, NIU,
+  permissions, contrat existant + anti-doublon, nouvel assureur + contrat,
+  refus cibles non éligibles, rendu conditionnel des boutons/modales dans
+  l’assistant périodique, les deux formulaires de visite et la page assureur).
+- `php artisan test` : **151 tests, 847 assertions, 0 échec**.
+- `php artisan route:list --path=clients/quick` et `--path=contracts/quick` :
+  2 routes présentes (`clients.quick.store`, `clients.contracts.quick.store`).
+- `php -l` sur `ClientController`, `VisitController` et le test : aucune erreur ;
+  `pint --test` conforme sur `ClientController`, `routes/web.php` et
+  `QuickCreateUxTest` (`VisitController` conserve des écarts de style
+  préexistants, identiques sur `HEAD`).
+- Contrôle des classes Tailwind des 6 vues concernées contre
+  `public/build/assets/*.css` : 185 classes statiques, 0 manquante (aucun build
+  Vite lancé, conformément à la règle de la branche).
+
+### 13.6 Limites
+
+- Les interactions DOM réelles des modales (focus, fermeture Échap, clic
+  extérieur, dispatch d’événements Alpine, mise à jour des selects) ne sont
+  pas couvertes par un test navigateur ; seuls les endpoints, permissions et
+  rendus serveur sont automatisés.
+- Les tests ne créent pas de dossier client en double : la création rapide
+  n’a pas de contrainte d’unicité sur le nom (comme le formulaire existant).
+- La création d’un nouvel assureur depuis la modale de contrat exige
+  `create client` ou `manage insurers` en plus de `edit client` ; un rôle
+  disposant seulement d’`edit client` doit réutiliser un assureur existant.

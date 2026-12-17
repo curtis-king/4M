@@ -59,6 +59,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:view clients')->prefix('clients')->name('clients.')->group(function () {
         Route::get('/', [ClientController::class, 'index'])->name('index');
 
+        Route::post('/quick', [ClientController::class, 'quickStore'])->name('quick.store');
+
         Route::middleware('permission:create client')->group(function () {
             Route::get('/create', [ClientController::class, 'create'])->name('create');
             Route::post('/', [ClientController::class, 'store'])->name('store');
@@ -78,6 +80,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/{client}/sites/{site}', [ClientController::class, 'destroySite'])->name('sites.destroy');
 
             // Contrats d'assurance (nested under client)
+            Route::post('/{client}/contracts/quick', [ClientController::class, 'quickStoreContract'])->name('contracts.quick.store');
             Route::post('/{client}/contracts', [ClientController::class, 'storeContract'])->name('contracts.store');
             Route::put('/{client}/contracts/{contract}', [ClientController::class, 'updateContract'])->name('contracts.update');
             Route::delete('/{client}/contracts/{contract}', [ClientController::class, 'destroyContract'])->name('contracts.destroy');

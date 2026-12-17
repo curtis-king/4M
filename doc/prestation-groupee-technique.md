@@ -87,6 +87,14 @@ Dans `routes/web.php`, groupe `visits` (`permission:view visits`) et sous-groupe
 | GET | `/visits/batch/{batch}` | `visits.batch.show` | `VisitController@batchShow` | `view visits` |
 | POST | `/visits/batch/{batch}/invoice` | `visits.batch.invoice` | `VisitInvoiceController@storeBatch` | `view visits` + `create invoice` |
 
+Création rapide associée (hors préfixe `/visits`, utilisée par les écrans de
+visite et de facturation) :
+
+| Méthode | URI | Nom | Action | Permissions |
+|---|---|---|---|---|
+| POST | `/clients/quick` | `clients.quick.store` | `ClientController@quickStore` | `view clients` + `create client` (entreprise/particulier/assureur) ou `manage insurers` (assureur seulement) |
+| POST | `/clients/{client}/contracts/quick` | `clients.contracts.quick.store` | `ClientController@quickStoreContract` | `view clients` + `edit client` ; création d’un nouvel assureur : + `create client` ou `manage insurers` |
+
 Les routes sont déclarées **avant** le wildcard `GET /visits/{visit}`.
 
 - `groupedCreate` ne liste que les clients `entreprise` (et les services actifs
@@ -254,6 +262,26 @@ Un composant Alpine `groupedVisitForm()` :
   existantes ; **aucun build Vite lancé sur cette branche** (cf.
   `doc/guide-deploiement.md`).
 
+- **Création inline sans changer d’écran** (17/12/2026) :
+  - `＋ Nouvelle société` (visible avec `@can('create client')`) ouvre la modale
+    `x-quick-client-modal` (type `entreprise`) ; le client créé est ajouté à la
+    liste locale, sélectionné, et le chargement des agents/contrats se fait via
+    `invoices.api.client` sans recharger la page.
+  - `＋ Nouveau contrat` (visible avec `@can('edit client')`, dès qu’une société
+    est sélectionnée) ouvre `x-quick-contract-modal` : choix d’un assureur
+    existant ou création inline d’un nouvel assureur, taux de couverture,
+    dates et statut actif. Le contrat est ajouté à la liste et sélectionné
+    immédiatement (`quick-contract-created`, scope `grouped`).
+  - En cas de réponse réseau de `loadClientData()` arrivée après la création,
+    les contrats déjà présents sont fusionnés au lieu d’être écrasés.
+  - Le formulaire simple (`visits.create`) et l’assistant de facture
+    périodique (`invoices.statement.create`) utilisent les mêmes composants
+    (`scope` `visit` / `statement`) ; voir
+    `doc/refonte-facturation-periodique.md` § 13.
+  - La page assureur (`insurers.assures`) remplace le lien en nouvel onglet
+    « Nouveau client » par le même bouton modal (scope `insurer-assure`),
+    ajoute le client créé aux candidats et présélectionne sa ligne.
+
 ### Liens d’accès
 
 - Bouton « + Prestation groupée » dans l’en-tête de `resources/views/visits/index.blade.php`
@@ -295,6 +323,10 @@ Un composant Alpine `groupedVisitForm()` :
   route hors middleware `auth`/`verified`.
 - Validation stricte : type de client `entreprise`, agents appartenant obligatoirement
   à la société, contrat cohérent avec le client, anti-doublon d’agent.
+- Création rapide : les endpoints JSON valident le type de client, imposent
+  `name`/`phone`, vérifient les permissions (`create client`, `edit client`,
+  `manage insurers`), limitent les types accessibles sans `create client`,
+  refusent les contrats sur un assureur et les doublons client + assureur.
 - Aucune donnée de formulaire injectée sans validation ; échappement Blade standard
   et `@json` pour les données Alpine.
 - Transaction : pas de lot partiel en cas d’erreur.
@@ -336,6 +368,11 @@ Résultats détaillés et vérifications : `doc/suivi-prestation-groupee.md`.
 15. Proposition de facture périodique : CTA pré-rempli avec destinataire
     assureur, période du lot et `visit_invoice_ids[]` pré-sélectionnés dans
     l’assistant.
+16. Création rapide inline (`tests/Feature/QuickCreateUxTest.php`, 12 tests,
+    135 assertions) : endpoints JSON client/contrat, permissions,
+    anti-doublon, nouvel assureur, validation, et rendu des boutons/modales
+    dans l’assistant périodique, les formulaires de visite simple/groupée et
+    la page assureur. Suite complète : 151 tests, 847 assertions, 0 échec.
 
 ---
 
