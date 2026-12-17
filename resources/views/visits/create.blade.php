@@ -22,11 +22,20 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" class="p-6 space-y-6">
+                <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" class="p-6 space-y-6">
                     @csrf
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
-                            <label for="client_id" class="block text-sm font-medium text-gray-700">Société / Assuré *</label>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="client_id" class="block text-sm font-medium text-gray-700">Société / Assuré *</label>
+                                @can('create client')
+                                    <button type="button"
+                                        @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'visit' })"
+                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        ＋ Nouveau client
+                                    </button>
+                                @endcan
+                            </div>
                             <div class="relative mt-1" x-data="{ open: false }" @click.away="open = false">
                                 <input type="text"
                                     x-model="clientSearch"
@@ -55,7 +64,15 @@
                             </div>
                         </div>
                         <div>
-                            <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                                @can('edit client')
+                                    <button type="button" x-show="clientId" @click="$dispatch('quick-contract-open', { clientId: clientId, clientName: clientSearch, scope: 'visit' })"
+                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        ＋ Nouveau contrat
+                                    </button>
+                                @endcan
+                            </div>
                             <select name="insurance_contract_id" id="contract_id" x-model="selectedContractId"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                                 <option value="">— Sans assurance —</option>
@@ -364,6 +381,13 @@
         </div>
     </div>
 
+    @can('create client')
+        <x-quick-client-modal :types="['entreprise', 'particulier']" title="Nouveau client" />
+    @endcan
+    @can('edit client')
+        <x-quick-contract-modal :insurers="$insurers" />
+    @endcan
+
     <script>
         function visitForm() {
             return {
@@ -508,6 +532,40 @@
                         resultat_valeur: '', unite_mesure: '', valeur_limite: '', est_conforme: '' });
                 },
 
+                onClientCreated(client) {
+                    if (!client || !client.id) return;
+                    if (client.scope && client.scope !== 'visit') return;
+
+                    const option = {
+                        id: String(client.id),
+                        name: client.name,
+                        type: client.type,
+                        display_type: client.display_type || 'Client',
+                    };
+                    if (!this.clients.some(c => String(c.id) === option.id)) {
+                        this.clients.push(option);
+                    }
+                    this.selectClient(option);
+                },
+
+                onContractCreated(detail) {
+                    if (!detail || !detail.contract) return;
+                    if (detail.scope && detail.scope !== 'visit') return;
+                    if (String(detail.clientId) !== String(this.clientId)) return;
+
+                    const contract = detail.contract;
+                    if (!this.contracts.some(c => String(c.id) === String(contract.id))) {
+                        this.contracts.push({
+                            id: String(contract.id),
+                            insurer: contract.insurer || 'Assureur',
+                            coverage_rate: contract.coverage_rate,
+                            is_active: contract.is_active,
+                        });
+                    }
+                    this.selectedContractId = String(contract.id);
+                    this.coverageRate = parseFloat(contract.coverage_rate) || 0;
+                },
+
                 loadClientData() {
                     this.contracts = [];
                     this.agents = [];
@@ -518,9 +576,11 @@
                         this.coverage = null;
                         return;
                     }
+                    const requestedId = String(this.clientId);
                     fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
+                        if (String(this.clientId) !== requestedId) return;
                         this.agents = d.client.agents || [];
-                        this.contracts = (d.client.insurance_contracts || [])
+                        const serverContracts = (d.client.insurance_contracts || [])
                             .filter(c => c.is_active)
                             .map(c => ({
                                 id: c.id,
@@ -528,10 +588,17 @@
                                 coverage_rate: c.coverage_rate,
                                 is_active: c.is_active,
                             }));
-                        if (this.contracts.length) {
+                        this.contracts.forEach(c => {
+                            if (!serverContracts.some(m => String(m.id) === String(c.id))) serverContracts.push(c);
+                        });
+                        this.contracts = serverContracts;
+                        if (this.selectedContractId && this.contracts.some(c => String(c.id) === String(this.selectedContractId))) {
+                            // Conserve le contrat créé entre-temps depuis la modale rapide.
+                        } else if (this.contracts.length) {
                             const active = d.active_contract;
                             this.selectedContractId = active ? String(active.id) : '';
                         }
+                        this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) || 0 : 0;
                     });
                 },
 

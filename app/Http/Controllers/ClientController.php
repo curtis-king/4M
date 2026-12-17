@@ -9,7 +9,9 @@ use App\Models\InsuranceContract;
 use App\Models\Insurer;
 use App\Rules\NiuRule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ClientController extends Controller
 {
@@ -92,6 +94,175 @@ class ClientController extends Controller
         }
 
         return redirect()->route('clients.index')->with('success', 'Client créé avec succès.');
+    }
+
+    /**
+     * Création rapide d'un client depuis un formulaire de facturation ou de visite.
+     * Les champs sont volontairement minimaux pour éviter de changer de page.
+     */
+    public function quickStore(Request $request)
+    {
+        $type = (string) $request->input('type');
+
+        if (! in_array($type, ['assureur', 'entreprise', 'particulier'], true)) {
+            return response()->json([
+                'message' => 'Type de client invalide.',
+                'errors' => ['type' => ['Type de client invalide.']],
+            ], 422);
+        }
+
+        $this->ensureCanQuickCreateClient($type);
+
+        $validated = $request->validate([
+            'type' => 'required|in:assureur,entreprise,particulier',
+            'name' => 'required|string|max:255',
+            'phone' => 'required|string|max:20',
+            'email' => 'nullable|email|max:255',
+            'city' => 'nullable|string|max:100',
+            'address' => 'nullable|string|max:255',
+            'niu' => ['nullable', 'string', new NiuRule],
+            'rccm' => 'nullable|string|max:50',
+            'discount_rate' => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        $isIndividual = $validated['type'] === 'particulier';
+
+        $client = Client::create([
+            'type' => $validated['type'],
+            'recipient_type' => $isIndividual ? 'individual' : 'business',
+            'name' => trim($validated['name']),
+            'phone' => trim($validated['phone']),
+            'email' => $validated['email'] ?? null,
+            'city' => $validated['city'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'niu' => $isIndividual ? null : ($validated['niu'] ?? null),
+            'rccm' => $validated['type'] === 'entreprise' ? ($validated['rccm'] ?? null) : null,
+            'is_taxable' => ! $isIndividual,
+            'discount_rate' => $validated['type'] === 'assureur'
+                ? ($validated['discount_rate'] ?? null)
+                : null,
+        ]);
+
+        return response()->json([
+            'client' => [
+                'id' => $client->id,
+                'name' => $client->name,
+                'type' => $client->type,
+                'recipient_type' => $client->recipient_type,
+                'display_type' => $client->display_type,
+                'discount_rate' => (float) ($client->discount_rate ?? 0),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Crée un contrat pour un client, avec création optionnelle de l'assureur
+     * dans la même transaction (évite de quitter le formulaire de visite).
+     */
+    public function quickStoreContract(Request $request, Client $client)
+    {
+        if (! in_array($client->type, ['entreprise', 'particulier'], true)) {
+            return response()->json([
+                'message' => "Un contrat d'assurance ne peut être rattaché qu'à une entreprise ou un particulier.",
+                'errors' => ['client' => ["Un contrat d'assurance ne peut être rattaché qu'à une entreprise ou un particulier."]],
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'insurer_id' => [
+                'nullable',
+                'required_without:new_insurer_name',
+                Rule::exists('clients', 'id')->where('type', 'assureur'),
+            ],
+            'new_insurer_name' => 'nullable|required_without:insurer_id|string|max:255',
+            'new_insurer_phone' => 'nullable|required_with:new_insurer_name|string|max:20',
+            'new_insurer_email' => 'nullable|email|max:255',
+            'new_insurer_discount_rate' => 'nullable|numeric|min:0|max:100',
+            'coverage_rate' => 'required|numeric|min:0|max:100',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'is_active' => 'boolean',
+        ]);
+
+        $creatingInsurer = empty($validated['insurer_id']);
+
+        if ($creatingInsurer) {
+            $user = auth()->user();
+            abort_unless(
+                $user && ($user->can('create client') || $user->can('manage insurers')),
+                403
+            );
+        }
+
+        [$insurer, $contract] = DB::transaction(function () use ($validated, $client) {
+            if (! empty($validated['insurer_id'])) {
+                $insurer = Insurer::findOrFail($validated['insurer_id']);
+            } else {
+                $insurer = Insurer::create([
+                    'type' => 'assureur',
+                    'recipient_type' => 'business',
+                    'name' => trim($validated['new_insurer_name']),
+                    'phone' => trim($validated['new_insurer_phone']),
+                    'email' => $validated['new_insurer_email'] ?? null,
+                    'is_taxable' => true,
+                    'discount_rate' => $validated['new_insurer_discount_rate'] ?? null,
+                ]);
+            }
+
+            $exists = InsuranceContract::where('client_id', $client->id)
+                ->where('insurer_id', $insurer->id)
+                ->exists();
+
+            if ($exists) {
+                throw ValidationException::withMessages([
+                    'insurer_id' => 'Un contrat existe déjà entre ce client et cet assureur.',
+                ]);
+            }
+
+            $contract = $client->insuranceContracts()->create([
+                'insurer_id' => $insurer->id,
+                'coverage_rate' => $validated['coverage_rate'],
+                'start_date' => $validated['start_date'],
+                'end_date' => $validated['end_date'] ?? null,
+                'is_active' => (bool) ($validated['is_active'] ?? false),
+            ]);
+
+            return [$insurer, $contract];
+        });
+
+        return response()->json([
+            'contract' => [
+                'id' => $contract->id,
+                'contract_number' => $contract->contract_number,
+                'insurer_id' => $contract->insurer_id,
+                'insurer' => $insurer->name,
+                'coverage_rate' => (float) $contract->coverage_rate,
+                'start_date' => $contract->start_date?->toDateString(),
+                'end_date' => $contract->end_date?->toDateString(),
+                'is_active' => (bool) $contract->is_active,
+            ],
+            'insurer' => [
+                'id' => $insurer->id,
+                'name' => $insurer->name,
+            ],
+        ], 201);
+    }
+
+    private function ensureCanQuickCreateClient(string $type): void
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            abort(403);
+        }
+
+        if ($type === 'assureur') {
+            abort_unless($user->can('create client') || $user->can('manage insurers'), 403);
+
+            return;
+        }
+
+        abort_unless($user->can('create client'), 403);
     }
 
     public function show(Client $client)

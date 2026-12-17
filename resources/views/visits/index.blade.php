@@ -7,6 +7,9 @@
                     Calendrier
                 </a>
                 @can('create visit')
+                <a href="{{ route('visits.grouped.create') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    + Prestation groupée
+                </a>
                 <a href="{{ route('visits.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     + Nouvelle prestation
                 </a>
@@ -64,11 +67,10 @@
                         <tbody class="bg-white divide-y divide-gray-200">
                             @forelse ($visits as $visit)
                                 @php
-                                    $billedInvoice = $visit->statementItems->first()?->invoice;
+                                    $billedInvoice = $visit->visitInvoice ?? $visit->statementItems->first()?->invoice;
                                     $isBilled = $visit->isBilled();
                                     $isRealised = $visit->status === 'realisee';
-                                    $canBillDirect = $isRealised && !$isBilled && !$visit->insurance_contract_id;
-                                    $canBillMonthly = $isRealised && !$isBilled && $visit->insurance_contract_id;
+                                    $canBillDirect = $isRealised && !$isBilled;
                                     $statusColors = [
                                         'planifiee' => 'bg-blue-100 text-blue-800',
                                         'realisee' => 'bg-green-100 text-green-800',
@@ -122,13 +124,12 @@
                                                         @csrf
                                                         <button type="submit" class="font-semibold text-emerald-700 hover:text-emerald-900">Facturer</button>
                                                     </form>
-                                                @elseif ($canBillMonthly)
-                                                    <a href="{{ route('invoices.statement.create', [
-                                                        'insurer_id' => $visit->insuranceContract?->insurer_id,
-                                                        'company_id' => $visit->client_id,
+                                                @elseif ($isRealised && $visit->visitInvoice && !$visit->isIncludedInActivePeriodic())
+                                                    <a href="{{ route('invoices.statement.create', array_filter([
+                                                        'recipient_id' => $visit->insuranceContract?->insurer_id ?? $visit->client_id,
                                                         'month' => $visit->visit_date->format('Y-m'),
                                                         'visit_id' => $visit->id,
-                                                    ]) }}" class="text-indigo-600 hover:text-indigo-900">Facturer en mensuel</a>
+                                                    ])) }}" class="text-indigo-600 hover:text-indigo-900">Périodique</a>
                                                 @endif
                                             @endcan
 

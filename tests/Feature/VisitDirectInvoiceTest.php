@@ -102,6 +102,8 @@ class VisitDirectInvoiceTest extends TestCase
         $this->assertSame('brouillon', $invoice->status);
         $this->assertSame('a_credit', $invoice->payment_status);
         $this->assertFalse($invoice->is_statement);
+        $this->assertSame('visit', $invoice->document_type);
+        $this->assertSame($visit->id, $invoice->visit_id);
         $this->assertSame($visit->client_id, $invoice->client_id);
         $this->assertSame('2026-12-01', $invoice->date->toDateString());
         $this->assertSame('2026-12-31', $invoice->due_date->toDateString());
@@ -139,7 +141,7 @@ class VisitDirectInvoiceTest extends TestCase
         $this->assertSame(1, Invoice::count());
     }
 
-    public function test_it_refuses_an_insured_visit_because_it_belongs_to_the_monthly_statement(): void
+    public function test_it_generates_a_visit_invoice_with_insurer_split_for_an_insured_visit(): void
     {
         $user = $this->userWithPermissions();
         $insurer = Client::create([
@@ -167,10 +169,20 @@ class VisitDirectInvoiceTest extends TestCase
 
         $response = $this->actingAs($user)->post(route('visits.invoice', $visit));
 
-        $response->assertRedirect(route('visits.show', $visit));
-        $response->assertSessionHas('error');
-        $this->assertSame(0, Invoice::count());
-        $this->assertFalse($visit->fresh()->isBilled());
+        $invoice = Invoice::firstOrFail();
+
+        $response->assertRedirect(route('invoices.show', $invoice));
+        $this->assertSame('visit', $invoice->document_type);
+        $this->assertSame($visit->id, $invoice->visit_id);
+        $this->assertSame($contract->id, $invoice->insurance_contract_id);
+        $this->assertFalse($invoice->is_statement);
+        $this->assertEquals(10000, $invoice->total);
+        $this->assertEquals(8000, $invoice->insurance_covered);
+        $this->assertEquals(2000, $invoice->patient_amount);
+        $this->assertTrue($visit->fresh()->isBilled());
+
+        // Une visite assurée reste non certifiable directement : seul le périodique l'est.
+        $this->assertNotNull($invoice->fresh()->sfecCertificationBlockReason());
     }
 
     public function test_it_refuses_a_visit_without_exam_lines(): void

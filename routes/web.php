@@ -59,6 +59,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:view clients')->prefix('clients')->name('clients.')->group(function () {
         Route::get('/', [ClientController::class, 'index'])->name('index');
 
+        Route::post('/quick', [ClientController::class, 'quickStore'])->name('quick.store');
+
         Route::middleware('permission:create client')->group(function () {
             Route::get('/create', [ClientController::class, 'create'])->name('create');
             Route::post('/', [ClientController::class, 'store'])->name('store');
@@ -78,6 +80,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/{client}/sites/{site}', [ClientController::class, 'destroySite'])->name('sites.destroy');
 
             // Contrats d'assurance (nested under client)
+            Route::post('/{client}/contracts/quick', [ClientController::class, 'quickStoreContract'])->name('contracts.quick.store');
             Route::post('/{client}/contracts', [ClientController::class, 'storeContract'])->name('contracts.store');
             Route::put('/{client}/contracts/{contract}', [ClientController::class, 'updateContract'])->name('contracts.update');
             Route::delete('/{client}/contracts/{contract}', [ClientController::class, 'destroyContract'])->name('contracts.destroy');
@@ -193,7 +196,17 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permission:create visit')->group(function () {
             Route::get('/create', [VisitController::class, 'create'])->name('create');
             Route::post('/', [VisitController::class, 'store'])->name('store');
+            Route::get('/grouped/create', [VisitController::class, 'groupedCreate'])->name('grouped.create');
+            Route::post('/grouped', [VisitController::class, 'groupedStore'])->name('grouped.store');
+            Route::post('/grouped/agents', [VisitController::class, 'groupedStoreAgent'])
+                ->name('grouped.agents.store')
+                ->middleware('permission:edit client');
         });
+
+        Route::get('/batch/{batch}', [VisitController::class, 'batchShow'])->name('batch.show');
+        Route::post('/batch/{batch}/invoice', [VisitInvoiceController::class, 'storeBatch'])
+            ->name('batch.invoice')
+            ->middleware('permission:create invoice');
 
         Route::middleware('permission:edit visit')->group(function () {
             Route::get('/{visit}/edit', [VisitController::class, 'edit'])->name('edit');

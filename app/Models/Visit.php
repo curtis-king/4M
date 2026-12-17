@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Visit extends Model
 {
@@ -35,6 +37,7 @@ class Visit extends Model
         'insurance_covered',
         'patient_amount',
         'patient_paid',
+        'collective_batch_id',
     ];
 
     protected function casts(): array
@@ -80,18 +83,82 @@ class Visit extends Model
         return $this->hasMany(VisitExam::class);
     }
 
-    public function statementItems(): HasMany
+    /**
+     * Toutes les lignes de facture rattachées à la visite, quel que soit le
+     * type de document (facture de visite, facture manuelle ou historique).
+     */
+    public function billingItems(): HasMany
     {
         return $this->hasMany(InvoiceItem::class, 'source_visit_id');
     }
 
-    public function isBilled(): bool
+    /**
+     * Lignes des relevés / factures périodiques (hors facture de visite).
+     */
+    public function statementItems(): HasMany
     {
-        if ($this->relationLoaded('statementItems')) {
-            return $this->statementItems->isNotEmpty();
+        return $this->hasMany(InvoiceItem::class, 'source_visit_id')
+            ->whereHas('invoice', function ($query) {
+                $query->where(function ($q) {
+                    $q->where('is_statement', true)->orWhere('document_type', 'periodic');
+                })->where('document_type', '!=', 'visit');
+            });
+    }
+
+    public function visitInvoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class, 'visit_id');
+    }
+
+    /**
+     * Autres visites rattachées au même lot de prestation groupée.
+     */
+    public function batchSiblings(): Collection
+    {
+        if (! $this->collective_batch_id) {
+            return new Collection;
         }
 
-        return $this->statementItems()->exists();
+        return static::where('collective_batch_id', $this->collective_batch_id)
+            ->whereKeyNot($this->getKey())
+            ->with(['agent', 'agents'])
+            ->orderBy('visit_date')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function isBilled(): bool
+    {
+        if ($this->relationLoaded('visitInvoice') && $this->visitInvoice) {
+            return true;
+        }
+
+        if ($this->visitInvoice()->exists()) {
+            return true;
+        }
+
+        if ($this->relationLoaded('billingItems')) {
+            return $this->billingItems->isNotEmpty();
+        }
+
+        if ($this->statementItems()->exists()) {
+            return true;
+        }
+
+        return $this->billingItems()->exists();
+    }
+
+    public function isIncludedInActivePeriodic(): bool
+    {
+        $invoice = $this->relationLoaded('visitInvoice')
+            ? $this->visitInvoice
+            : $this->visitInvoice()->first();
+
+        if (! $invoice) {
+            return false;
+        }
+
+        return $invoice->periodicInclusion()->exists();
     }
 
     public function getIsControleAlimentaireAttribute(): bool

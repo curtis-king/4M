@@ -8,8 +8,10 @@ use App\Models\Insurer;
 use App\Models\User;
 use App\Models\Visit;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class StatementService
 {
@@ -37,6 +39,7 @@ class StatementService
         $result = [
             'companies' => $companies,
             'month' => Carbon::parse($start)->format('Y-m'),
+            'period' => ['start' => $start, 'end' => $end],
         ];
 
         if (!$companyId) {
@@ -47,11 +50,16 @@ class StatementService
 
         // Aucun filtre sur patient_paid : une prestation reste facturable à l'assureur
         // même si le patient n'a pas encore versé son ticket modérateur (avance).
-        $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract'])
+        $query = Visit::with(['client', 'agent', 'agents', 'insuranceContract', 'visitInvoice'])
             ->withCount('agents')
             ->where('status', 'realisee')
             ->whereBetween('visit_date', [$start, $end])
-            ->whereDoesntHave('statementItems');
+            ->where(function (Builder $query) {
+                $query->whereHas('visitInvoice', fn (Builder $invoice) => $invoice->notIncludedInActivePeriodic())
+                    ->orWhere(function (Builder $legacy) {
+                        $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('billingItems');
+                    });
+            });
 
         $contract = null;
         if ($scopeAll) {
@@ -75,21 +83,28 @@ class StatementService
         $agents = [];
         foreach ($grouped as $key => $group) {
             $first = $group->first();
-            $items = $group->map(fn ($v) => [
-                'id' => $v->id,
-                'visit_date' => $v->visit_date->format('d/m/Y'),
-                'objet' => $v->invoice_label,
-                'assured_name' => $v->assured_name,
-                'company_name' => $v->company_name,
-                'coverage_rate' => (float) ($v->insuranceContract?->coverage_rate ?? 0),
-                'subtotal' => (float) $v->subtotal,
-                'discount_amount' => (float) $v->discount_amount,
-                'total' => (float) $v->total,
-                'insurance_covered' => (float) $v->insurance_covered,
-                'patient_paid' => (float) $v->patient_paid,
-                'patient_amount' => (float) $v->patient_amount,
-                'patient_remaining' => round(max(0, (float) $v->patient_amount - (float) $v->patient_paid), 2),
-            ]);
+            $items = $group->map(function ($v) {
+                $visitInvoice = $v->visitInvoice;
+
+                return [
+                    'id' => $v->id,
+                    'visit_invoice_id' => $visitInvoice?->id,
+                    'visit_invoice_number' => $visitInvoice?->number,
+                    'visit_date' => $v->visit_date->format('d/m/Y'),
+                    'objet' => $v->invoice_label,
+                    'assured_name' => $v->assured_name,
+                    'company_name' => $v->company_name,
+                    'coverage_rate' => (float) ($v->insuranceContract?->coverage_rate ?? 0),
+                    'subtotal' => (float) $v->subtotal,
+                    'discount_amount' => (float) $v->discount_amount,
+                    'total' => (float) $v->total,
+                    'insurance_covered' => (float) $v->insurance_covered,
+                    'included_amount' => round((float) ($visitInvoice?->insurance_covered ?? $v->insurance_covered), 2),
+                    'patient_paid' => (float) $v->patient_paid,
+                    'patient_amount' => (float) $v->patient_amount,
+                    'patient_remaining' => round(max(0, (float) $v->patient_amount - (float) $v->patient_paid), 2),
+                ];
+            });
 
             $isCompany = str_starts_with($key, 'c');
             $name = $isCompany || !$first->agent_id
@@ -124,92 +139,307 @@ class StatementService
         return $result;
     }
 
+    /**
+     * Liste les factures de visite éligibles à une facture périodique pour un
+     * destinataire (assureur, entreprise ou particulier) et une période libre.
+     */
+    public function periodicOptions(Client $recipient, string $start, string $end): array
+    {
+        [$start, $end] = $this->normalizeDates($start, $end);
+
+        $invoices = $this->eligibleVisitInvoices($recipient, $start, $end)->get();
+
+        $items = $invoices->map(function (Invoice $invoice) use ($recipient) {
+            $visit = $invoice->visit;
+
+            return [
+                'id' => $invoice->id,
+                'number' => $invoice->number,
+                'visit_id' => $invoice->visit_id,
+                'visit_date' => $visit?->visit_date?->format('d/m/Y') ?? $invoice->date->format('d/m/Y'),
+                'visit_date_iso' => $visit?->visit_date?->toDateString() ?? $invoice->date->toDateString(),
+                'objet' => $visit?->invoice_label ?? 'Prestation',
+                'assured_name' => $visit?->assured_name ?? $invoice->client?->name ?? 'Client',
+                'client_name' => $invoice->client?->name ?? 'Client',
+                'total' => (float) $invoice->total,
+                'insurance_covered' => (float) $invoice->insurance_covered,
+                'patient_amount' => (float) $invoice->patient_amount,
+                'included_amount' => $this->includedAmountFor($invoice, $recipient),
+            ];
+        })->values();
+
+        return [
+            'recipient' => [
+                'id' => $recipient->id,
+                'name' => $recipient->name,
+                'type' => $recipient->type,
+            ],
+            'period' => ['start' => $start, 'end' => $end],
+            'items' => $items->all(),
+            'total_included' => round((float) $items->sum('included_amount'), 2),
+        ];
+    }
+
+    /**
+     * Crée une facture périodique à partir de factures de visite sélectionnées.
+     * Le destinataire peut être un assureur, une entreprise ou un particulier.
+     */
+    public function createPeriodic(
+        Client $recipient,
+        array $visitInvoiceIds,
+        string $start,
+        string $end,
+        float|int $discountValue = 0,
+        array $mission = [],
+        ?string $periodType = null
+    ): Invoice {
+        $visitInvoiceIds = array_values(array_unique(array_map('intval', $visitInvoiceIds)));
+
+        if (empty($visitInvoiceIds)) {
+            throw new InvalidArgumentException('Aucune facture de visite sélectionnée.');
+        }
+
+        [$start, $end] = $this->normalizeDates($start, $end);
+        $discountValue = max(0, (float) $discountValue);
+
+        return DB::transaction(function () use (
+            $recipient,
+            $visitInvoiceIds,
+            $start,
+            $end,
+            $discountValue,
+            $mission,
+            $periodType
+        ) {
+            // Verrouille les factures de visite jusqu'à la fin de la transaction :
+            // deux clics simultanés ne peuvent pas inclure deux fois les mêmes factures.
+            $visitInvoices = $this->eligibleVisitInvoices($recipient, $start, $end)
+                ->whereIn('invoices.id', $visitInvoiceIds)
+                ->lockForUpdate()
+                ->get();
+
+            if ($visitInvoices->isEmpty()) {
+                throw new InvalidArgumentException('Aucune facture de visite éligible pour la période donnée.');
+            }
+
+            if ($visitInvoices->count() !== count($visitInvoiceIds)) {
+                $found = $visitInvoices->pluck('id')->all();
+                $missing = array_values(array_diff($visitInvoiceIds, $found));
+                if ($missing) {
+                    throw new InvalidArgumentException('Certaines factures de visite sélectionnées ne sont plus éligibles (déjà incluses ou hors période).');
+                }
+            }
+
+            foreach ($visitInvoices as $visitInvoice) {
+                if ($this->includedAmountFor($visitInvoice, $recipient) <= 0) {
+                    throw new InvalidArgumentException(
+                        "La facture de visite {$visitInvoice->number} n'a aucun montant à inclure pour ce destinataire."
+                    );
+                }
+            }
+
+            return $this->buildPeriodicInvoice(
+                $recipient,
+                $visitInvoices,
+                $start,
+                $end,
+                $periodType,
+                $discountValue,
+                $mission
+            );
+        });
+    }
+
+    /**
+     * Compatibilité avec l'assistant historique : accepte des identifiants de
+     * visites et garantit qu'une facture de visite existe avant le regroupement.
+     */
     public function create(Insurer $insurer, array $visitIds, ?string $month, float|int $discountValue, array $mission = []): Invoice
     {
         if (empty($visitIds)) {
-            throw new \InvalidArgumentException('Aucune prestation sélectionnée.');
+            throw new InvalidArgumentException('Aucune prestation sélectionnée.');
         }
 
         [$start, $end] = $this->resolvePeriod($month);
-
         $discountValue = max(0, (float) $discountValue);
+        $visitIds = array_values(array_unique(array_map('intval', $visitIds)));
 
         return DB::transaction(function () use ($insurer, $visitIds, $start, $end, $discountValue, $mission) {
             // Verrouille les prestations jusqu'à la fin de la transaction : deux clics
             // simultanés ne peuvent pas facturer deux fois les mêmes prestations.
-            $visits = Visit::with(['client', 'agent', 'agents', 'insuranceContract', 'examLines.service'])
+            $visits = Visit::with(['client', 'agent', 'agents', 'insuranceContract', 'examLines.service', 'visitInvoice'])
                 ->whereIn('id', $visitIds)
                 ->whereHas('insuranceContract', fn ($q) => $q->where('insurer_id', $insurer->id))
                 ->where('status', 'realisee')
                 ->whereBetween('visit_date', [$start, $end])
-                ->whereDoesntHave('statementItems')
+                ->where(function (Builder $query) {
+                    $query->whereHas('visitInvoice', fn (Builder $invoice) => $invoice->notIncludedInActivePeriodic())
+                        ->orWhere(function (Builder $legacy) {
+                            $legacy->whereDoesntHave('visitInvoice')->whereDoesntHave('billingItems');
+                        });
+                })
                 ->lockForUpdate()
                 ->orderBy('visit_date')
                 ->orderBy('id')
                 ->get();
 
             if ($visits->isEmpty()) {
-                throw new \InvalidArgumentException('Aucune prestation éligible pour la période donnée.');
+                throw new InvalidArgumentException('Aucune prestation éligible pour la période donnée.');
             }
 
-            if ($visits->count() !== count(array_unique($visitIds))) {
+            if ($visits->count() !== count($visitIds)) {
                 $found = $visits->pluck('id')->all();
                 $missing = array_values(array_diff($visitIds, $found));
                 if ($missing) {
-                    throw new \InvalidArgumentException('Certaines prestations sélectionnées ne sont plus éligibles (déjà facturées ou hors période).');
+                    throw new InvalidArgumentException('Certaines prestations sélectionnées ne sont plus éligibles (déjà facturées ou hors période).');
                 }
             }
 
-            $invoice = Invoice::create([
-                'client_id' => $insurer->id,
-                'created_by' => auth()->id() ?? User::first()?->id,
-                'recipient_type' => 'business',
-                'date' => $end,
-                'due_date' => Carbon::parse($end)->addDays(30)->toDateString(),
-                'status' => 'brouillon',
-                'currency' => 'XAF',
-                'is_statement' => true,
-                'statement_start_date' => $start,
-                'statement_end_date' => $end,
-                'subject' => $mission['subject'] ?? null,
-                'sample_nature' => $mission['sample_nature'] ?? null,
-                'company_site' => $mission['company_site'] ?? null,
-                'preauthorization_code' => $mission['preauthorization_code'] ?? null,
-                'preauthorization_total' => $mission['preauthorization_total'] ?? null,
-                'tax_rate' => 0,
-                'discount_type' => $discountValue > 0 ? 'pourcentage' : 'aucun',
-                'discount_value' => $discountValue,
-                'notes' => sprintf(
-                    'Facture mensuelle d\'assurance — période du %s au %s. Remise négociée : %s%s.',
-                    Carbon::parse($start)->format('d/m/Y'),
-                    Carbon::parse($end)->format('d/m/Y'),
-                    $discountValue > 0 ? number_format($discountValue, 1).' %' : 'aucune',
-                    ''
-                ),
-            ]);
-
+            $visitInvoices = new Collection;
             foreach ($visits as $visit) {
-                $invoice->items()->create([
-                    'source_visit_id' => $visit->id,
-                    'service_id' => $visit->examLines->first()?->service_id,
-                    'description' => $visit->invoice_label,
-                    'type' => 'analyse',
-                    'item_type' => 'service',
-                    'quantity' => 1,
-                    'unit_price' => $visit->subtotal,
-                    'discount_type' => $visit->discount_amount > 0 ? 'montant' : 'aucun',
-                    'discount_value' => $visit->discount_amount,
-                    'company_name' => $visit->company_name,
-                    'assured_name' => $visit->assured_name,
-                    'coverage_rate' => $visit->insuranceContract?->coverage_rate,
-                    'insurance_part' => $visit->insurance_covered,
-                ]);
+                $visitInvoice = $visit->visitInvoice;
+                if (! $visitInvoice) {
+                    $visitInvoice = app(VisitInvoiceService::class)->createFromVisit($visit);
+                    $visit->setRelation('visitInvoice', $visitInvoice);
+                }
+                $visitInvoice->setRelation('visit', $visit);
+                $visitInvoice->loadMissing(['client', 'insuranceContract', 'insuranceContract.insurer']);
+                $visitInvoices->push($visitInvoice);
             }
 
-            $invoice->recalculate();
-
-            return $invoice->refresh();
+            return $this->buildPeriodicInvoice(
+                $insurer,
+                $visitInvoices,
+                $start,
+                $end,
+                'month',
+                $discountValue,
+                $mission
+            );
         });
+    }
+
+    protected function eligibleVisitInvoices(Client $recipient, string $start, string $end): Builder
+    {
+        $query = Invoice::query()
+            ->with(['client', 'visit.examLines.service', 'insuranceContract.insurer'])
+            ->where(function (Builder $query) {
+                $query->where('document_type', 'visit')->orWhereNotNull('visit_id');
+            })
+            ->whereHas('visit', function (Builder $visit) use ($start, $end) {
+                $visit->where('status', 'realisee')
+                    ->whereBetween('visit_date', [$start, $end]);
+            })
+            ->notIncludedInActivePeriodic();
+
+        if ($recipient->type === 'assureur') {
+            $query->whereNotNull('insurance_contract_id')
+                ->whereHas('insuranceContract', fn (Builder $contract) => $contract->where('insurer_id', $recipient->id));
+        } else {
+            $query->where('client_id', $recipient->id)
+                ->whereNull('insurance_contract_id');
+        }
+
+        return $query->orderBy('date')->orderBy('id');
+    }
+
+    protected function includedAmountFor(Invoice $visitInvoice, Client $recipient): float
+    {
+        if ($recipient->type === 'assureur') {
+            return round((float) $visitInvoice->insurance_covered, 2);
+        }
+
+        return round((float) ($visitInvoice->patient_amount ?: $visitInvoice->total), 2);
+    }
+
+    protected function buildPeriodicInvoice(
+        Client $recipient,
+        Collection $visitInvoices,
+        string $start,
+        string $end,
+        ?string $periodType,
+        float $discountValue,
+        array $mission
+    ): Invoice {
+        $isInsurer = $recipient->type === 'assureur';
+
+        $invoice = Invoice::create([
+            'client_id' => $recipient->id,
+            'created_by' => auth()->id() ?? User::first()?->id,
+            'recipient_type' => in_array($recipient->type, ['assureur', 'entreprise'], true) ? 'business' : 'individual',
+            'date' => $end,
+            'due_date' => Carbon::parse($end)->addDays(30)->toDateString(),
+            'status' => 'brouillon',
+            'payment_status' => 'a_credit',
+            'currency' => 'XAF',
+            'is_statement' => true,
+            'invoice_type' => 'standard',
+            'document_type' => 'periodic',
+            'statement_start_date' => $start,
+            'statement_end_date' => $end,
+            'period_type' => $periodType,
+            'subject' => $mission['subject'] ?? null,
+            'sample_nature' => $mission['sample_nature'] ?? null,
+            'company_site' => $mission['company_site'] ?? null,
+            'preauthorization_code' => $mission['preauthorization_code'] ?? null,
+            'preauthorization_total' => $mission['preauthorization_total'] ?? null,
+            'tax_rate' => 0,
+            'discount_type' => $discountValue > 0 ? 'pourcentage' : 'aucun',
+            'discount_value' => $discountValue,
+            'notes' => sprintf(
+                'Facture périodique — période du %s au %s. Remise négociée : %s.',
+                Carbon::parse($start)->format('d/m/Y'),
+                Carbon::parse($end)->format('d/m/Y'),
+                $discountValue > 0 ? number_format($discountValue, 1).' %' : 'aucune'
+            ),
+        ]);
+
+        foreach ($visitInvoices as $position => $visitInvoice) {
+            $visit = $visitInvoice->visit;
+            $included = $this->includedAmountFor($visitInvoice, $recipient);
+
+            $invoice->periodicItems()->create([
+                'visit_invoice_id' => $visitInvoice->id,
+                'included_amount' => $included,
+                'position' => $position,
+            ]);
+
+            $invoice->items()->create([
+                'source_visit_id' => $visit?->id ?? $visitInvoice->visit_id,
+                'service_id' => $visit?->examLines->first()?->service_id,
+                'description' => $visit?->invoice_label ?? ('Facture de visite '.$visitInvoice->number),
+                'type' => 'analyse',
+                'item_type' => 'service',
+                'quantity' => 1,
+                'unit_price' => $isInsurer
+                    ? (float) ($visit?->subtotal ?? $visitInvoice->subtotal ?? $included)
+                    : $included,
+                'discount_type' => ($isInsurer && $visit && (float) $visit->discount_amount > 0)
+                    ? 'montant'
+                    : 'aucun',
+                'discount_value' => ($isInsurer && $visit) ? (float) $visit->discount_amount : 0,
+                'company_name' => $visit?->company_name ?: $recipient->name,
+                'assured_name' => $visit?->assured_name ?: ($visitInvoice->client?->name ?? $recipient->name),
+                'coverage_rate' => $isInsurer ? $visitInvoice->insuranceContract?->coverage_rate : null,
+                'insurance_part' => $included,
+            ]);
+        }
+
+        $invoice->recalculate();
+
+        return $invoice->refresh();
+    }
+
+    protected function normalizeDates(string $start, string $end): array
+    {
+        $startDate = Carbon::parse($start)->startOfDay();
+        $endDate = Carbon::parse($end)->startOfDay();
+
+        if ($startDate->gt($endDate)) {
+            throw new InvalidArgumentException('La date de début doit précéder la date de fin.');
+        }
+
+        return [$startDate->toDateString(), $endDate->toDateString()];
     }
 
     protected function resolvePeriod(?string $month): array

@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Invoice extends Model
 {
@@ -37,6 +39,9 @@ class Invoice extends Model
         'created_by',
         'is_statement',
         'invoice_type',
+        'document_type',
+        'visit_id',
+        'period_type',
         'subject',
         'sample_nature',
         'company_site',
@@ -137,6 +142,122 @@ class Invoice extends Model
         return $this->belongsTo(Client::class);
     }
 
+    public function visit(): BelongsTo
+    {
+        return $this->belongsTo(Visit::class, 'visit_id');
+    }
+
+    public function periodicItems(): HasMany
+    {
+        return $this->hasMany(InvoicePeriodItem::class, 'periodic_invoice_id')
+            ->orderBy('position')
+            ->orderBy('id');
+    }
+
+    public function periodicInclusion(): HasOne
+    {
+        return $this->hasOne(InvoicePeriodItem::class, 'visit_invoice_id')
+            ->whereHas('periodicInvoice', fn (Builder $query) => $query->where('status', '!=', 'annulee'));
+    }
+
+    public function includedVisitInvoices(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Invoice::class,
+            'invoice_period_items',
+            'periodic_invoice_id',
+            'visit_invoice_id'
+        )->withPivot(['included_amount', 'position'])
+            ->withTimestamps()
+            ->orderBy('invoice_period_items.position')
+            ->orderBy('invoice_period_items.id');
+    }
+
+    public function relatedPeriodicInvoices(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Invoice::class,
+            'invoice_period_items',
+            'visit_invoice_id',
+            'periodic_invoice_id'
+        )->withPivot(['included_amount', 'position'])
+            ->withTimestamps();
+    }
+
+    public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('periodicInclusion');
+    }
+
+    public function isVisitInvoice(): bool
+    {
+        return $this->document_type === 'visit' || $this->visit_id !== null;
+    }
+
+    public function isPeriodic(): bool
+    {
+        return $this->document_type === 'periodic' || (bool) $this->is_statement;
+    }
+
+    public function isIncludedInActivePeriodic(): bool
+    {
+        if (! $this->isVisitInvoice()) {
+            return false;
+        }
+
+        return $this->periodicInclusion()->exists();
+    }
+
+    public function getDocumentTypeLabelAttribute(): string
+    {
+        if ($this->isPeriodic()) {
+            return 'Facture périodique';
+        }
+
+        if ($this->isVisitInvoice()) {
+            return 'Facture de visite';
+        }
+
+        if ($this->is_controle_alimentaire) {
+            return 'Facture contrôle alimentaire';
+        }
+
+        return 'Facture';
+    }
+
+    /**
+     * Raison pour laquelle cette facture ne peut pas être certifiée SFEC,
+     * ou null si la certification est autorisée.
+     */
+    public function sfecCertificationBlockReason(): ?string
+    {
+        if ($this->isVisitInvoice()) {
+            $visit = $this->relationLoaded('visit')
+                ? $this->visit
+                : $this->visit()->with('client')->first();
+
+            if ($visit?->insurance_contract_id) {
+                return "Cette facture de visite est rattachée à un contrat d'assurance : la certification SFEC se fait uniquement sur la facture périodique.";
+            }
+
+            if ($visit?->client?->type === 'entreprise') {
+                return 'Cette facture de visite concerne un client rattaché à une entreprise : la certification SFEC se fait uniquement sur la facture périodique.';
+            }
+
+            return null;
+        }
+
+        if ($this->isPeriodic()) {
+            $client = $this->relationLoaded('client') ? $this->client : $this->client()->first();
+
+            if ($client?->type === 'particulier') {
+                return 'Les factures de visite des particuliers non assurés sont certifiées directement ; la facture périodique ne doit pas être certifiée.';
+            }
+        }
+
+        return null;
+    }
+
     public function getRecipientNameAttribute(): string
     {
         return $this->client->name ?? $this->walk_in_name ?? 'Client de passage';
@@ -169,7 +290,7 @@ class Invoice extends Model
 
     public function recalculate(): void
     {
-        if ($this->is_statement) {
+        if ($this->is_statement || $this->document_type === 'periodic') {
             $this->recalculateStatement();
 
             return;
@@ -209,8 +330,19 @@ class Invoice extends Model
 
     protected function recalculateStatement(): void
     {
-        $fullAmount = round($this->items->sum('net_amount'), 2);
-        $base = round($this->items->sum('insurance_part'), 2);
+        $inclusions = $this->document_type === 'periodic'
+            ? $this->periodicItems()->with('visitInvoice')->get()
+            : collect();
+
+        if ($inclusions->isNotEmpty()) {
+            $fullAmount = round($inclusions->sum(
+                fn ($inclusion) => (float) ($inclusion->visitInvoice?->total ?? $inclusion->included_amount)
+            ), 2);
+            $base = round($inclusions->sum(fn ($inclusion) => (float) $inclusion->included_amount), 2);
+        } else {
+            $fullAmount = round($this->items->sum('net_amount'), 2);
+            $base = round($this->items->sum('insurance_part'), 2);
+        }
 
         $discountAmount = 0;
         if ($this->discount_type === 'pourcentage') {
