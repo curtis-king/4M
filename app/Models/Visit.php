@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Visit extends Model
 {
@@ -87,6 +88,11 @@ class Visit extends Model
         return $this->hasMany(InvoiceItem::class, 'source_visit_id');
     }
 
+    public function visitInvoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class, 'visit_id');
+    }
+
     /**
      * Autres visites rattachées au même lot de prestation groupée.
      */
@@ -106,11 +112,34 @@ class Visit extends Model
 
     public function isBilled(): bool
     {
+        if ($this->relationLoaded('visitInvoice') && $this->visitInvoice) {
+            return true;
+        }
+
+        if ($this->visitInvoice()->exists()) {
+            return true;
+        }
+
         if ($this->relationLoaded('statementItems')) {
             return $this->statementItems->isNotEmpty();
         }
 
         return $this->statementItems()->exists();
+    }
+
+    public function isIncludedInActivePeriodic(): bool
+    {
+        $invoice = $this->relationLoaded('visitInvoice')
+            ? $this->visitInvoice
+            : $this->visitInvoice()->first();
+
+        if (! $invoice) {
+            return false;
+        }
+
+        return $invoice->periodicInclusion()
+            ->whereHas('periodicInvoice', fn ($query) => $query->where('status', '!=', 'annulee'))
+            ->exists();
     }
 
     public function getIsControleAlimentaireAttribute(): bool
