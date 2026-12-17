@@ -84,11 +84,22 @@ Dans `routes/web.php`, groupe `visits` (`permission:view visits`) et sous-groupe
 | GET | `/visits/grouped/create` | `visits.grouped.create` | `VisitController@groupedCreate` | `view visits` + `create visit` |
 | POST | `/visits/grouped` | `visits.grouped.store` | `VisitController@groupedStore` | `view visits` + `create visit` |
 | POST | `/visits/grouped/agents` | `visits.grouped.agents.store` | `VisitController@groupedStoreAgent` | `view visits` + `create visit` + `edit client` |
+| GET | `/visits/batch/{batch}` | `visits.batch.show` | `VisitController@batchShow` | `view visits` |
+| POST | `/visits/batch/{batch}/invoice` | `visits.batch.invoice` | `VisitInvoiceController@storeBatch` | `view visits` + `create invoice` |
 
 Les routes sont déclarées **avant** le wildcard `GET /visits/{visit}`.
 
 - `groupedCreate` ne liste que les clients `entreprise` (et les services actifs
   pour le sélecteur de prestation).
+- `batchShow` charge toutes les visites du `collective_batch_id` (404 si le lot
+  est inconnu), triées par date puis id, avec client, agents, contrat, factures
+  de visite et inclusions périodiques ; il calcule le montant du lot, le nombre
+  de prestations réalisées à facturer et prépare le lien de facturation
+  périodique pré-rempli.
+- `storeBatch` facture en une transaction toutes les visites `realisee` non
+  facturées du lot via `VisitInvoiceService::createFromVisit()` (une facture de
+  visite par visite), ignore les visites non réalisées ou déjà facturées, puis
+  redirige vers la page du lot. Aucune facture de lot n’est créée.
 - Le serveur refuse un lot dont le `client_id` n’est pas une société.
 - `groupedStoreAgent` crée un agent rattaché à la société depuis l’écran groupé,
   sans quitter la saisie en cours :
@@ -182,8 +193,10 @@ Méthode `VisitController@groupedStore` :
    - si `agent_id` : `$visit->agents()->sync([$agentId])` (une seule ligne pivot) ;
    - `syncExamLines($visit, $examItems)` ;
    - `$visit->recalculate()`.
-6. Redirection vers `visits.show` de la première visite créée avec message
-   « Prestation groupée enregistrée : N employé(s). ».
+6. Redirection vers la page du lot `visits.batch.show` (`/visits/batch/{batchId}`)
+   avec le message « Prestation groupée enregistrée : N employé(s). ». La page
+   liste les N visites et propose la facturation de toutes les prestations
+   réalisées en un clic.
 
 > `patient_paid` reste borné à `>= 0` comme dans le formulaire simple. La règle
 > `max:patient_amount` évoquée dans la refonte UX n’est pas appliquée ici (hors
@@ -250,17 +263,27 @@ Un composant Alpine `groupedVisitForm()` :
 
 ## 8. Facturation, relevés et affichage
 
-- `StatementService` **inchangé** :
-  - chaque visite du lot a un seul agent → `withCount('agents') = 1` → regroupement
-    par agent (`a{agent_id}`) ou par nom libre (`beneficiary_name`) ;
-  - `create()` génère un `invoice_item` par visite avec son `assured_name`, son
-    `visit_date` dans la période et ses montants propres ;
-  - une visite à cheval sur deux mois est ventilée par sa propre `visit_date`.
-- `VisitInvoiceService` **inchangé** : facture directe par visite, `agent_id`
-  unique.
+- **Page du lot** (`resources/views/visits/batch-show.blade.php`,
+  `/visits/batch/{batch}`) :
+  - liste chaque employé/visite du lot avec date, statut, montant (si permission
+    `view financial data`), état de facturation, liens fiche visite et facture ;
+  - bouton « Facturer toutes les prestations réalisées (N) » (permission
+    `create invoice`) → `POST /visits/batch/{batch}/invoice` ;
+  - après génération des factures de visite, encart « Facturation périodique »
+    proposant un bouton vers l’assistant existant, **sans redirection
+    automatique** : destinataire pré-rempli (assureur du contrat, sinon client du
+    lot), période couvrant les dates du lot et factures de visite du lot
+    pré-sélectionnées (`visit_invoice_ids[]`).
+- `StatementService` / `StatementController` : la période reste libre ; le
+  contrôleur accepte en plus `visit_invoice_ids[]` pour pré-sélectionner
+  plusieurs factures de visite du lot dans l’assistant, en conservant la
+  compatibilité avec `visit_id` unitaire et `insurer_id` / `month`.
+- `VisitInvoiceService` : génère une facture de visite individuelle par visite
+  réalisée (assurée ou non) ; la facturation groupée crée donc **N factures de
+  visite**, jamais une facture de lot.
 - `visits.show` : encart bleu « Prestation groupée » si `collective_batch_id`
-  renseigné, listant les autres visites du lot (lien vers chaque fiche) ; pas de
-  concaténation de plusieurs noms pour les nouveaux lots.
+  renseigné, avec lien « Voir tout le lot » et liens vers les autres fiches du
+  lot.
 - `visits.index` : une ligne par visite (N lignes pour un lot) + bouton d’accès.
 
 ---
@@ -281,7 +304,7 @@ Un composant Alpine `groupedVisitForm()` :
 
 ## 10. Tests réalisés
 
-Fichier : `tests/Feature/GroupedVisitTest.php` (20 tests, 108 assertions).
+Fichier : `tests/Feature/GroupedVisitTest.php` (25 tests, 155 assertions).
 Résultats détaillés et vérifications : `doc/suivi-prestation-groupee.md`.
 
 1. Création groupée de 2 employés → 2 visites, même `collective_batch_id`, 1 agent
@@ -304,6 +327,15 @@ Résultats détaillés et vérifications : `doc/suivi-prestation-groupee.md`.
 12. Non-régression de la suite existante (`php artisan test` : 125 tests,
     591 assertions, 0 échec, dont `CollectiveVisitSmokeTest` et
     `StatementAssuredGroupingTest`).
+13. Redirection après création vers la page du lot ; la page affiche tous les
+    employés, dates, statuts, montants et le bouton de facturation du lot.
+14. Facturation du lot : une facture de visite par prestation réalisée non
+    facturée, en ignorant les déjà facturées et non réalisées,
+    anti-double facturation, erreur sans doublon, permissions `create invoice`
+    et 404 lot inconnu.
+15. Proposition de facture périodique : CTA pré-rempli avec destinataire
+    assureur, période du lot et `visit_invoice_ids[]` pré-sélectionnés dans
+    l’assistant.
 
 ---
 

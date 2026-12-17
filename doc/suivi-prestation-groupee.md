@@ -173,6 +173,51 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
   - `php artisan test` : ✅ 135 tests, 668 assertions, 0 échec ;
   - `git diff --check` : ✅ aucun problème d’espaces.
 
+### 17/12/2026 — Page du lot, facturation groupée et proposition de facture périodique
+
+- **Constat** : après création d’une prestation groupée, `groupedStore`
+  redirigeait vers `visits.show` de la première visite uniquement ; aucune
+  action ne permettait de facturer les N prestations créées en une fois.
+- **Routes ajoutées** (avant le wildcard `GET /visits/{visit}`) :
+  - `GET /visits/batch/{batch}` (`visits.batch.show`, `VisitController@batchShow`,
+    permission `view visits`) ;
+  - `POST /visits/batch/{batch}/invoice` (`visits.batch.invoice`,
+    `VisitInvoiceController@storeBatch`, permission `view visits` +
+    `create invoice`).
+- **Redirection** : `VisitController@groupedStore` redirige désormais vers
+  `visits.batch.show` du lot créé au lieu de la fiche de la première visite.
+- **Page du lot** (`resources/views/visits/batch-show.blade.php`) :
+  - en-tête société, nombre d’employés, plage de dates, contrat d’assurance ;
+  - cartes montant du lot et nombre de prestations à facturer (masquées sans
+    `view financial data`) ;
+  - tableau des N visites : date, employé/assuré, statut, montant, état de
+    facturation (à facturer / facturée / incluse dans une facture périodique),
+    lien fiche visite et lien facture ;
+  - bouton « Facturer toutes les prestations réalisées (N) » ;
+  - encart « Facturation périodique » proposant un bouton « Créer la facture
+    périodique du lot » **sans redirection automatique** après facturation,
+    pré-rempli avec le destinataire (assureur du contrat sinon client), la période
+    couvrant les dates du lot et les factures de visite du lot
+    (`visit_invoice_ids[]`).
+- **Facturation du lot** (`VisitInvoiceController@storeBatch`) : transaction
+  avec verrouillage des visites du lot ; ignore statuts non `realisee` et visites
+  déjà facturées ; appelle `VisitInvoiceService::createFromVisit()` pour les
+  autres ; crée N factures de visite individuelles (aucune facture de lot) ;
+  message avec nombre de factures générées et prestations ignorées ; anti-double
+  facturation.
+- **Assistant période libre** (`StatementController@create` +
+  `statement-create.blade.php`) : accepte `visit_invoice_ids[]` pour
+  pré-sélectionner plusieurs factures du lot, en conservant `visit_id` unitaire.
+- **Fiche visite** (`visits.show`) : l’encart « Prestation groupée » ajoute le
+  lien « Voir tout le lot ».
+- **Tests** (`tests/Feature/GroupedVisitTest.php`) : redirection vers le lot,
+  rendu de la page et bouton groupé, génération de N factures avec skip déjà
+  facturées/non réalisées, anti-double facturation, permissions, 404 lot inconnu,
+  CTA périodique pré-rempli et pré-sélection dans l’assistant.
+- **Vérifications** :
+  - `php artisan test --filter=GroupedVisitTest` : ✅ 25 tests, 155 assertions, 0 échec ;
+  - `php artisan test` : ✅ 139 tests, 712 assertions, 0 échec.
+
 ---
 
 ## 4. Fichiers touchés / créés
@@ -183,15 +228,19 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 - `doc/suivi-prestation-groupee.md`
 - `database/migrations/2026_12_16_000001_add_collective_batch_id_to_visites_table.php`
 - `resources/views/visits/grouped-create.blade.php`
+- `resources/views/visits/batch-show.blade.php`
 - `tests/Feature/GroupedVisitTest.php`
 
 ### Fichiers modifiés
 
 - `app/Models/Visit.php`
 - `app/Http/Controllers/VisitController.php`
+- `app/Http/Controllers/VisitInvoiceController.php`
+- `app/Http/Controllers/StatementController.php`
 - `routes/web.php`
 - `resources/views/visits/index.blade.php`
 - `resources/views/visits/show.blade.php`
+- `resources/views/invoices/statement-create.blade.php`
 
 ### Fichiers non touchés (travaux non liés / non suivis)
 
@@ -212,6 +261,8 @@ Légende : ⏳ à faire · 🔄 en cours · ✅ fait · ⚠️ bloqué / à tran
 | `php artisan migrate --pretend` | ✅ SQL généré : `alter table visites add collective_batch_id varchar(36) null` + index |
 | `git diff --check` | ✅ aucun problème d’espaces |
 | `php vendor/bin/pint --test` (dépôt entier) | ⚠️ échec préexistant sur de nombreux fichiers du dépôt, dont `Visit.php` / `VisitController.php` déjà non conformes sur `main` ; les nouveaux fichiers sont conformes, aucun reformatage global effectué |
+| `php artisan test --filter=GroupedVisitTest` (après page du lot) | ✅ 25 tests, 155 assertions, 0 échec |
+| `php artisan test` (après page du lot) | ✅ 139 tests, 712 assertions, 0 échec |
 
 ### Limites de vérification
 

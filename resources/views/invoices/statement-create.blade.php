@@ -264,6 +264,7 @@
                 companySiteMode: '',
                 companySiteOther: '',
                 selectedVisitInvoiceId: @json($selectedVisitInvoiceId ?? null),
+                selectedVisitInvoiceIds: @json($selectedVisitInvoiceIds ?? []),
 
                 get companySiteValue() {
                     if (this.companySiteMode === '__autre__') return this.companySiteOther;
@@ -357,6 +358,17 @@
                                 const exists = this.items.some(v => Number(v.id) === Number(this.selectedVisitInvoiceId));
                                 if (exists) this.selectedIds = [Number(this.selectedVisitInvoiceId)];
                                 this.selectedVisitInvoiceId = null;
+                            }
+
+                            if (Array.isArray(this.selectedVisitInvoiceIds) && this.selectedVisitInvoiceIds.length) {
+                                const availableIds = this.items.map(v => Number(v.id));
+                                const requestedIds = this.selectedVisitInvoiceIds
+                                    .map(id => Number(id))
+                                    .filter(id => availableIds.includes(id));
+                                if (requestedIds.length) {
+                                    this.selectedIds = Array.from(new Set(requestedIds));
+                                }
+                                this.selectedVisitInvoiceIds = [];
                             }
                         })
                         .catch(() => { this.loading = false; });

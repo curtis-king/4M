@@ -86,6 +86,13 @@ class StatementController extends Controller
             $selectedEnd = (string) $request->input('end_date');
         }
 
+        $selectedVisitInvoiceIds = collect((array) $request->input('visit_invoice_ids', []))
+            ->filter(fn ($id) => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
         $entrepriseSites = Client::with('sites')->where('type', 'entreprise')->has('sites')->orderBy('name')->get(['id', 'name']);
 
         return view('invoices.statement-create', compact(
@@ -99,7 +106,8 @@ class StatementController extends Controller
             'selectedStart',
             'selectedEnd',
             'selectedVisitId',
-            'selectedVisitInvoiceId'
+            'selectedVisitInvoiceId',
+            'selectedVisitInvoiceIds'
         ));
     }
 

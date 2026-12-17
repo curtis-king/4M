@@ -231,6 +231,11 @@ Facture périodique (numérotée, imprimable)
   facture périodique client (entreprise).
 - Le `collective_batch_id` reste un outil de traçabilité du lot ; il ne crée pas
   de facture de lot.
+- La page du lot (`/visits/batch/{batch}`) liste les N visites et propose
+  « Facturer toutes les prestations réalisées » (N factures de visite
+  individuelles). Une fois les factures générées, elle **propose** (sans
+  rediriger automatiquement) la création d’une facture périodique pré-remplie
+  avec le destinataire, la période et les factures de visite du lot.
 
 ### 4.4 Facture périodique pour un particulier non assuré
 

@@ -20,7 +20,13 @@
             {{-- Barre de statut de facturation --}}
             @if ($visit->collective_batch_id && ($siblings = $visit->batchSiblings())->isNotEmpty())
                 <div class="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-4 space-y-2">
-                    <div class="text-sm font-semibold text-blue-900">Prestation groupée</div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-sm font-semibold text-blue-900">Prestation groupée</div>
+                        <a href="{{ route('visits.batch.show', $visit->collective_batch_id) }}"
+                            class="text-xs font-medium text-blue-700 hover:text-blue-900 underline">
+                            Voir tout le lot
+                        </a>
+                    </div>
                     <p class="text-xs text-blue-800">Cet employé fait partie d’un lot de {{ $siblings->count() + 1 }} visites. Autres employés du même lot :</p>
                     <div class="flex flex-wrap gap-2">
                         @foreach ($siblings as $sibling)

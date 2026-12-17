@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Agent;
 use App\Models\Client;
 use App\Models\InsuranceContract;
+use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\Visit;
@@ -284,7 +285,7 @@ class GroupedVisitTest extends TestCase
         $this->assertEquals(round($glycemie->price * 2, 2), (float) $visits[1]->total);
         $this->assertNotEquals($visits[0]->total, $visits[1]->total);
 
-        $response->assertRedirect(route('visits.show', $visits[0]));
+        $response->assertRedirect(route('visits.batch.show', $visits[0]->collective_batch_id));
     }
 
     public function test_each_visit_keeps_its_own_date_for_monthly_statement_period(): void
@@ -581,5 +582,188 @@ class GroupedVisitTest extends TestCase
         ], $contract->id)->assertSessionHasErrors('assureds.1.agent_id');
 
         $this->assertSame(0, Visit::whereNotNull('collective_batch_id')->count());
+    }
+
+    public function test_batch_page_lists_all_visits_and_offers_bulk_billing(): void
+    {
+        $this->seed();
+
+        $contract = $this->mokoContract();
+        [$agent1, $agent2] = $this->mokoAgents();
+        $nfs = $this->service('HEM001');
+
+        $this->postGrouped([
+            $this->entry($agent1->id, null, [
+                'visit_date' => '2031-01-15',
+                'exam_items' => [$this->examItem($nfs)],
+            ]),
+            $this->entry($agent2->id, null, [
+                'visit_date' => '2031-01-16',
+                'exam_items' => [$this->examItem($nfs)],
+            ]),
+        ], $contract->id)->assertSessionHasNoErrors();
+
+        $visits = Visit::whereIn('agent_id', [$agent1->id, $agent2->id])
+            ->whereDate('visit_date', '>=', '2031-01-15')
+            ->whereDate('visit_date', '<=', '2031-01-16')
+            ->orderBy('visit_date')
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $visits);
+
+        $this->actingAs($this->admin())
+            ->get(route('visits.batch.show', $visits[0]->collective_batch_id))
+            ->assertOk()
+            ->assertSee('Prestation groupée — Entreprise MOKO', false)
+            ->assertSee($agent1->name)
+            ->assertSee($agent2->name)
+            ->assertSee('15/01/2031')
+            ->assertSee('16/01/2031')
+            ->assertSee('Facturer toutes les prestations réalisées (2)', false)
+            ->assertSee('Montant du lot')
+            ->assertDontSee('Créer la facture périodique du lot', false);
+    }
+
+    public function test_batch_invoice_generates_one_visit_invoice_per_realised_unbilled_visit(): void
+    {
+        $this->seed();
+
+        $contract = $this->mokoContract();
+        [$agent1, $agent2, $agent3] = $this->mokoAgents();
+        $nfs = $this->service('HEM001');
+
+        $this->postGrouped([
+            $this->entry($agent1->id, null, ['exam_items' => [$this->examItem($nfs)]]),
+            $this->entry($agent2->id, null, ['exam_items' => [$this->examItem($nfs)]]),
+            $this->entry($agent3->id, null, ['exam_items' => [$this->examItem($nfs)]]),
+        ], $contract->id)->assertSessionHasNoErrors();
+
+        $visits = Visit::whereIn('agent_id', [$agent1->id, $agent2->id, $agent3->id])
+            ->whereDate('visit_date', '2031-01-15')
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(3, $visits);
+        $batch = $visits[0]->collective_batch_id;
+
+        // Un déjà facturé et un non réalisé doivent être ignorés.
+        app(VisitInvoiceService::class)->createFromVisit($visits[0]);
+        $visits[2]->update(['status' => 'planifiee']);
+
+        $response = $this->actingAs($this->admin())
+            ->post(route('visits.batch.invoice', $batch));
+
+        $response->assertRedirect(route('visits.batch.show', $batch))
+            ->assertSessionHas('success', '1 facture de visite générée — 2 prestations ignorées (déjà facturées ou non réalisées).');
+
+        $this->assertTrue($visits[0]->fresh()->isBilled());
+        $this->assertTrue($visits[1]->fresh()->isBilled());
+        $this->assertFalse($visits[2]->fresh()->isBilled());
+        $this->assertNull($visits[2]->fresh()->visitInvoice);
+
+        $invoice = $visits[1]->fresh()->visitInvoice;
+        $this->assertNotNull($invoice);
+        $this->assertSame('visit', $invoice->document_type);
+        $this->assertSame($visits[1]->id, $invoice->visit_id);
+        $this->assertCount(1, $invoice->items);
+
+        $batchInvoiceCount = Invoice::whereIn('visit_id', $visits->pluck('id'))->count();
+        $this->assertSame(2, $batchInvoiceCount);
+
+        $this->actingAs($this->admin())
+            ->post(route('visits.batch.invoice', $batch))
+            ->assertRedirect(route('visits.batch.show', $batch))
+            ->assertSessionHas('error', 'Aucune facture générée : les prestations du lot sont déjà facturées ou ne sont pas réalisées.');
+
+        $this->assertSame(2, Invoice::whereIn('visit_id', $visits->pluck('id'))->count());
+    }
+
+    public function test_batch_invoice_requires_create_invoice_permission_and_known_batch(): void
+    {
+        $this->seed();
+
+        $contract = $this->mokoContract();
+        $agent = $this->mokoAgents()[0];
+        $nfs = $this->service('HEM001');
+
+        $this->postGrouped([
+            $this->entry($agent->id, null, ['exam_items' => [$this->examItem($nfs)]]),
+        ], $contract->id)->assertSessionHasNoErrors();
+
+        $visit = Visit::where('agent_id', $agent->id)->whereDate('visit_date', '2031-01-15')->firstOrFail();
+        $batch = $visit->collective_batch_id;
+
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('view visits');
+
+        $this->actingAs($viewer)
+            ->get(route('visits.batch.show', $batch))
+            ->assertOk()
+            ->assertDontSee('Montant du lot', false)
+            ->assertDontSee('Facturer toutes les prestations réalisées', false);
+
+        $this->actingAs($viewer)
+            ->post(route('visits.batch.invoice', $batch))
+            ->assertForbidden();
+
+        $this->assertFalse($visit->fresh()->isBilled());
+
+        $this->actingAs($this->admin())
+            ->get(route('visits.batch.show', 'lot-inexistant'))
+            ->assertNotFound();
+    }
+
+    public function test_batch_page_offers_prefilled_periodic_invoice_after_billing(): void
+    {
+        $this->seed();
+
+        $contract = $this->mokoContract();
+        [$agent1, $agent2] = $this->mokoAgents();
+        $nfs = $this->service('HEM001');
+
+        $this->postGrouped([
+            $this->entry($agent1->id, null, [
+                'visit_date' => '2031-01-15',
+                'exam_items' => [$this->examItem($nfs)],
+            ]),
+            $this->entry($agent2->id, null, [
+                'visit_date' => '2031-02-10',
+                'exam_items' => [$this->examItem($nfs)],
+            ]),
+        ], $contract->id)->assertSessionHasNoErrors();
+
+        $visits = Visit::whereIn('agent_id', [$agent1->id, $agent2->id])
+            ->whereYear('visit_date', 2031)
+            ->orderBy('visit_date')
+            ->orderBy('id')
+            ->get();
+
+        $batch = $visits[0]->collective_batch_id;
+
+        $this->actingAs($this->admin())
+            ->post(route('visits.batch.invoice', $batch))
+            ->assertSessionHas('success');
+
+        $invoiceIds = $visits->map(fn (Visit $visit) => (int) $visit->fresh()->visitInvoice->id)->all();
+
+        $expectedUrl = route('invoices.statement.create', [
+            'recipient_id' => $contract->insurer_id,
+            'start_date' => '2031-01-15',
+            'end_date' => '2031-02-10',
+            'visit_invoice_ids' => $invoiceIds,
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('visits.batch.show', $batch))
+            ->assertOk()
+            ->assertSee('Créer la facture périodique du lot', false)
+            ->assertSee('SGAM')
+            ->assertSee($expectedUrl);
+
+        $this->actingAs($this->admin())
+            ->get($expectedUrl)
+            ->assertOk()
+            ->assertSee('selectedVisitInvoiceIds: '.json_encode($invoiceIds), false);
     }
 }

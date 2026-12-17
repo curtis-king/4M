@@ -241,10 +241,65 @@ class VisitController extends Controller
 
         $count = count($visits);
 
-        return redirect()->route('visits.show', $visits[0])
+        return redirect()->route('visits.batch.show', $batchId)
             ->with('success', $count > 1
                 ? "Prestation groupée enregistrée : {$count} employés."
                 : 'Prestation enregistrée.');
+    }
+
+    public function batchShow(string $batch)
+    {
+        $visits = Visit::with([
+            'client',
+            'agent',
+            'agents',
+            'insuranceContract.insurer',
+            'statementItems.invoice',
+            'visitInvoice.periodicInclusion.periodicInvoice',
+        ])
+            ->where('collective_batch_id', $batch)
+            ->orderBy('visit_date')
+            ->orderBy('id')
+            ->get();
+
+        if ($visits->isEmpty()) {
+            abort(404);
+        }
+
+        $client = $visits->first()->client;
+        $contract = $visits->first()->insuranceContract;
+        $total = (float) $visits->sum(fn (Visit $visit) => (float) $visit->total);
+        $billableCount = $visits
+            ->filter(fn (Visit $visit) => $visit->status === 'realisee' && ! $visit->isBilled())
+            ->count();
+
+        $periodicVisits = $visits
+            ->filter(fn (Visit $visit) => $visit->visitInvoice && ! $visit->visitInvoice->periodicInclusion)
+            ->values();
+
+        $periodicInvoiceIds = $periodicVisits->pluck('visitInvoice.id')->map(fn ($id) => (int) $id)->values()->all();
+        $periodicRecipientId = $contract?->insurer_id ?? $client?->id;
+        $periodicRecipientName = $contract?->insurer?->name ?? $client?->name;
+        $periodicStart = $periodicVisits->isEmpty()
+            ? null
+            : $periodicVisits->min(fn (Visit $visit) => $visit->visit_date->toDateString());
+        $periodicEnd = $periodicVisits->isEmpty()
+            ? null
+            : $periodicVisits->max(fn (Visit $visit) => $visit->visit_date->toDateString());
+
+        return view('visits.batch-show', compact(
+            'visits',
+            'batch',
+            'client',
+            'contract',
+            'total',
+            'billableCount',
+            'periodicInvoiceIds',
+            'periodicRecipientId',
+            'periodicRecipientName',
+            'periodicStart',
+            'periodicEnd'
+        ));
     }
 
     public function groupedStoreAgent(Request $request)

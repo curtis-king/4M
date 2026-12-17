@@ -200,6 +200,11 @@ Route::middleware('auth')->group(function () {
                 ->middleware('permission:edit client');
         });
 
+        Route::get('/batch/{batch}', [VisitController::class, 'batchShow'])->name('batch.show');
+        Route::post('/batch/{batch}/invoice', [VisitInvoiceController::class, 'storeBatch'])
+            ->name('batch.invoice')
+            ->middleware('permission:create invoice');
+
         Route::middleware('permission:edit visit')->group(function () {
             Route::get('/{visit}/edit', [VisitController::class, 'edit'])->name('edit');
             Route::put('/{visit}', [VisitController::class, 'update'])->name('update');
