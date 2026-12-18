@@ -105,7 +105,7 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$visit->status] ?? 'bg-gray-100 text-gray-800' }}">
-                                            {{ $statusLabels[$visit->status] ?? ucfirst($visit->status) }}
+                                            {{ $statusLabels[$visit->status] ?? \App\Support\Ui::label($visit->status) }}
                                         </span>
                                     </td>
                                     @if ($canFin)

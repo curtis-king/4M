@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="leading-tight">
             <h1 class="text-base font-semibold text-gray-900 sm:text-lg">
-                Bonjour, {{ explode(' ', Auth::user()->name)[0] }} 👋
+                Bonjour, {{ explode(' ', Auth::user()->name)[0] }}
             </h1>
             <p class="text-xs text-gray-400 sm:text-sm">
                 {{ ucfirst(now()->locale('fr')->isoFormat('dddd D MMMM YYYY')) }}
@@ -197,7 +197,7 @@
                             <td class="px-6 py-3 text-gray-500">{{ $lastPayment ? ($methodLabels[$lastPayment->method] ?? $lastPayment->method) : '—' }}</td>
                             <td class="px-6 py-3">
                                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $f->status_badge }}">
-                                    {{ ucfirst($f->status) }}
+                                    {{ \App\Support\Ui::label($f->status) }}
                                 </span>
                             </td>
                             <td class="px-6 py-3">

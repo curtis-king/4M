@@ -60,22 +60,27 @@
                     </form>
                 </div>
 
+                @php $expandAll = request()->filled('search') || request()->filled('category_id') || $categories->count() === 1; @endphp
                 @forelse ($categories as $cat)
                     @php $catServices = $grouped->get($cat->id, collect()); @endphp
                     @if ($catServices->isEmpty())
                         @continue
                     @endif
-                    <div class="{{ ! $loop->first ? 'border-t border-gray-200' : '' }}">
-                        <div class="px-6 py-3 flex items-center justify-between {{ $cat->is_alimentaire ? 'bg-emerald-50 border-b border-emerald-100' : 'bg-blue-50 border-b border-blue-100' }}">
+                    <div class="{{ ! $loop->first ? 'border-t border-gray-200' : '' }}" x-data="{ open: @js($expandAll) }">
+                        <button type="button" @click="open = !open" :aria-expanded="open.toString()"
+                            class="w-full text-left px-6 py-3 flex items-center justify-between gap-4 {{ $cat->is_alimentaire ? 'bg-emerald-50 border-b border-emerald-100 hover:bg-emerald-100/60' : 'bg-blue-50 border-b border-blue-100 hover:bg-blue-100/60' }}">
                             <div>
                                 <h3 class="font-semibold text-sm {{ $cat->is_alimentaire ? 'text-emerald-800' : 'text-blue-800' }}">{{ $cat->name }}</h3>
                                 @if ($cat->description)
                                     <p class="text-xs text-gray-500 mt-0.5">{{ $cat->description }}</p>
                                 @endif
                             </div>
-                            <span class="text-xs text-gray-500">{{ $catServices->count() }} {{ $catServices->count() > 1 ? 'examens' : 'examen' }}</span>
-                        </div>
-                        <div class="overflow-x-auto">
+                            <span class="flex shrink-0 items-center gap-2 text-xs text-gray-500">
+                                {{ $catServices->count() }} {{ $catServices->count() > 1 ? 'examens' : 'examen' }}
+                                <svg class="h-4 w-4 transition-transform" :class="open && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                            </span>
+                        </button>
+                        <div class="overflow-x-auto" x-show="open" x-cloak>
                             <table class="min-w-full divide-y divide-gray-200">
                                 <thead class="bg-gray-50">
                                     <tr>
@@ -83,7 +88,7 @@
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code SFEC</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Prix (FCFA)</th>
-                                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Comptant</th>
+                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Comptant</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Crédit</th>
                                         <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>

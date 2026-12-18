@@ -30,7 +30,9 @@
             <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Dashboard') }}</span>
         </a>
 
+        @canany(['view clients', 'create client', 'manage insurers'])
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-gray-400" :class="!sidebarHover && 'lg:hidden'">Clientèle</p>
+        @endcanany
         @canany(['view clients', 'create client'])
         <a href="{{ route('clients.index') }}"
             :class="!sidebarHover && 'lg:justify-center lg:px-0'"
@@ -53,7 +55,9 @@
         </a>
         @endcan
 
+        @canany(['view invoices', 'create invoice', 'view visits', 'create visit', 'view devis', 'create devis', 'manage payments'])
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-primary-600" :class="!sidebarHover && 'lg:hidden'">Facturation</p>
+        @endcanany
         @canany(['view invoices', 'create invoice', 'view visits', 'create visit'])
         @php
             $billingHome = auth()->user()->can('view visits') ? route('visits.index') : route('invoices.index');
@@ -132,8 +136,10 @@
         </a>
         @endcan
 
+        @canany(['manage services', 'manage reagents'])
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-gray-400" :class="!sidebarHover && 'lg:hidden'">Laboratoire</p>
-        @canany(['manage services'])
+        @endcanany
+        @can('manage services')
         <a href="{{ route('services.index') }}"
             :class="!sidebarHover && 'lg:justify-center lg:px-0'"
             class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('services.*') ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
@@ -143,7 +149,9 @@
             <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Services') }}</span>
         </a>
 
-        @canany(['manage reagents'])
+        @endcan
+
+        @can('manage reagents')
         <a href="{{ route('reagents.index') }}"
             :class="!sidebarHover && 'lg:justify-center lg:px-0'"
             class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {{ request()->routeIs('reagents.*') ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
@@ -152,10 +160,11 @@
             </svg>
             <span class="whitespace-nowrap" :class="!sidebarHover && 'lg:hidden'">{{ __('Réactifs') }}</span>
         </a>
-        @endcanany
-        @endcanany
+        @endcan
 
+        @canany(['manage users', 'manage roles', 'manage settings'])
         <p class="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-gray-400" :class="!sidebarHover && 'lg:hidden'">Administration</p>
+        @endcanany
         @can('manage users')
         <a href="{{ route('users.index') }}"
            :class="!sidebarHover && 'lg:justify-center lg:px-0'"

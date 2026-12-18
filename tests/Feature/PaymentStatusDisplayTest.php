@@ -17,7 +17,7 @@ class PaymentStatusDisplayTest extends TestCase
     {
         $invoice = new Invoice(['total' => 10000, 'paid_amount' => 0, 'status' => 'envoyee']);
         $this->assertSame('a_credit', $invoice->payment_status);
-        $this->assertSame('A crédit', $invoice->payment_status_label);
+        $this->assertSame('À crédit', $invoice->payment_status_label);
 
         $invoice->paid_amount = 4000;
         $this->assertSame('acompte', $invoice->payment_status);

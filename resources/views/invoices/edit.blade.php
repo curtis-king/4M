@@ -112,7 +112,7 @@
                             <select name="payment_status" id="payment_status" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                                 @php $ps = old('payment_status', $invoice->payment_status); @endphp
-                                <option value="a_credit" {{ $ps === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                <option value="a_credit" {{ $ps === 'a_credit' ? 'selected' : '' }}>À crédit</option>
                                 <option value="acompte" {{ $ps === 'acompte' ? 'selected' : '' }}>Acompte</option>
                                 <option value="payee" {{ $ps === 'payee' ? 'selected' : '' }}>Payée</option>
                             </select>

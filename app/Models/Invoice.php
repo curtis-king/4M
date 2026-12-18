@@ -510,9 +510,9 @@ class Invoice extends Model
         return match ($this->payment_status) {
             'payee', 'paye' => 'Payée',
             'acompte', 'partiel' => 'Acompte',
-            'a_credit', 'impaye' => 'A crédit',
+            'a_credit', 'impaye' => 'À crédit',
             'annulee' => 'Annulée',
-            default => 'A crédit',
+            default => 'À crédit',
         };
     }
 

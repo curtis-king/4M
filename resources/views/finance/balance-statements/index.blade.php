@@ -37,11 +37,11 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Du</label>
-                    <input type="date" name="date_from" value="{{ $from->toDateString() }}" class="rounded-lg border-gray-300 shadow-sm text-sm">
+                    <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ $from->toDateString() }}" class="rounded-lg border-gray-300 shadow-sm text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Au</label>
-                    <input type="date" name="date_to" value="{{ $to->toDateString() }}" class="rounded-lg border-gray-300 shadow-sm text-sm">
+                    <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ $to->toDateString() }}" class="rounded-lg border-gray-300 shadow-sm text-sm">
                 </div>
                 <button type="submit" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-5 py-2 rounded-lg transition">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -227,7 +227,7 @@
                                             <span>{{ $movement['label'] }}</span>
                                             @if ($movement['type'] === 'invoice' && $movement['status'])
                                                 <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium {{ $movement['status_badge'] }}">
-                                                    {{ ucfirst($movement['status']) }}
+                                                    {{ \App\Support\Ui::label($movement['status']) }}
                                                 </span>
                                             @endif
                                             @if ($movement['type'] === 'payment')

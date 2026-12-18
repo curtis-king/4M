@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="leading-tight">
             <h1 class="text-base font-semibold text-gray-900 sm:text-lg">
-                Bonjour, {{ explode(' ', Auth::user()->name)[0] }} 👋
+                Bonjour, {{ explode(' ', Auth::user()->name)[0] }}
             </h1>
             <p class="text-xs text-gray-400 sm:text-sm">
                 {{ ucfirst(now()->locale('fr')->isoFormat('dddd D MMMM YYYY')) }}
@@ -123,7 +123,7 @@
                                     <span class="text-xs text-gray-400">{{ $invoice->recipient_name }}</span>
                                 </div>
                                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $invoice->status_badge }}">
-                                    {{ ucfirst($invoice->status) }}
+                                    {{ \App\Support\Ui::label($invoice->status) }}
                                 </span>
                             </li>
                         @endforeach

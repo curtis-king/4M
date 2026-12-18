@@ -47,7 +47,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-4.5-9h18a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-18a1.5 1.5 0 01-1.5-1.5v-9a1.5 1.5 0 011.5-1.5z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">{{ $invoice->is_statement ? 'Net à payer' : 'Total TTC' }}</div>
                 </div>
 
@@ -57,7 +57,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">Déjà payé</div>
                     <div class="mt-1 text-xs text-gray-400">{{ $payments->count() }} paiement(s)</div>
                 </div>
@@ -68,7 +68,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">Reste à payer</div>
                 </div>
             </div>
@@ -88,7 +88,7 @@
                                 <dt class="text-gray-500">Statut</dt>
                                 <dd>
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                        {{ ucfirst($invoice->status) }}
+                                        {{ \App\Support\Ui::label($invoice->status) }}
                                     </span>
                                 </dd>
                             </div>
@@ -170,9 +170,14 @@
                             </div>
                             @if ($invoice->sfec_certified)
                             <div class="border-t border-gray-200 pt-3">
-                                <div class="flex justify-between">
-                                    <dt class="text-gray-500">N° SFEC</dt>
-                                    <dd class="text-green-700 text-xs">{{ $invoice->sfec_certification_number }}</dd>
+                                <div class="flex items-center justify-between gap-3" x-data="{ copied: false }">
+                                    <dt class="shrink-0 text-gray-500">N° SFEC</dt>
+                                    <dd class="flex min-w-0 items-center gap-2">
+                                        <span class="truncate font-mono text-xs text-green-700" title="{{ $invoice->sfec_certification_number }}">{{ $invoice->sfec_certification_number }}</span>
+                                        <button type="button" class="shrink-0 text-xs font-medium text-gray-500 hover:text-gray-800"
+                                            @click="navigator.clipboard.writeText(@js($invoice->sfec_certification_number)); copied = true; setTimeout(() => copied = false, 1500)"
+                                            x-text="copied ? 'Copié' : 'Copier'">Copier</button>
+                                    </dd>
                                 </div>
                                 <div class="flex justify-between mt-1">
                                     <dt class="text-gray-500">Date certif.</dt>
@@ -235,18 +240,26 @@
                         <h3 class="text-sm font-semibold text-gray-700 mb-3">Actions</h3>
                         <div class="space-y-2">
                             @can('edit invoice')
-                            @if ($invoice->status !== 'payee' && $invoice->status !== 'annulee')
-                            <form method="POST" action="{{ route('invoices.status', $invoice) }}">
+                            @php
+                                $statusActions = $invoice->sfec_certified ? [] : match ($invoice->status) {
+                                    'brouillon' => ['envoyee' => 'Marquer comme envoyée', 'annulee' => 'Annuler la facture'],
+                                    'envoyee' => ['brouillon' => 'Repasser en brouillon', 'annulee' => 'Annuler la facture'],
+                                    'partiel' => ['annulee' => 'Annuler la facture'],
+                                    default => [],
+                                };
+                            @endphp
+                            @foreach ($statusActions as $target => $actionLabel)
+                            <form method="POST" action="{{ route('invoices.status', $invoice) }}"
+                                @if ($target === 'annulee') onsubmit="return confirm('Annuler la facture {{ $invoice->number }} ? Elle ne pourra plus être encaissée.')" @endif>
                                 @csrf @method('PATCH')
-                                <div class="flex gap-2">
-                                    <select name="status" class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
-                                        <option value="brouillon">Brouillon</option>
-                                        <option value="envoyee">Envoyée</option>
-                                        <option value="annulee">Annulée</option>
-                                    </select>
-                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
-                                </div>
+                                <input type="hidden" name="status" value="{{ $target }}">
+                                <button type="submit" class="w-full rounded-lg border px-3 py-2 text-sm font-medium transition {{ $target === 'annulee' ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+                                    {{ $actionLabel }}
+                                </button>
                             </form>
+                            @endforeach
+                            @if ($invoice->sfec_certified)
+                                <p class="text-xs text-gray-500">Facture certifiée SFEC : son statut ne peut plus être modifié.</p>
                             @endif
 
                             <form method="POST" action="{{ route('invoices.status', $invoice) }}">
@@ -254,11 +267,11 @@
                                 <label class="block text-xs font-medium text-gray-500 mb-1">Statut de paiement</label>
                                 <div class="flex gap-2">
                                     <select name="payment_status" class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
-                                        <option value="a_credit" {{ $invoice->payment_status === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                        <option value="a_credit" {{ $invoice->payment_status === 'a_credit' ? 'selected' : '' }}>À crédit</option>
                                         <option value="acompte" {{ $invoice->payment_status === 'acompte' ? 'selected' : '' }}>Acompte</option>
                                         <option value="payee" {{ $invoice->payment_status === 'payee' ? 'selected' : '' }}>Payée</option>
                                     </select>
-                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
+                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">Mettre à jour</button>
                                 </div>
                             </form>
                             @endcan
@@ -351,7 +364,7 @@
                                                 {{ $item->description ?: '—' }}
                                             @endif
                                         </td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst($item->type) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($item->type) }}</td>
                                         <td class="px-4 py-2 text-right text-gray-600">{{ $item->quantity }}</td>
                                         @if ($canFin)
                                             <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
@@ -552,8 +565,8 @@
                                     @foreach ($payments as $payment)
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->payment_date->format('d/m/Y') }}</td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst(str_replace('_', ' ', $payment->method)) }}</td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst($payment->payer) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->method) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->payer) }}</td>
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->reference ?? '—' }}</td>
                                         <td class="px-4 py-2 text-right font-medium text-green-600">{{ number_format($payment->amount, 0, ',', ' ') }} FCFA</td>
                                         <td class="px-4 py-2 text-right">
