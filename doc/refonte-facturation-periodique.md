@@ -21,6 +21,16 @@
 > se fait **uniquement sur la facture périodique** (mensuelle ou période libre).
 > Voir § 1 D6 et § 12.7.
 >
+> Mise à jour du 18/12/2026 (arbitrage client) : **remise de prise en charge par
+> ligne** et certification SFEC des **deux documents** d'un parcours assuré.
+> La facture de visite du client porte une remise égale à la part assureur et un
+> net égal à la part patient (ticket modérateur) ; la facture périodique de
+> l'assureur porte une remise égale à la part patient (`100 − couverture`) et un
+> net égal à la part assureur. La somme des nets des deux documents reconstitue
+> le montant complet de la visite, sans double comptage et sans
+> `third_party_coverage` / `is_third_party_share`. Voir § 1 D6, § 6.6, § 10 Q9,
+> § 12.7 et § 14.
+>
 > Documents liés :
 > - `doc/workflows-parcours-utilisateurs.md` (description de l’existant)
 > - `doc/inspection/p9-facturation-unifiee.md` (choix précédents, à faire évoluer)
@@ -59,13 +69,23 @@ assurée.
   produira donc sa propre facture individuelle. Une facture périodique pourra
   ensuite regrouper tout ou partie de ces factures.
 
-- **D6 — Certification SFEC (arbitrage du 17/12/2026).**
+- **D6 — Certification SFEC (arbitrage du 17/12/2026, complété le
+  18/12/2026).**
   - **Client non assuré** (particulier sans contrat d'assurance, hors
     entreprise) : la **facture de visite** est certifiée SFEC directement.
-  - **Client assuré ou rattaché à une entreprise** (visite avec contrat
-    d'assurance, ou client de type entreprise / employé d'entreprise) : la
-    facture de visite **n'est pas certifiable** ; la certification se fait
-    **uniquement sur la facture périodique** (mensuelle ou période libre).
+  - **Client rattaché à une entreprise sans contrat d'assurance** : la
+    facture de visite n'est pas certifiée directement ; la certification se
+    fait sur la **facture périodique** de l'entreprise.
+  - **Visite assurée** (contrat d'assurance) : la **facture de visite** du
+    client **et** la **facture périodique** de l'assureur sont **toutes deux
+    certifiables SFEC** (arbitrage du 18/12/2026). La facture de visite porte
+    par ligne une **remise de prise en charge** égale à la part assureur et un
+    net égal à la part patient ; la facture périodique porte par ligne une
+    remise de prise en charge égale à la part patient (`100 − couverture`) et
+    un net égal à la part assureur. Les deux nets s'additionnent pour
+    reconstituer le montant complet sans double comptage (voir § 14).
+  - **Facture périodique d'un particulier non assuré** : non certifiable, les
+    factures de visite ayant déjà été certifiées directement.
   - **Tiers payant SFEC mis de côté pour la v1** : pas de bloc
     `third_party_coverage`, pas de marqueur `is_third_party_share`. On ne
     dépend plus de l'autorisation sectorielle SFEC pour livrer le besoin
@@ -158,8 +178,9 @@ Facture périodique (numérotée, imprimable)
 ### 3.2 Définitions
 
 - **Facture de visite** : document individuel généré pour une visite. Elle porte
-  les lignes d’examens, les remises, le total, la part assurance éventuelle et le
-  ticket patient. Elle est numérotée et imprimable.
+  les lignes d’examens, les remises commerciales, la remise de prise en charge
+  par ligne (part assureur quand la visite est assurée), le total, la part
+  assurance et le ticket patient. Elle est numérotée et imprimable.
 - **Facture périodique** : document de regroupement pour un destinataire et une
   période. Elle liste les factures de visite incluses et calcule le montant dû
   par ce destinataire.
@@ -406,6 +427,21 @@ des restes dus, des statuts et des exports comptables.
   produire un doublon).
 - Les numéros historiques restent inchangés.
 
+### 6.6 Remise de prise en charge par ligne (18/12/2026)
+
+Ajout sur `invoice_items` de `coverage_discount_rate` et
+`coverage_discount_amount`, distincts de la remise commerciale
+(`discount_type`, `discount_value`, `discount_amount`) :
+
+- facture de visite assurée : `coverage_discount_rate = couverture`, net =
+  part patient ;
+- facture périodique assureur : `coverage_discount_rate = 100 − couverture`,
+  net = part assureur ;
+- facture périodique entreprise / particulier non assuré : champs nuls, net =
+  montant inclus.
+
+Le détail des formules, du payload SFEC et des tests figure au § 14.
+
 ---
 
 ## 7. Impacts techniques — VÉRIFIÉ
@@ -545,14 +581,19 @@ doit laisser la suite de tests verte et être commitée séparément.
    rétroactif ? *Recommandation : historique figé d’abord.*
 9. **Certification SFEC** : faut-il certifier chaque facture de visite, chaque
    facture périodique, ou les deux ?
-   **Tranchée le 17/12/2026 (nouvelle décision client, remplace la piste tiers
-   payant ci-dessous)** :
+   **Tranchée le 17/12/2026, complétée le 18/12/2026** :
    - client **non assuré** (particulier sans contrat, hors entreprise) →
      certification **directe de la facture de visite** ;
-   - client **assuré ou rattaché à une entreprise** → la facture de visite
-     n'est pas certifiée ; certification **uniquement de la facture
-     périodique** (assureur pour la part assurance, entreprise pour ses
-     factures non assurées) ;
+   - client **rattaché à une entreprise sans contrat** → facture de visite non
+     certifiée directement ; certification de la **facture périodique** de
+     l'entreprise ;
+   - **visite assurée** → certification SFEC des **deux documents** : la
+     facture de visite (ticket client, net = part patient) et la facture
+     périodique de l'assureur (net = part assureur). Chaque ligne porte une
+     remise de prise en charge distincte de la remise commerciale, avec des
+     taux inverses selon le document (§ 14) ;
+   - facture périodique d'un **particulier non assuré** → non certifiable
+     (les factures de visite ont déjà été certifiées directement) ;
    - **tiers payant SFEC hors périmètre v1** : pas de `third_party_coverage`,
      pas de `is_third_party_share` ; l'autorisation sectorielle SFEC n'est
      plus un prérequis de livraison. Voir § 12.7.
@@ -834,13 +875,15 @@ dépend plus de l'autorisation sectorielle SFEC**. Le tiers payant SFEC
 ultérieure ; les WP2 et WP3 du § 12.4 restent documentés mais ne bloquent pas
 la v1.
 
-Règle de certification appliquée en v1 :
+Règle de certification appliquée en v1 (mise à jour du 18/12/2026) :
 
 | Document | Destinataire / situation | Certification SFEC |
 |---|---|---|
 | Facture de visite | Particulier **non assuré**, sans rattachement entreprise | **Autorisée** (certification directe) |
-| Facture de visite | Visite avec contrat d'assurance, ou client de type entreprise / employé rattaché | **Bloquée** : message demandant d'utiliser la facture périodique |
-| Facture périodique | Destinataire **assureur** ou **entreprise** | **Autorisée** |
+| Facture de visite | **Visite assurée** (contrat d'assurance) | **Autorisée** : ticket client, net = part patient, remise de prise en charge par ligne = part assureur (§ 14) |
+| Facture de visite | Client de type entreprise / employé rattaché **sans contrat d'assurance** | **Bloquée** : utiliser la facture périodique de l'entreprise |
+| Facture périodique | Destinataire **assureur** | **Autorisée** : net = part assureur, remise de prise en charge par ligne = part patient (`100 − couverture`) |
+| Facture périodique | Destinataire **entreprise** (visites non assurées) | **Autorisée** |
 | Facture périodique | Destinataire particulier non assuré | **Bloquée** : les factures de visite ont déjà été certifiées directement |
 | Facture manuelle / historique | Hors nouveau circuit | Comportement existant conservé |
 
@@ -848,6 +891,24 @@ La facture périodique d'un assureur agrège la part assurance des factures de
 visite (montant inclus figé dans le lien local) ; celle d'une entreprise
 agrège ses factures de visite non assurées. Dans les deux cas, la source de
 vérité du regroupement reste locale (`invoice_period_items.included_amount`).
+Pour un parcours assuré, la somme du net de la facture de visite (part patient)
+et du net de la facture périodique (part assureur) reconstitue le montant
+complet de la visite sans double comptage.
+
+### 12.8 Mise à jour du 18/12/2026 — remise de prise en charge et payload SFEC
+
+- `SfecService::buildPayload()` n'écrase plus le prix unitaire de la ligne
+  périodique avec `insurance_part` et n'annule plus la remise de ligne : il
+  transmet le **prix complet** (`unit_price`), la quantité, puis
+  `discount_amount` = remise commerciale + remise de prise en charge, avec le
+  net (`subtotal` / `net_amount`) égal à la part attendue par le destinataire.
+- `assertPayloadConsistency()` était du code mort après un `return` ; il est
+  désormais exécuté avant l'envoi et bloque la certification en cas
+  d'incohérence arithmétique (somme des sous-totaux, remises, TVA et nets).
+- Compatibilité conservée avec les anciens relevés où `unit_price` valait la
+  part assureur et où la remise de prise en charge n'existait pas en base : le
+  payload en déduit une remise implicite `unit_price − insurance_part` tant que
+  le taux de prise en charge est `null`.
 
 ---
 
@@ -951,3 +1012,108 @@ permissions côté serveur (aucune confiance dans l’UI).
 - La création d’un nouvel assureur depuis la modale de contrat exige
   `create client` ou `manage insurers` en plus de `edit client` ; un rôle
   disposant seulement d’`edit client` doit réutiliser un assureur existant.
+
+---
+
+## 14. Remise de prise en charge par ligne — implémentation du 18/12/2026
+
+### 14.1 Principe métier
+
+Une visite assurée donne lieu à **deux documents certifiables** :
+
+1. la **facture de visite** (ticket du client) : le client ne paie que sa part ;
+2. la **facture périodique** de l'assureur : l'assureur paie sa part.
+
+Le montant complet de chaque prestation est conservé sur les deux documents,
+mais avec des remises de prise en charge **inversées** :
+
+| Document | Prix complet (`unit_price`) | Remise de prise en charge | Net |
+|---|---|---|---|
+| Facture de visite client | montant de l'acte | **couverture** (part assureur) | **part patient** (`100 − couverture`) |
+| Facture périodique assureur | montant de l'acte | **part patient** (`100 − couverture`) | **part assureur** (`couverture`) |
+
+Exemples sur un acte de 10 000 FCFA :
+
+| Couverture | Facture de visite : remise / net | Facture périodique : remise / net | Somme des nets |
+|---|---|---|---|
+| 80 % | 8 000 (80 %) / 2 000 (20 %) | 2 000 (20 %) / 8 000 (80 %) | 10 000 |
+| 70 % | 7 000 (70 %) / 3 000 (30 %) | 3 000 (30 %) / 7 000 (70 %) | 10 000 |
+
+Cette remise de prise en charge est **distincte** d'une remise commerciale
+(globale ou de ligne) : la remise commerciale s'applique d'abord, puis la
+remise de prise en charge s'applique sur le montant restant. La remise
+négociée d'une facture périodique (`discount_type` / `discount_value`) reste
+une remise commerciale appliquée après la remise de prise en charge.
+
+### 14.2 Modèle de données
+
+Migration `database/migrations/2026_12_18_000001_add_coverage_discount_to_invoice_items_table.php` :
+
+- `invoice_items.coverage_discount_rate` (`decimal(5,2)`, nullable) : taux de
+  remise de prise en charge appliqué à la ligne. Pour une facture de visite,
+  c'est la couverture du contrat ; pour une facture périodique assureur, c'est
+  `100 − couverture`. `null` pour une ligne sans prise en charge (ou ancien
+  relevé).
+- `invoice_items.coverage_discount_amount` (`decimal(12,2)`, défaut `0`) :
+  montant de la remise de prise en charge. Il est calculé dans le hook
+  `saving` d'`InvoiceItem` à partir du taux quand celui-ci est renseigné.
+
+`InvoiceItem` conserve `discount_amount` (remise commerciale seule) et
+`net_amount = (quantité × prix unitaire − remise commerciale) − remise de
+prise en charge`. Des accesseurs `line_gross` et `total_discount` facilitent
+les vues et tests.
+
+### 14.3 Calculs de la facture
+
+- `VisitInvoiceService::createFromVisit()` : la remise globale de la visite est
+  répartie au centime près sur les lignes ; chaque ligne porte
+  `coverage_rate`, `coverage_discount_rate = couverture` et `insurance_part`.
+  `Invoice::recalculate()` calcule alors :
+  `subtotal` = somme des montants avant prise en charge (après remises
+  commerciales de ligne), `insurance_covered` = somme des remises de prise en
+  charge, `total` = `subtotal − remises commerciales − insurance_covered + TVA`,
+  `patient_amount = total`.
+- `StatementService::buildPeriodicInvoice()` : chaque ligne de la facture
+  périodique porte `unit_price` = montant complet de la visite,
+  `coverage_discount_rate = 100 − couverture`, `coverage_discount_amount` =
+  part patient et `insurance_part` = `net_amount` = part assureur.
+  `included_amount` stocke le net (part assureur) dans
+  `invoice_period_items.included_amount`. Pour une entreprise ou un particulier
+  non assuré, les champs de prise en charge restent nuls.
+- `Invoice::recalculateStatement()` : `subtotal` = somme des montants complets
+  (`quantité × unit_price`), `insurance_covered` = base facturable (net après
+  prise en charge), `discount_amount` = remise commerciale négociée,
+  `total = base − discount_amount`.
+- `AccountExportService` : une facture de visite avec remise de prise en charge
+  par ligne est traitée comme un ticket client (seule la part patient est
+  encaissée sur ce document) ; la part assureur est comptée sur la facture
+  périodique, sans double comptage. La ventilation historique des factures
+  manuelles avec contrat reste inchangée.
+
+### 14.4 Certification SFEC
+
+- `Invoice::sfecCertificationBlockReason()` autorise la facture de visite
+  assurée (exigeant une remise de prise en charge par ligne pour éviter de
+  certifier une ancienne facture non régénérée), autorise la facture
+  périodique assureur/entreprise, et continue de bloquer la facture de visite
+  d'entreprise non assurée ainsi que la facture périodique d'un particulier non
+  assuré.
+- `SfecService::buildPayload()` transmet pour chaque ligne le prix complet
+  (`unit_price`), le `discount_amount` global de ligne (remise commerciale +
+  remise de prise en charge), le net (`subtotal`, `amount_after_discount`,
+  `net_amount`, `total_amount`). La remise négociée au niveau facture est
+  répartie sur les lignes comme auparavant.
+- `assertPayloadConsistency()` est actif : toute incohérence entre somme des
+  lignes et totaux de facture lève `SfecException` avant l'appel HTTP.
+- Aucun champ `third_party_coverage` ni `is_third_party_share` n'est émis.
+
+### 14.5 Vues et tests
+
+- Vues adaptées : `invoices/show.blade.php`, `invoices/print.blade.php`,
+  `invoices/_statement_tables.blade.php`, `invoices/_statement_print.blade.php`
+  affichent le prix complet, la remise commerciale, la **remise de prise en
+  charge** (montant et taux) et le net.
+- Tests ajoutés/mis à jour :
+  `PeriodicInvoiceTest::test_coverage_discount_is_inverted_and_both_documents_are_certified`
+  (80 % et 70 %, inversion des deux documents, somme des nets, payloads SFEC et
+  vues), `VisitDirectInvoiceTest`, `SfecPayloadTest`.
