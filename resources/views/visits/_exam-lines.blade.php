@@ -10,13 +10,13 @@
             <div class="flex items-start gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-medium text-ink-500" x-text="'Examen ' + (i + 1)"></span>
+                        <span class="text-xs font-medium text-ink-600" x-text="'Examen ' + (i + 1)"></span>
                         <div class="inline-flex rounded-lg bg-ink-100 p-0.5 text-[11px] font-medium">
                             <button type="button" @click="setRowMode(i, 'service')"
-                                :class="row.designation_mode === 'service' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'"
+                                :class="row.designation_mode === 'service' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'"
                                 class="rounded-md px-2 py-1">Catalogue</button>
                             <button type="button" @click="setRowMode(i, 'libre')"
-                                :class="row.designation_mode === 'libre' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'"
+                                :class="row.designation_mode === 'libre' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'"
                                 class="rounded-md px-2 py-1">Libellé libre / ticket</button>
                         </div>
                     </div>
@@ -37,7 +37,7 @@
 
             <div class="mt-3 grid grid-cols-3 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7rem_4.5rem_6.5rem]">
                 <div class="col-span-3 sm:col-span-1">
-                    <label class="mb-1 block text-xs font-medium text-ink-500"
+                    <label class="mb-1 block text-xs font-medium text-ink-600"
                         x-text="row.designation_mode === 'libre' ? 'Libellé ou n° de ticket *' : 'Libellé sur la facture *'"></label>
                     <input type="text" x-model="row.description" :required="row.designation_mode === 'libre'"
                         :name="'exam_items[' + i + '][description]'"
@@ -46,26 +46,26 @@
                     <input type="hidden" :name="'exam_items[' + i + '][designation_mode]'" :value="row.designation_mode">
                 </div>
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-ink-500">Qté</label>
+                    <label class="mb-1 block text-xs font-medium text-ink-600">Qté</label>
                     <input type="number" step="0.01" min="0.01" x-model.number="row.quantity"
                         :name="'exam_items[' + i + '][quantity]'"
                         class="w-full rounded-lg border-gray-300 text-right text-sm shadow-sm">
                 </div>
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-ink-500">Prix unitaire</label>
+                    <label class="mb-1 block text-xs font-medium text-ink-600">Prix unitaire</label>
                     <input type="number" step="0.01" min="0" x-model.number="row.unit_price"
                         :name="'exam_items[' + i + '][unit_price]'"
                         class="w-full rounded-lg border-gray-300 text-right text-sm shadow-sm">
                 </div>
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-ink-500">Remise %</label>
+                    <label class="mb-1 block text-xs font-medium text-ink-600">Remise %</label>
                     <input type="number" step="0.01" min="0" max="100" x-model.number="row.discount_value"
                         :name="'exam_items[' + i + '][discount_value]'"
                         class="w-full rounded-lg border-gray-300 text-right text-sm shadow-sm">
                     <input type="hidden" :name="'exam_items[' + i + '][discount_type]'" value="pourcentage">
                 </div>
                 <div class="col-span-3 flex items-baseline justify-between border-t border-ink-100 pt-2 sm:col-span-1 sm:block sm:border-0 sm:pt-0 sm:text-right">
-                    <span class="text-xs font-medium text-ink-500 sm:mb-1 sm:block">Net</span>
+                    <span class="text-xs font-medium text-ink-600 sm:mb-1 sm:block">Net</span>
                     <span class="block py-2 text-sm font-semibold tabular-nums text-ink-900" x-text="fmt(lineNet(row)) + ' FCFA'"></span>
                 </div>
             </div>
