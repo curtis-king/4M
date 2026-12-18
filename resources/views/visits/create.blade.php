@@ -230,7 +230,7 @@
                                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">3</span>
                                 Détails
                             </span>
-                            <span class="text-sm text-ink-500" x-show="!open">
+                            <span class="text-sm text-ink-600" x-show="!open">
                                 <span x-text="status === 'realisee' ? 'Réalisée' : (status === 'planifiee' ? 'Planifiée' : (status === 'absent' ? 'Absent' : 'Annulée'))"></span>
                                 · date, objet, remise, notes
                             </span>
@@ -285,7 +285,7 @@
                         <h3 class="overline mb-3">Résumé</h3>
                         <dl class="space-y-1.5 text-sm">
                             <div class="flex justify-between gap-3">
-                                <dt class="text-ink-500">Sous-total</dt>
+                                <dt class="text-ink-600">Sous-total</dt>
                                 <dd class="tabular-nums" x-text="fmt(subtotal) + ' FCFA'"></dd>
                             </div>
                             <div class="flex justify-between gap-3 text-danger" x-show="globalDiscount > 0" x-cloak>
@@ -311,22 +311,22 @@
                     <div class="rounded-2xl bg-white p-5 shadow-card" x-show="status === 'realisee'" x-cloak>
                         <h3 class="overline mb-3">@can('manage payments') Encaissement @else Facturation @endcan</h3>
                         @can('manage payments')
-                        <label for="payment_amount" class="block text-sm font-medium text-ink-700">Montant reçu</label>
+                        <label for="payment_amount" class="block text-sm font-medium text-ink-600">Montant reçu</label>
                         <div class="relative mt-1">
                             <input type="text" inputmode="decimal" name="payment_amount" id="payment_amount" x-model="paymentAmount"
                                 @input="paymentTouched = true"
                                 class="block w-full rounded-lg border-gray-300 pr-14 text-right text-sm tabular-nums shadow-sm focus:border-primary-500 focus:ring-primary-500">
                             <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-ink-400">FCFA</span>
                         </div>
-                        <p class="mt-1 text-xs text-ink-500" x-show="!paymentTouched || Number(paymentAmount) !== Math.round(patientPart)">
+                        <p class="mt-1 text-xs text-ink-600" x-show="!paymentTouched || Number(paymentAmount) !== Math.round(patientPart)">
                             Part patient : <button type="button" class="link" @click="paymentAmount = String(Math.round(patientPart)); paymentTouched = false" x-text="fmt(Math.round(patientPart)) + ' FCFA'"></button>
                         </p>
                         <fieldset class="mt-3">
-                            <legend class="text-sm font-medium text-ink-700">Mode de paiement</legend>
+                            <legend class="text-sm font-medium text-ink-600">Mode de paiement</legend>
                             <div class="mt-1.5 grid grid-cols-2 gap-2 text-sm">
                                 @foreach (['especes' => 'Espèces', 'mobile_money' => 'Mobile Money', 'carte' => 'Carte', 'virement' => 'Virement', 'cheque' => 'Chèque'] as $code => $label)
                                     <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition"
-                                        :class="paymentMethod === '{{ $code }}' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-700 hover:bg-ink-25'">
+                                        :class="paymentMethod === '{{ $code }}' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-600 hover:bg-ink-25'">
                                         <input type="radio" name="payment_method" value="{{ $code }}" x-model="paymentMethod" class="text-brand-600 focus:ring-brand-500">
                                         {{ $label }}
                                     </label>
@@ -337,9 +337,9 @@
                         <input type="hidden" name="payment_amount" value="0">
                         <p class="text-sm text-ink-600">La facture sera émise ; l'encaissement se fera à la comptabilité.</p>
                         @endcan
-                        <label class="mt-3 flex items-center gap-2 text-sm text-ink-700">
+                        <label class="mt-3 flex items-center gap-2 text-sm text-ink-600">
                             <input type="hidden" name="print_invoice" value="0">
-                            <input type="checkbox" name="print_invoice" value="1" {{ old('print_invoice', '1') ? 'checked' : '' }} class="rounded border-ink-300 text-brand-600 focus:ring-brand-500">
+                            <input type="checkbox" name="print_invoice" value="1" {{ old('print_invoice', '1') ? 'checked' : '' }} class="rounded border-ink-200 text-brand-600 focus:ring-brand-500">
                             Imprimer la facture du patient
                         </label>
                     </div>
@@ -359,7 +359,7 @@
                         @else
                         <button type="submit" name="after_save" value="enregistrer" class="btn btn-primary w-full justify-center">Enregistrer la visite</button>
                         @endcan
-                        <a href="{{ route('visits.index') }}" class="block py-1 text-center text-sm text-ink-500 hover:text-ink-800">Annuler</a>
+                        <a href="{{ route('visits.index') }}" class="block py-1 text-center text-sm text-ink-600 hover:text-ink-900">Annuler</a>
                     </div>
                 </aside>
 

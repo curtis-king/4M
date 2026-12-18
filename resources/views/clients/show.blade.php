@@ -1,24 +1,27 @@
-@php $canFin = auth()->user()->can('view financial data'); @endphp
+@php
+    $canFin = auth()->user()->can('view financial data');
+    $typeBadges = [
+        'assureur' => 'badge-info',
+        'entreprise' => 'badge-patient',
+        'particulier' => 'badge-neutral',
+    ];
+    $showAgentsTab = $client->type === 'entreprise' || $client->agents->count() > 0;
+    $showSitesTab = $client->type === 'entreprise' || $client->sites->count() > 0;
+    $showContractsTab = $client->type !== 'assureur' || $client->insuranceContracts->count() > 0;
+@endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <a href="{{ route('clients.index') }}" class="text-gray-400 hover:text-gray-600 transition">
+                <a href="{{ route('clients.index') }}" class="text-ink-400 hover:text-ink-900 transition" aria-label="Retour aux clients">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 </a>
                 <div>
                     <h2 class="font-semibold text-xl text-gray-900 leading-tight">{{ $client->name }}</h2>
                     <div class="flex items-center gap-2 mt-0.5">
-                        @php
-                            $typeColors = [
-                                'assureur' => 'text-purple-600',
-                                'entreprise' => 'text-blue-600',
-                                'particulier' => 'text-gray-500',
-                            ];
-                        @endphp
-                        <span class="text-xs font-medium {{ $typeColors[$client->type] }}">{{ $client->display_type }}</span>
-                        <span class="text-gray-300">·</span>
-                        <span class="text-xs text-gray-400">{{ $client->phone }}</span>
+                        <span class="badge {{ $typeBadges[$client->type] ?? 'badge-neutral' }}">{{ $client->display_type }}</span>
+                        <span class="text-ink-400">·</span>
+                        <span class="text-xs text-ink-600">{{ $client->phone }}</span>
                     </div>
                 </div>
             </div>
@@ -46,9 +49,9 @@
                 {{-- Sidebar --}}
                 <div class="lg:col-span-1">
                     <div class="bg-white shadow-card rounded-2xl p-5 space-y-5">
-                        {{-- Contact --}}
+                        {{-- Coordonnées --}}
                         <div>
-                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Contact</h3>
+                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Coordonnées</h3>
                             <dl class="space-y-2 text-sm">
                                 <div class="flex justify-between">
                                     <dt class="text-gray-400">Téléphone</dt>
@@ -133,7 +136,7 @@
                         @if ($client->contact_name)
                         <div class="border-t border-gray-100"></div>
                         <div>
-                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Contact</h3>
+                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Personne de contact</h3>
                             <dl class="space-y-2 text-sm">
                                 <div class="flex justify-between">
                                     <dt class="text-gray-400">Nom</dt>
@@ -162,43 +165,59 @@
                 {{-- Main --}}
                 <div class="lg:col-span-2" x-data="{ tab: '{{ $visits ? 'visits' : 'invoices' }}' }">
                     {{-- Tabs --}}
-                    <div class="flex gap-6 overflow-x-auto border-b border-gray-200 mb-6">
+                    <div role="tablist" aria-label="Sections du client" class="flex gap-6 overflow-x-auto border-b border-ink-100 mb-6">
                         @if ($visits)
-                        <button @click="tab = 'visits'"
-                            :class="tab === 'visits' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
+                        <button type="button" role="tab" id="tab-visits" aria-controls="panel-visits"
+                            :aria-selected="(tab === 'visits').toString()"
+                            @click="tab = 'visits'"
+                            :class="tab === 'visits' ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-600 hover:text-ink-900'"
                             class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
-                            Visites <span class="ml-1 text-xs text-gray-400">{{ $visits->total() }}</span>
+                            Visites <span class="ml-1 text-xs text-ink-400">{{ $visits->total() }}</span>
                         </button>
                         @endif
-                        <button @click="tab = 'invoices'"
-                            :class="tab === 'invoices' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
-                            class="pb-3 text-sm font-medium border-b-2 transition">
-                            Factures <span class="ml-1 text-xs text-gray-400">{{ $client->invoices_count }}</span>
+                        <button type="button" role="tab" id="tab-invoices" aria-controls="panel-invoices"
+                            :aria-selected="(tab === 'invoices').toString()"
+                            @click="tab = 'invoices'"
+                            :class="tab === 'invoices' ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-600 hover:text-ink-900'"
+                            class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
+                            Factures <span class="ml-1 text-xs text-ink-400">{{ $client->invoices_count }}</span>
                         </button>
-                        <button @click="tab = 'agents'"
-                            :class="tab === 'agents' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
-                            class="pb-3 text-sm font-medium border-b-2 transition">
-                            Agents <span class="ml-1 text-xs text-gray-400">{{ $client->agents->count() }}</span>
+                        @if ($showAgentsTab)
+                        <button type="button" role="tab" id="tab-agents" aria-controls="panel-agents"
+                            :aria-selected="(tab === 'agents').toString()"
+                            @click="tab = 'agents'"
+                            :class="tab === 'agents' ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-600 hover:text-ink-900'"
+                            class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
+                            Agents <span class="ml-1 text-xs text-ink-400">{{ $client->agents->count() }}</span>
                         </button>
-                        <button @click="tab = 'sites'"
-                            :class="tab === 'sites' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
-                            class="pb-3 text-sm font-medium border-b-2 transition">
-                            Sites <span class="ml-1 text-xs text-gray-400">{{ $client->sites->count() }}</span>
+                        @endif
+                        @if ($showSitesTab)
+                        <button type="button" role="tab" id="tab-sites" aria-controls="panel-sites"
+                            :aria-selected="(tab === 'sites').toString()"
+                            @click="tab = 'sites'"
+                            :class="tab === 'sites' ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-600 hover:text-ink-900'"
+                            class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
+                            Sites <span class="ml-1 text-xs text-ink-400">{{ $client->sites->count() }}</span>
                         </button>
-                        <button @click="tab = 'contracts'"
-                            :class="tab === 'contracts' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
-                            class="pb-3 text-sm font-medium border-b-2 transition">
-                            Contrats <span class="ml-1 text-xs text-gray-400">{{ $client->insuranceContracts->count() }}</span>
+                        @endif
+                        @if ($showContractsTab)
+                        <button type="button" role="tab" id="tab-contracts" aria-controls="panel-contracts"
+                            :aria-selected="(tab === 'contracts').toString()"
+                            @click="tab = 'contracts'"
+                            :class="tab === 'contracts' ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-600 hover:text-ink-900'"
+                            class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
+                            Contrats <span class="ml-1 text-xs text-ink-400">{{ $client->insuranceContracts->count() }}</span>
                         </button>
+                        @endif
                     </div>
 
                     {{-- Visites --}}
                     @if ($visits)
-                    <div x-show="tab === 'visits'" x-cloak>
+                    <div role="tabpanel" id="panel-visits" aria-labelledby="tab-visits" x-show="tab === 'visits'" x-cloak>
                         @if ($visits->count())
                             <div class="overflow-hidden rounded-2xl bg-white shadow-card">
                                 <table class="min-w-full divide-y divide-ink-100 text-sm">
-                                    <thead class="bg-ink-25 text-left text-xs font-medium uppercase text-ink-500">
+                                    <thead class="bg-ink-25 text-left text-xs font-medium uppercase text-ink-600">
                                         <tr>
                                             <th class="px-4 py-3">Date</th>
                                             <th class="px-4 py-3">Patient(s)</th>
@@ -216,7 +235,7 @@
                                                 <td class="px-4 py-3 whitespace-nowrap">
                                                     <a href="{{ route('visits.show', $visit) }}" class="link font-medium">{{ $visit->visit_date->format('d/m/Y') }}</a>
                                                 </td>
-                                                <td class="px-4 py-3 text-ink-700">{{ $visit->assured_name }}</td>
+                                                <td class="px-4 py-3 text-ink-600">{{ $visit->assured_name }}</td>
                                                 @if ($canFin)
                                                     <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap">{{ \App\Support\Ui::money($visit->total) }} FCFA</td>
                                                 @endif
@@ -233,7 +252,7 @@
                             </div>
                             <div class="mt-4">{{ $visits->links() }}</div>
                         @else
-                            <div class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-ink-500 shadow-card">
+                            <div class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-ink-600 shadow-card">
                                 Aucune visite pour ce client.
                                 @can('create visit')
                                     <a href="{{ route('visits.create', ['client_id' => $client->id]) }}" class="link ml-1">Enregistrer une visite</a>
@@ -244,7 +263,7 @@
                     @endif
 
                     {{-- Factures --}}
-                    <div x-show="tab === 'invoices'" x-cloak>
+                    <div role="tabpanel" id="panel-invoices" aria-labelledby="tab-invoices" x-show="tab === 'invoices'" x-cloak>
                         @if ($invoices->count())
                         <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                             <table class="min-w-full divide-y divide-gray-200 text-sm">
@@ -292,7 +311,8 @@
                     </div>
 
                     {{-- Agents --}}
-                    <div x-show="tab === 'agents'" x-cloak>
+                    @if ($showAgentsTab)
+                    <div role="tabpanel" id="panel-agents" aria-labelledby="tab-agents" x-show="tab === 'agents'" x-cloak>
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Agents / Employés</span>
@@ -349,8 +369,11 @@
                         </div>
                     </div>
 
+                    @endif
+
                     {{-- Sites --}}
-                    <div x-show="tab === 'sites'" x-cloak>
+                    @if ($showSitesTab)
+                    <div role="tabpanel" id="panel-sites" aria-labelledby="tab-sites" x-show="tab === 'sites'" x-cloak>
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Sites / établissements</span>
@@ -409,8 +432,11 @@
                         </div>
                     </div>
 
+                    @endif
+
                     {{-- Contrats --}}
-                    <div x-show="tab === 'contracts'" x-cloak>
+                    @if ($showContractsTab)
+                    <div role="tabpanel" id="panel-contracts" aria-labelledby="tab-contracts" x-show="tab === 'contracts'" x-cloak>
                         <div class="bg-white shadow-card rounded-2xl p-5">
                             <div class="flex justify-between items-center mb-4">
                                 <span class="text-sm font-medium text-gray-700">Contrats d'assurance</span>
@@ -512,6 +538,7 @@
                             @endif
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

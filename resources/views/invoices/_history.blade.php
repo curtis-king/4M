@@ -56,7 +56,7 @@
     }
     $events = $events->sortBy(fn ($e) => $e['at']?->timestamp ?? 0)->values();
     $dot = [
-        'neutral' => 'bg-ink-300',
+        'neutral' => 'bg-gray-400',
         'info' => 'bg-info',
         'success' => 'bg-success',
         'danger' => 'bg-danger',
@@ -76,7 +76,7 @@
                         {{ $event['title'] }}
                     @endif
                 </p>
-                <p class="text-xs text-ink-500">
+                <p class="text-xs text-ink-600">
                     {{ $event['at']?->format('d/m/Y H:i') }}@if ($event['detail']) · {{ $event['detail'] }}@endif
                 </p>
             </li>

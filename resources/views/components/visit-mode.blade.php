@@ -4,7 +4,7 @@
     @foreach (['individuelle' => ['Visite individuelle', route('visits.create')], 'groupe' => ['Visite de groupe (entreprise)', route('visits.grouped.create')]] as $mode => [$label, $url])
         <a href="{{ $url }}"
             @if ($mode === $current) aria-current="page" @endif
-            class="rounded-lg px-3 py-1.5 transition {{ $mode === $current ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800' }}">
+            class="rounded-lg px-3 py-1.5 transition {{ $mode === $current ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900' }}">
             {{ $label }}
         </a>
     @endforeach

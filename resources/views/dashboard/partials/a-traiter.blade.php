@@ -21,7 +21,7 @@
                 <li>
                     <a href="{{ $item['url'] }}" class="flex h-full items-center gap-3 rounded-xl border px-4 py-3 transition hover:shadow-sm {{ $tones[$item['tone']] ?? $tones['info'] }}">
                         <span class="text-2xl font-bold tabular-nums">{{ $item['count'] }}</span>
-                        <span class="min-w-0 text-sm leading-snug text-ink-800">
+                        <span class="min-w-0 text-sm leading-snug text-ink-900">
                             {{ $item['label'] }}
                             @if ($item['detail'])
                                 <span class="block font-semibold">{{ $item['detail'] }}</span>

@@ -4,18 +4,16 @@
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Factures</h2>
             <div class="flex flex-wrap items-center gap-2">
                 @can('export financial data')
-                <a href="{{ route('finance.exports') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+                <a href="{{ route('finance.exports') }}" class="btn btn-secondary">
                     Export Sage
                 </a>
                 @endcan
                 @can('create invoice')
-                <a href="{{ route('invoices.to-bill') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    À facturer
+                <a href="{{ route('invoices.create') }}" class="btn btn-primary" title="Facture sans visite (client de passage, produit…)">
+                    + Nouvelle facture
                 </a>
-                <a href="{{ route('invoices.create') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition" title="Facture sans visite (client de passage, produit…)">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Nouvelle facture
+                <a href="{{ route('invoices.to-bill') }}" class="btn btn-secondary">
+                    À facturer
                 </a>
                 @endcan
             </div>
@@ -25,31 +23,18 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
-                    {{ session('error') }}
-                </div>
-            @endif
+            <x-flash class="mb-4" />
 
             @php
                 $canFin = auth()->user()->can('view financial data');
                 $nbCertifiees = \App\Models\Invoice::where('sfec_certified', true)->count();
                 $nbMensuelles = \App\Models\Invoice::periodic()->count();
                 $nbControle = \App\Models\Invoice::where('invoice_type', 'controle_alimentaire')->count();
-                $nbBrouillons = \App\Models\Invoice::where('status', 'brouillon')->count();
                 $nbRetard = \App\Models\Invoice::overdue()->count();
                 $nbTotal = \App\Models\Invoice::count();
                 $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue'];
                 $tabs = [
                     ['Toutes', [], $nbTotal],
-                    ['À émettre', ['status' => 'brouillon'], $nbBrouillons],
                     ['En retard', ['overdue' => 1], $nbRetard],
                     ['Assureurs / entreprises', ['statement' => 1], $nbMensuelles],
                     ['Certifiées SFEC', ['certified' => 1], $nbCertifiees],
@@ -59,7 +44,7 @@
             @endphp
 
             {{-- KPI cards --}}
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 {{ $canFin ? 'lg:grid-cols-4' : 'lg:grid-cols-2' }}">
                 <div class="rounded-2xl bg-white p-6 shadow-card">
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -140,7 +125,7 @@
                             @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
                             class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                        <select name="status" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les statuts</option>
                             <option value="brouillon" {{ request('status') === 'brouillon' ? 'selected' : '' }}>Brouillon</option>
                             <option value="envoyee" {{ request('status') === 'envoyee' ? 'selected' : '' }}>Envoyée</option>
@@ -148,10 +133,10 @@
                             <option value="partiel" {{ request('status') === 'partiel' ? 'selected' : '' }}>Partiel</option>
                             <option value="annulee" {{ request('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
                         </select>
-                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
-                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
-                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Filtrer</button>
-                        @if (request()->hasAny(['search', 'status', 'date_from', 'date_to', 'certified', 'controle_alimentaire']))
+                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
+                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
+                        <button type="submit" class="btn btn-primary">Filtrer</button>
+                        @if (request()->hasAny(['search', 'status', 'date_from', 'date_to']))
                             @php
                                 $resetParams = [];
                                 if (request()->boolean('certified')) $resetParams['certified'] = 1;

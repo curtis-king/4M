@@ -10,7 +10,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div>
                 <h2 class="text-xl font-semibold leading-tight text-ink-900">Caisse du jour</h2>
-                <p class="mt-0.5 text-sm text-ink-500">{{ $label }}</p>
+                <p class="mt-0.5 text-sm text-ink-600">{{ $label }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('payments.daily', ['date' => $previous]) }}" class="btn btn-secondary btn-sm" aria-label="Jour précédent">‹</a>
@@ -39,7 +39,7 @@
                 <div class="rounded-2xl bg-white p-5 shadow-card sm:col-span-1">
                     <p class="overline">Total encaissé</p>
                     <p class="mt-2 text-3xl font-bold tabular-nums text-ink-900">{{ \App\Support\Ui::money($total) }} <span class="text-base font-medium text-ink-400">FCFA</span></p>
-                    <p class="mt-1 text-sm text-ink-500">{{ $payments->count() }} {{ $payments->count() > 1 ? 'encaissements' : 'encaissement' }}</p>
+                    <p class="mt-1 text-sm text-ink-600">{{ $payments->count() }} {{ $payments->count() > 1 ? 'encaissements' : 'encaissement' }}</p>
                 </div>
                 <div class="rounded-2xl bg-white p-5 shadow-card sm:col-span-2">
                     <p class="overline mb-3">Par mode de paiement</p>
@@ -54,7 +54,7 @@
                                 </div>
                             @endforeach
                         </dl>
-                        <p class="mt-3 text-xs text-ink-500">
+                        <p class="mt-3 text-xs text-ink-600">
                             Patients : {{ \App\Support\Ui::money($byPayer['patient'] ?? 0) }} FCFA ·
                             Assurances : {{ \App\Support\Ui::money($byPayer['assurance'] ?? 0) }} FCFA
                         </p>
@@ -71,7 +71,7 @@
                 @else
                     <div class="overflow-x-auto">
                         <table class="min-w-full text-sm">
-                            <thead class="bg-ink-25 text-left text-xs font-medium uppercase text-ink-500">
+                            <thead class="bg-ink-25 text-left text-xs font-medium uppercase text-ink-600">
                                 <tr>
                                     <th class="px-5 py-3">Heure</th>
                                     <th class="px-5 py-3">Facture</th>
@@ -83,13 +83,13 @@
                             <tbody class="divide-y divide-ink-100">
                                 @foreach ($payments as $payment)
                                     <tr>
-                                        <td class="px-5 py-2.5 tabular-nums text-ink-500">{{ $payment->created_at?->format('H:i') }}</td>
+                                        <td class="px-5 py-2.5 tabular-nums text-ink-600">{{ $payment->created_at?->format('H:i') }}</td>
                                         <td class="px-5 py-2.5"><a href="{{ route('invoices.show', $payment->invoice) }}" class="link print:no-underline">{{ $payment->invoice->number }}</a></td>
-                                        <td class="px-5 py-2.5 text-ink-700">
+                                        <td class="px-5 py-2.5 text-ink-600">
                                             {{ $payment->invoice->visit?->assured_name ?? $payment->invoice->recipient_name }}
                                             @if ($payment->payer === 'assurance')<span class="text-xs text-info">· assurance</span>@endif
                                         </td>
-                                        <td class="px-5 py-2.5 text-ink-700">{{ \App\Support\Ui::label($payment->method) }}{{ $payment->reference ? ' · '.$payment->reference : '' }}</td>
+                                        <td class="px-5 py-2.5 text-ink-600">{{ \App\Support\Ui::label($payment->method) }}{{ $payment->reference ? ' · '.$payment->reference : '' }}</td>
                                         <td class="px-5 py-2.5 text-right font-medium tabular-nums">{{ \App\Support\Ui::money($payment->amount) }}</td>
                                     </tr>
                                 @endforeach
