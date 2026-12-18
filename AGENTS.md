@@ -18,6 +18,43 @@ s'appliquent à toute intervention automatisée.
   modifié, puis conserver les fichiers générés. Ne pas lancer `npm run dev`
   (créerait `public/hot`).
 
+## Déploiement : toujours le sandbox d'abord
+
+Règle permanente, valable pour chaque session : **tout déploiement se fait
+d'abord sur le sandbox**, jamais directement en production.
+
+| | Sandbox (préproduction) | Production |
+|---|---|---|
+| URL | https://sandbox.labo4m.com | https://labo4m.com |
+| Branche | `develop` | `main` |
+| Dépôt serveur | `~/repositories/4M-sandbox` | `~/repositories/4M` |
+| Dossier web | `~/sandbox.labo4m.com` | `~/public_html` |
+
+1. Travailler sur une branche `feature/...` créée depuis `develop`, puis la
+   fusionner dans `develop` (`--no-ff`) une fois les tests au vert.
+2. Déployer **`develop` sur le sandbox uniquement**, puis vérifier les pages
+   touchées (réponses HTTP, `storage/logs/laravel.log`).
+3. **Ne fusionner `develop` dans `main` et ne déployer en production qu'après
+   validation explicite** de l'utilisateur (recette du client sur le sandbox).
+   Une demande de « déployer » sans autre précision vise le sandbox.
+
+Points techniques (accès SSH, procédure détaillée : `doc/guide-deploiement.md`
+§ 13, fichier local non versionné — ne jamais recopier ici d'hôte,
+d'identifiant ni de mot de passe) :
+
+- Le serveur ne joint pas GitHub : pousser depuis le poste local vers le dépôt
+  du serveur (`git push ssh://…/repositories/4M-sandbox develop:refs/remotes/origin/develop`),
+  puis sur le serveur `git merge --ff-only origin/develop`.
+- Sur le serveur : `composer install --no-dev --optimize-autoloader`,
+  `php artisan migrate --force`, copier `public/build` dans le dossier web,
+  `optimize:clear`, `config:cache`, `view:cache`. **Jamais `route:cache`**
+  (routes en closure) ni `migrate:fresh` / `db:seed`.
+- `php` en SSH doit être PHP 8.3 (`~/bin/php` → ea-php83).
+- `public/build` est ignoré par `.gitignore` mais versionné : `git add -f public/build`
+  après `npm run build`, sur `develop` comme sur `main`.
+- Le sandbox a sa propre base (copie de la prod), sa propre `APP_KEY`, SFEC en
+  mode sandbox et les e-mails en log : ne pas y brancher les accès de production.
+
 ## Règles métier à ne pas casser
 
 - **Facture de visite assurée (ticket client)** : remise de prise en charge par
