@@ -9,10 +9,15 @@ use App\Models\Insurer;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Services\PaymentRecorder;
+use App\Services\VisitInvoiceService;
+use App\Support\Ui;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class VisitController extends Controller
 {
@@ -94,6 +99,7 @@ class VisitController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validateVisit($request);
+        $checkout = $this->validateCheckout($request, $validated);
 
         $this->normalizeDiscount($validated);
         $validated['patient_paid'] = (float) ($validated['patient_paid'] ?? 0);
@@ -124,7 +130,90 @@ class VisitController extends Controller
 
         $visit->recalculate();
 
-        return redirect()->route('visits.show', $visit)->with('success', 'Prestation créée avec succès.');
+        if ($checkout === null) {
+            return redirect()->route('visits.show', $visit)->with('success', 'Visite enregistrée.');
+        }
+
+        return $this->checkout($visit, $checkout);
+    }
+
+    /**
+     * Options « Enregistrer et encaisser » du formulaire de visite.
+     * Retourne null si l'utilisateur a choisi « Enregistrer sans encaisser ».
+     *
+     * @return array{amount: float, method: string, print: bool}|null
+     */
+    protected function validateCheckout(Request $request, array $visit): ?array
+    {
+        if ($request->input('after_save') !== 'encaisser') {
+            return null;
+        }
+
+        if (! $request->user()?->can('create invoice')) {
+            throw ValidationException::withMessages([
+                'after_save' => 'Vous n\'avez pas le droit de facturer : enregistrez la visite sans encaisser.',
+            ]);
+        }
+
+        if (($visit['status'] ?? null) !== 'realisee') {
+            throw ValidationException::withMessages([
+                'after_save' => 'Seule une visite réalisée peut être facturée et encaissée.',
+            ]);
+        }
+
+        $amount = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim((string) $request->input('payment_amount', '0')));
+        $request->merge(['payment_amount' => $amount === '' ? '0' : str_replace(',', '.', $amount)]);
+
+        $data = $request->validate([
+            'payment_amount' => 'required|numeric|min:0',
+            'payment_method' => 'required_unless:payment_amount,0|nullable|in:especes,virement,mobile_money,cheque,carte',
+            'print_invoice' => 'nullable|boolean',
+        ], [
+            'payment_method.required_unless' => 'Choisissez le mode de paiement.',
+        ]);
+
+        return [
+            'amount' => round((float) $data['payment_amount'], 2),
+            'method' => $data['payment_method'] ?? 'especes',
+            'print' => (bool) ($data['print_invoice'] ?? false),
+        ];
+    }
+
+    /**
+     * Génère la facture de la visite (règles inchangées de VisitInvoiceService),
+     * l'émet, puis enregistre l'encaissement du patient s'il y en a un.
+     */
+    protected function checkout(Visit $visit, array $checkout)
+    {
+        try {
+            $invoice = app(VisitInvoiceService::class)->createFromVisit($visit);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('visits.show', $visit)
+                ->with('error', 'Visite enregistrée, mais la facture n\'a pas pu être générée : '.$e->getMessage());
+        }
+
+        $invoice->update(['status' => 'envoyee']);
+        $message = "Visite enregistrée et facture {$invoice->number} émise.";
+
+        if ($checkout['amount'] > 0) {
+            try {
+                app(PaymentRecorder::class)->record($invoice, [
+                    'amount' => $checkout['amount'],
+                    'payment_date' => now()->toDateString(),
+                    'method' => $checkout['method'],
+                    'payer' => 'patient',
+                ]);
+                $message .= ' Encaissement de '.Ui::money($checkout['amount']).' FCFA enregistré.';
+            } catch (ValidationException $e) {
+                return redirect()->route('invoices.show', $invoice)
+                    ->with('error', 'Visite et facture enregistrées, mais l\'encaissement a été refusé : '
+                        .collect($e->errors())->flatten()->first());
+            }
+        }
+
+        return redirect()
+            ->route('invoices.show', $checkout['print'] ? [$invoice, 'imprimer' => 1] : $invoice)
+            ->with('success', $message);
     }
 
     public function groupedStore(Request $request)
@@ -377,7 +466,11 @@ class VisitController extends Controller
         $validated = $this->validateVisit($request);
 
         $this->normalizeDiscount($validated);
-        $validated['patient_paid'] = (float) ($validated['patient_paid'] ?? 0);
+        if (array_key_exists('patient_paid', $validated)) {
+            $validated['patient_paid'] = (float) ($validated['patient_paid'] ?? 0);
+        } else {
+            unset($validated['patient_paid']);
+        }
 
         $examItems = $validated['exam_items'] ?? [];
         unset($validated['exam_items']);

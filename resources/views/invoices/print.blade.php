@@ -565,5 +565,8 @@
     </footer>
 
 </main>
+@if (request()->boolean('auto'))
+    <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+@endif
 </body>
 </html>
