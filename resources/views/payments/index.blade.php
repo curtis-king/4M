@@ -60,8 +60,8 @@
                     <form method="GET" class="flex flex-wrap gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
                             class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                        <input type="date" name="date_from" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
-                        <input type="date" name="date_to" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
+                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
+                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
                         <select name="method" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les moyens</option>
                             @foreach ($methodLabels as $val => $label)

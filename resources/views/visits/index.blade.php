@@ -40,8 +40,8 @@
                             <option value="a_facturer" {{ request('billing') === 'a_facturer' ? 'selected' : '' }}>À facturer</option>
                             <option value="facturee" {{ request('billing') === 'facturee' ? 'selected' : '' }}>Facturées</option>
                         </select>
-                        <input type="date" name="date_from" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
-                        <input type="date" name="date_to" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
+                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
+                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
                         <button type="submit" class="btn btn-primary">Filtrer</button>
                         @if (request()->hasAny(['search', 'status', 'billing', 'date_from', 'date_to']))
                             <a href="{{ route('visits.index', request()->filled('client_id') ? ['client_id' => request('client_id')] : []) }}"
