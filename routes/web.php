@@ -190,6 +190,7 @@ Route::middleware('auth')->group(function () {
     // Suivi des paiements
     Route::middleware('permission:manage payments')->prefix('payments')->name('payments.')->group(function () {
         Route::get('/', [PaymentController::class, 'index'])->name('index');
+        Route::get('/caisse', [PaymentController::class, 'daily'])->name('daily');
     });
 
     // Prestations de services

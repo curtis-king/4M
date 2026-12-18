@@ -13,7 +13,8 @@
             'resultat_valeur' => '', 'unite_mesure' => '', 'valeur_limite' => '', 'est_conforme' => '',
         ]];
         $oldAgentIds = array_values(array_map('strval', old('agent_ids', []) ?: []));
-        $selectedClient = $clients->firstWhere('id', old('client_id'));
+        $prefillClientId = old('client_id', request()->integer('client_id') ?: null);
+        $selectedClient = $clients->firstWhere('id', $prefillClientId);
         $clientOptions = $clients->map(fn ($c) => [
             'id' => (string) $c->id,
             'name' => $c->name,
@@ -301,7 +302,8 @@
 
                     @can('create invoice')
                     <div class="rounded-2xl bg-white p-5 shadow-card" x-show="status === 'realisee'" x-cloak>
-                        <h3 class="overline mb-3">Encaissement</h3>
+                        <h3 class="overline mb-3">@can('manage payments') Encaissement @else Facturation @endcan</h3>
+                        @can('manage payments')
                         <label for="payment_amount" class="block text-sm font-medium text-ink-700">Montant reçu</label>
                         <div class="relative mt-1">
                             <input type="text" inputmode="decimal" name="payment_amount" id="payment_amount" x-model="paymentAmount"
@@ -324,6 +326,10 @@
                                 @endforeach
                             </div>
                         </fieldset>
+                        @else
+                        <input type="hidden" name="payment_amount" value="0">
+                        <p class="text-sm text-ink-600">La facture sera émise ; l'encaissement se fera à la comptabilité.</p>
+                        @endcan
                         <label class="mt-3 flex items-center gap-2 text-sm text-ink-700">
                             <input type="hidden" name="print_invoice" value="0">
                             <input type="checkbox" name="print_invoice" value="1" {{ old('print_invoice', '1') ? 'checked' : '' }} class="rounded border-ink-300 text-brand-600 focus:ring-brand-500">
@@ -365,7 +371,7 @@
     <script>
         function visitForm() {
             return {
-                clientId: '{{ old('client_id') }}',
+                clientId: '{{ $selectedClient?->id }}',
                 clientSearch: @json($selectedClient?->name ?? ''),
                 selectedContractId: '{{ old('insurance_contract_id') }}',
                 selectedAgentIds: @json($oldAgentIds),
@@ -379,7 +385,7 @@
                 isAlimentaire: @json((bool) (old('produit_alimentaire') || old('numero_lot') || old('statut_resultat'))),
                 coverageRate: 0,
                 status: @json(old('status', 'realisee')),
-                paymentAmount: @json((string) old('payment_amount', '')),
+                paymentAmount: @json((string) old('payment_amount', auth()->user()->can('manage payments') ? '' : '0')),
                 paymentTouched: @json(old('payment_amount') !== null),
                 paymentMethod: @json(old('payment_method', 'especes')),
 
@@ -590,10 +596,14 @@
                         this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
                     });
                     // Le montant reçu suit la part patient tant qu'on ne l'a pas saisi à la main.
+                    @can('manage payments')
                     this.$watch('patientPart', (v) => {
                         if (!this.paymentTouched) this.paymentAmount = String(Math.round(v));
                     });
+                    @endcan
+                    @can('manage payments')
                     if (!this.paymentTouched) this.paymentAmount = String(Math.round(this.patientPart));
+                    @endcan
                     this.$watch('isAlimentaire', (v) => {
                         if (v) this.catFilter = 'alimentaire';
                         else if (this.catFilter === 'alimentaire') this.catFilter = 'tous';

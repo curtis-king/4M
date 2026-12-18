@@ -144,6 +144,37 @@ class PaymentController extends Controller
         ));
     }
 
+    /**
+     * Caisse du jour : encaissements d'une journée, totaux par mode et par
+     * payeur, imprimable comme clôture de caisse.
+     */
+    public function daily(Request $request)
+    {
+        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $date = Carbon::parse($validated['date'] ?? now()->toDateString())->startOfDay();
+
+        $payments = Payment::with(['invoice.client', 'invoice.visit.agent', 'invoice.visit.agents'])
+            ->whereHas('invoice')
+            ->whereDate('payment_date', $date)
+            ->orderBy('created_at')
+            ->get();
+
+        $byMethod = $payments->groupBy('method')
+            ->map(fn ($group) => ['count' => $group->count(), 'total' => (float) $group->sum('amount')])
+            ->sortByDesc('total');
+
+        $byPayer = $payments->groupBy('payer')->map(fn ($group) => (float) $group->sum('amount'));
+
+        return view('payments.daily', [
+            'date' => $date,
+            'payments' => $payments,
+            'byMethod' => $byMethod,
+            'byPayer' => $byPayer,
+            'total' => (float) $payments->sum('amount'),
+            'printMode' => $request->boolean('imprimer'),
+        ]);
+    }
+
     public function store(Request $request, Invoice $invoice)
     {
         // Normalisation du montant saisi

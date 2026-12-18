@@ -22,11 +22,19 @@
                     </div>
                 </div>
             </div>
-            @can('edit client')
-            <a href="{{ route('clients.edit', $client) }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                Modifier
-            </a>
-            @endcan
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($canFin && $balanceDue > 0.01)
+                    <span class="badge badge-warning">Solde dû : {{ \App\Support\Ui::money($balanceDue) }} FCFA</span>
+                @endif
+                @can('edit client')
+                <a href="{{ route('clients.edit', $client) }}" class="btn btn-secondary">Modifier</a>
+                @endcan
+                @if ($client->type !== 'assureur')
+                    @can('create visit')
+                    <a href="{{ route('visits.create', ['client_id' => $client->id]) }}" class="btn btn-primary">+ Nouvelle visite</a>
+                    @endcan
+                @endif
+            </div>
         </div>
     </x-slot>
 
@@ -152,9 +160,16 @@
                 </div>
 
                 {{-- Main --}}
-                <div class="lg:col-span-2" x-data="{ tab: 'invoices' }">
+                <div class="lg:col-span-2" x-data="{ tab: '{{ $visits ? 'visits' : 'invoices' }}' }">
                     {{-- Tabs --}}
-                    <div class="flex gap-6 border-b border-gray-200 mb-6">
+                    <div class="flex gap-6 overflow-x-auto border-b border-gray-200 mb-6">
+                        @if ($visits)
+                        <button @click="tab = 'visits'"
+                            :class="tab === 'visits' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
+                            class="pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap">
+                            Visites <span class="ml-1 text-xs text-gray-400">{{ $visits->total() }}</span>
+                        </button>
+                        @endif
                         <button @click="tab = 'invoices'"
                             :class="tab === 'invoices' ? 'border-gray-800 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'"
                             class="pb-3 text-sm font-medium border-b-2 transition">
@@ -176,6 +191,57 @@
                             Contrats <span class="ml-1 text-xs text-gray-400">{{ $client->insuranceContracts->count() }}</span>
                         </button>
                     </div>
+
+                    {{-- Visites --}}
+                    @if ($visits)
+                    <div x-show="tab === 'visits'" x-cloak>
+                        @if ($visits->count())
+                            <div class="overflow-hidden rounded-2xl bg-white shadow-card">
+                                <table class="min-w-full divide-y divide-ink-100 text-sm">
+                                    <thead class="bg-ink-25 text-left text-xs font-medium uppercase text-ink-500">
+                                        <tr>
+                                            <th class="px-4 py-3">Date</th>
+                                            <th class="px-4 py-3">Patient(s)</th>
+                                            @if ($canFin)<th class="px-4 py-3 text-right">Montant</th>@endif
+                                            <th class="px-4 py-3">État</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-ink-100">
+                                        @foreach ($visits as $visit)
+                                            @php
+                                                $billed = $visit->isBilled();
+                                                $state = $visit->status !== 'realisee' ? $visit->status : ($billed ? 'facturee' : 'a_facturer');
+                                            @endphp
+                                            <tr class="hover:bg-ink-25">
+                                                <td class="px-4 py-3 whitespace-nowrap">
+                                                    <a href="{{ route('visits.show', $visit) }}" class="link font-medium">{{ $visit->visit_date->format('d/m/Y') }}</a>
+                                                </td>
+                                                <td class="px-4 py-3 text-ink-700">{{ $visit->assured_name }}</td>
+                                                @if ($canFin)
+                                                    <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap">{{ \App\Support\Ui::money($visit->total) }} FCFA</td>
+                                                @endif
+                                                <td class="px-4 py-3">
+                                                    <x-ui.status :value="$state" />
+                                                    @if ($visit->visitInvoice)
+                                                        <a href="{{ route('invoices.show', $visit->visitInvoice) }}" class="link ml-1 text-xs">{{ $visit->visitInvoice->number }}</a>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-4">{{ $visits->links() }}</div>
+                        @else
+                            <div class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-ink-500 shadow-card">
+                                Aucune visite pour ce client.
+                                @can('create visit')
+                                    <a href="{{ route('visits.create', ['client_id' => $client->id]) }}" class="link ml-1">Enregistrer une visite</a>
+                                @endcan
+                            </div>
+                        @endif
+                    </div>
+                    @endif
 
                     {{-- Factures --}}
                     <div x-show="tab === 'invoices'" x-cloak>
