@@ -73,7 +73,7 @@
                                 <dt class="text-gray-500">Statut</dt>
                                 <dd>
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $devis->status_badge }}">
-                                        {{ ucfirst($devis->status) }}
+                                        {{ $devis->status_label }}
                                     </span>
                                 </dd>
                             </div>
@@ -88,7 +88,7 @@
                             @if ($devis->currency !== 'XAF')
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Devise</dt>
-                                <dd class="text-gray-900">{{ $devis->currency }}</dd>
+                                <dd class="text-gray-900">{{ \App\Support\Ui::currency($devis->currency) }}</dd>
                             </div>
                             @endif
                             <div class="flex justify-between">
@@ -252,7 +252,7 @@
                                                 {{ $item->description ?: '—' }}
                                             @endif
                                         </td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst($item->type) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($item->type) }}</td>
                                         <td class="px-4 py-2 text-right text-gray-600">{{ $item->quantity }}</td>
                                         @if ($canFin)
                                             <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>

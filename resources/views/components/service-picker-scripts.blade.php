@@ -98,6 +98,7 @@
             },
 
             servicePriceFor: function (s) {
+                if (!s) return 0;
                 if (typeof this.getServicePrice === 'function') return this.getServicePrice(s);
                 return Number(s.price) || 0;
             },

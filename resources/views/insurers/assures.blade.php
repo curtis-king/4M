@@ -313,7 +313,7 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statement->status_badge }}">
-                                        {{ ucfirst($statement->status) }}
+                                        {{ \App\Support\Ui::label($statement->status) }}
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right font-medium text-gray-900">{{ number_format($statement->total, 0, ',', ' ') }} FCFA</td>

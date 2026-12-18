@@ -143,8 +143,8 @@
                             <option value="partiel" {{ request('status') === 'partiel' ? 'selected' : '' }}>Partiel</option>
                             <option value="annulee" {{ request('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
                         </select>
-                        <input type="date" name="date_from" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
-                        <input type="date" name="date_to" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
+                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
+                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
                         <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Filtrer</button>
                         @if (request()->hasAny(['search', 'status', 'date_from', 'date_to', 'certified', 'controle_alimentaire']))
                             @php
@@ -163,22 +163,22 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
                                 @if ($canFin)
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total TTC</th>
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Payé</th>
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Reste</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total TTC</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Payé</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Reste</th>
                                 @endif  
-                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @forelse ($invoices as $invoice)
                                 <tr class="hover:bg-gray-50/60 transition">
-                                    <td class="px-6 py-3 whitespace-nowrap">
+                                    <td class="px-4 py-3 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-600 hover:text-primary-700 font-medium text-sm">
                                             {{ $invoice->number }}
                                         </a>
@@ -197,7 +197,7 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap text-sm text-gray-600">
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
                                         {{ $invoice->recipient_name }}
                                         @unless ($invoice->client)
                                             <span class="text-xs text-gray-400">(passage)</span>
@@ -206,30 +206,30 @@
                                             <div class="text-xs text-gray-400">{{ $invoice->agent->name }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap text-sm text-gray-600">{{ $invoice->date->format('d/m/Y') }}
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">{{ $invoice->date->format('d/m/Y') }}
                                         @if ($invoice->is_statement && $invoice->statement_start_date)
                                             <div class="text-xs text-gray-400">
                                                 {{ $invoice->statement_start_date->format('d/m/y') }} — {{ $invoice->statement_end_date?->format('d/m/y') }}
                                             </div>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap">
+                                    <td class="px-4 py-3 whitespace-nowrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                            {{ ucfirst($invoice->status) }}
+                                            {{ \App\Support\Ui::label($invoice->status) }}
                                         </span>
                                     </td>
                                     @if ($canFin)
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900">
                                             {{ number_format($invoice->total, 0, ',', ' ') }} FCFA
                                         </td>
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right text-emerald-600">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right text-emerald-600">
                                             {{ number_format($invoice->paid_amount, 0, ',', ' ') }}
                                         </td>
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
                                             {{ number_format($invoice->amountDue, 0, ',', ' ') }}
                                         </td>
                                     @endif
-                                    <td class="px-6 py-3 whitespace-nowrap text-right">
+                                    <td class="px-4 py-3 whitespace-nowrap text-right">
                                         <div class="flex items-center justify-end gap-1">
                                             <a href="{{ route('invoices.show', $invoice) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Voir">
                                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">

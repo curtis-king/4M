@@ -127,7 +127,7 @@
                             <label for="payment_status" class="block text-sm font-medium text-gray-700">Statut de paiement *</label>
                             <select name="payment_status" id="payment_status" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                                <option value="a_credit" {{ old('payment_status', 'a_credit') === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                <option value="a_credit" {{ old('payment_status', 'a_credit') === 'a_credit' ? 'selected' : '' }}>À crédit</option>
                                 <option value="acompte" {{ old('payment_status') === 'acompte' ? 'selected' : '' }}>Acompte</option>
                                 <option value="payee" {{ old('payment_status') === 'payee' ? 'selected' : '' }}>Payée</option>
                             </select>

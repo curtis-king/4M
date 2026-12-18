@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Invoice;
+use App\Support\Ui;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -54,7 +55,7 @@ class SearchController extends Controller
                 'number' => $i->number,
                 'client' => $i->recipient_name,
                 'total' => $canViewFinancial ? number_format($i->total, 0, ',', ' ') : null,
-                'status' => ucfirst($i->status),
+                'status' => Ui::label($i->status),
                 'url' => route('invoices.show', $i),
             ]),
         ]);

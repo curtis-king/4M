@@ -11,9 +11,6 @@
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}" />
     <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}" />
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet" />
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])

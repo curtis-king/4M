@@ -201,7 +201,7 @@
                                         </td>
                                         <td class="px-5 py-3 text-gray-500">{{ $invoice->date->format('d/m/Y') }}</td>
                                         <td class="px-5 py-3">
-                                            <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {{ $invoice->status_badge }}">{{ ucfirst($invoice->status) }}</span>
+                                            <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {{ $invoice->status_badge }}">{{ \App\Support\Ui::label($invoice->status) }}</span>
                                         </td>
                                         @if ($canFin)
                                         <td class="px-5 py-3 text-right font-medium text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }}</td>

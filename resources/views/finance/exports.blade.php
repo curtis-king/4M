@@ -41,11 +41,11 @@
                     <form method="GET" action="{{ route('finance.exports.sales') }}" class="flex flex-wrap items-end gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">Date début</label>
-                            <input type="date" name="date_from" value="{{ request('date_from', $defaultFrom) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
+                            <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from', $defaultFrom) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">Date fin</label>
-                            <input type="date" name="date_to" value="{{ request('date_to', $defaultTo) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
+                            <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to', $defaultTo) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">Statut</label>
@@ -91,11 +91,11 @@
                     <form method="GET" action="{{ route('finance.exports.receipts') }}" class="flex flex-wrap items-end gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">Date début</label>
-                            <input type="date" name="date_from" value="{{ request('date_from', $defaultFrom) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
+                            <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from', $defaultFrom) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">Date fin</label>
-                            <input type="date" name="date_to" value="{{ request('date_to', $defaultTo) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
+                            <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to', $defaultTo) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
                         </div>
                         <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-5 py-2 rounded-lg inline-flex items-center gap-2">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
