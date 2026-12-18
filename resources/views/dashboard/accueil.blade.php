@@ -12,6 +12,8 @@
 
     <div class="space-y-6 p-4 sm:p-6 lg:p-8">
 
+        @include('dashboard.partials.a-traiter')
+
         {{-- Actions rapides --}}
         <div class="rounded-2xl bg-white shadow-card p-5">
             <h3 class="text-sm font-semibold text-gray-800 mb-3">Actions rapides</h3>

@@ -24,6 +24,14 @@
 
             <div class="bg-white shadow-card rounded-2xl" x-data="{ tab: '{{ request('type', 'all') }}' }">
                 {{-- Header --}}
+                @if (request('type') === 'assureur')
+                    @can('manage insurers')
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-info/20 bg-info-soft px-6 py-3 text-sm">
+                            <span class="text-ink-700">Assurés, prises en charge et chiffres de chaque assureur :</span>
+                            <a href="{{ route('assureurs.index') }}" class="link font-medium">Gérer les assureurs →</a>
+                        </div>
+                    @endcan
+                @endif
                 <div class="px-6 py-4 border-b border-gray-200">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div class="flex gap-4 text-sm">
@@ -32,25 +40,25 @@
                                 class="transition">
                                 Tous <span class="ml-1 text-xs text-gray-400">({{ $total }})</span>
                             </button>
-                            <button @click="tab = 'assureur'; $refs.filterType.value = 'assureur'; $refs.filterForm.submit()"
-                                :class="tab === 'assureur' ? 'text-purple-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
+                            <button @click="tab = 'particulier'; $refs.filterType.value = 'particulier'; $refs.filterForm.submit()"
+                                :class="tab === 'particulier' ? 'text-gray-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
                                 class="transition">
-                                Assureurs <span class="ml-1 text-xs text-gray-400">({{ $nbAssureurs }})</span>
+                                Particuliers <span class="ml-1 text-xs text-gray-400">({{ $nbParticuliers }})</span>
                             </button>
                             <button @click="tab = 'entreprise'; $refs.filterType.value = 'entreprise'; $refs.filterForm.submit()"
                                 :class="tab === 'entreprise' ? 'text-blue-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
                                 class="transition">
                                 Entreprises <span class="ml-1 text-xs text-gray-400">({{ $nbEntreprises }})</span>
                             </button>
-                            <button @click="tab = 'particulier'; $refs.filterType.value = 'particulier'; $refs.filterForm.submit()"
-                                :class="tab === 'particulier' ? 'text-gray-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
+                            <button @click="tab = 'assureur'; $refs.filterType.value = 'assureur'; $refs.filterForm.submit()"
+                                :class="tab === 'assureur' ? 'text-purple-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
                                 class="transition">
-                                Particuliers <span class="ml-1 text-xs text-gray-400">({{ $nbParticuliers }})</span>
+                                Assureurs <span class="ml-1 text-xs text-gray-400">({{ $nbAssureurs }})</span>
                             </button>
                         </div>
                         <form method="GET" x-ref="filterForm" class="flex gap-2 items-center">
                             <input type="hidden" name="type" x-ref="filterType" value="{{ request('type') }}">
-                            <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher..."
+                            <input type="text" name="search" value="{{ request('search') }}" placeholder="Nom, téléphone, e-mail…"
                                 class="border-gray-300 rounded-lg text-sm focus:border-primary-500 focus:ring-primary-500 w-64">
                             <button type="submit" class="text-gray-500 hover:text-gray-700 text-sm">OK</button>
                             @if (request()->hasAny(['search', 'type']))

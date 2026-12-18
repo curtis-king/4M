@@ -172,6 +172,12 @@ class VisitController extends Controller
             'payment_method.required_unless' => 'Choisissez le mode de paiement.',
         ]);
 
+        if ((float) $data['payment_amount'] > 0 && ! $request->user()->can('manage payments')) {
+            throw ValidationException::withMessages([
+                'payment_amount' => 'Vous n\'avez pas le droit d\'encaisser : laissez le montant à 0 pour seulement facturer.',
+            ]);
+        }
+
         return [
             'amount' => round((float) $data['payment_amount'], 2),
             'method' => $data['payment_method'] ?? 'especes',

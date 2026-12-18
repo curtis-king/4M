@@ -22,7 +22,7 @@ class UiLotTwoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function user(array $permissions = ['view visits', 'create visit', 'create invoice', 'view invoices']): User
+    private function user(array $permissions = ['view visits', 'create visit', 'create invoice', 'view invoices', 'manage payments']): User
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -200,6 +200,24 @@ class UiLotTwoTest extends TestCase
         ]))->assertSessionHasErrors('after_save');
 
         $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_billing_without_payment_right_issues_invoice_but_refuses_cash(): void
+    {
+        $user = $this->user(['view visits', 'create visit', 'create invoice', 'view invoices']);
+
+        $this->actingAs($user)->post(route('visits.store'), $this->payload($this->patient(), [
+            'after_save' => 'encaisser',
+            'payment_amount' => '10000',
+            'payment_method' => 'especes',
+        ]))->assertSessionHasErrors('payment_amount');
+        $this->assertSame(0, Visit::count());
+
+        $this->actingAs($user)->post(route('visits.store'), $this->payload($this->patient(), [
+            'after_save' => 'encaisser',
+            'payment_amount' => '0',
+        ]))->assertRedirect();
+        $this->assertSame('envoyee', Invoice::firstOrFail()->status);
     }
 
     public function test_form_defaults_to_realised_and_offers_one_entry_point(): void

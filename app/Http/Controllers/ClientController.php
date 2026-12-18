@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\ClientSite;
 use App\Models\InsuranceContract;
 use App\Models\Insurer;
+use App\Models\Visit;
 use App\Rules\NiuRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -270,8 +271,19 @@ class ClientController extends Controller
         $client->load(['agents', 'sites', 'invoices.client', 'insuranceContracts.insurer']);
         $invoices = $client->invoices()->latest()->paginate(10, ['*'], 'invoices_page');
         $insurers = Insurer::orderBy('name')->get();
+        $visits = $client->type === 'assureur' || ! request()->user()->can('view visits')
+            ? null
+            : Visit::with(['agent', 'agents', 'visitInvoice', 'statementItems.invoice'])
+                ->where('client_id', $client->id)
+                ->latest('visit_date')
+                ->latest('id')
+                ->paginate(10, ['*'], 'visits_page');
+        $balanceDue = (float) $client->invoices()
+            ->whereNotIn('status', ['annulee', 'brouillon'])
+            ->selectRaw('SUM(total - COALESCE(paid_amount, 0)) as due')
+            ->value('due');
 
-        return view('clients.show', compact('client', 'invoices', 'insurers'));
+        return view('clients.show', compact('client', 'invoices', 'insurers', 'visits', 'balanceDue'));
     }
 
     public function edit(Client $client)

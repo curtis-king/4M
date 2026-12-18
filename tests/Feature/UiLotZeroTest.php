@@ -62,7 +62,7 @@ class UiLotZeroTest extends TestCase
 
     public function test_certified_invoice_does_not_offer_status_changes(): void
     {
-        $user = $this->userWithPermissions(['view invoices', 'edit invoice', 'print invoice']);
+        $user = $this->userWithPermissions(['view invoices', 'edit invoice', 'print invoice', 'view financial data']);
         $invoice = $this->invoice($user, [
             'sfec_certified' => true,
             'sfec_certification_number' => 'CERT-LOT0-001',

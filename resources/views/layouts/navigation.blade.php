@@ -14,7 +14,7 @@
     class="fixed inset-0 z-30 bg-ink-900/40 lg:hidden"></div>
 
 <aside x-cloak
-    class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full transform flex-col border-r border-ink-100 bg-white transition-all duration-150 ease-out lg:static lg:translate-x-0"
+    class="print:hidden fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full transform flex-col border-r border-ink-100 bg-white transition-all duration-150 ease-out lg:static lg:translate-x-0"
     :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', collapsed ? 'lg:w-[4.5rem]' : 'lg:w-64']"
     aria-label="Menu principal">
 

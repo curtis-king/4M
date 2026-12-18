@@ -34,6 +34,8 @@
 
     <div class="space-y-6 p-4 sm:p-6 lg:p-8">
 
+        @include('dashboard.partials.a-traiter')
+
         {{-- KPI trésorerie --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-2xl bg-white p-6 shadow-card">
