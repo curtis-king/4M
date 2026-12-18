@@ -1,17 +1,17 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Prestations de services</h2>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Visites</h2>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('visits.calendar') }}" class="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                     Calendrier
                 </a>
                 @can('create visit')
                 <a href="{{ route('visits.grouped.create') }}" class="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
-                    + Prestation groupée
+                    + Visite de groupe
                 </a>
-                <a href="{{ route('visits.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    + Nouvelle prestation
+                <a href="{{ route('visits.create') }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    + Nouvelle visite
                 </a>
                 @endcan
             </div>
@@ -20,7 +20,6 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <x-billing-tabs />
 
             <x-flash class="mb-4" />
 
@@ -55,11 +54,10 @@
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient(s)</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
                                 @if ($canFin)
                                     <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Montant</th>
                                 @endif
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Facturation</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">État</th>
                                 <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
                             </tr>
                         </thead>
@@ -82,16 +80,11 @@
                                     @php
                                         $patients = collect(explode(',', (string) $visit->assured_name))->map(fn ($n) => trim($n))->filter()->values();
                                     @endphp
-                                    <td class="px-4 py-3 text-sm text-gray-600"><div class="max-w-[14rem] truncate" title="{{ $visit->client->name }}">{{ $visit->client->name }}</div></td>
+                                    <td class="px-4 py-3 text-sm text-gray-600"><div class="max-w-[12rem] truncate" title="{{ $visit->client->name }}">{{ $visit->client->name }}</div></td>
                                     <td class="px-4 py-3 text-sm text-gray-600">
-                                        <div class="max-w-[14rem] truncate" title="{{ $patients->implode(', ') }}">
+                                        <div class="max-w-[12rem] truncate" title="{{ $patients->implode(', ') }}">
                                             {{ $patients->first() ?? '—' }}@if ($patients->count() > 1)<span class="ml-1 text-xs font-medium text-gray-400">+{{ $patients->count() - 1 }}</span>@endif
                                         </div>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$visit->status] ?? 'bg-gray-100 text-gray-800' }}">
-                                            {{ \App\Support\Ui::label($visit->status) }}
-                                        </span>
                                     </td>
                                     @if ($canFin)
                                         <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium text-gray-900">
@@ -100,14 +93,14 @@
                                     @endif
                                     <td class="px-4 py-3 whitespace-nowrap text-sm">
                                         @if (!$isRealised)
-                                            <span class="text-gray-400">—</span>
+                                            <x-ui.status :value="$visit->status" />
                                         @elseif ($isBilled)
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Facturée</span>
+                                            <x-ui.status value="facturee" />
                                         @else
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">À facturer</span>
+                                            <x-ui.status value="a_facturer" />
                                         @endif
                                         @if ($billedInvoice)
-                                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="mt-0.5 block text-xs font-medium text-blue-600 hover:text-blue-900">{{ $billedInvoice->number }}</a>
+                                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="mt-0.5 block text-xs font-medium text-primary-700 hover:text-primary-900">{{ $billedInvoice->number }}</a>
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap text-right text-sm">
@@ -121,11 +114,11 @@
                                                 @if ($canBillDirect)
                                                     <form method="POST" action="{{ route('visits.invoice', $visit) }}" class="inline" onsubmit="this.querySelector('button').disabled = true">
                                                         @csrf
-                                                        <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Facturer</button>
+                                                        <button type="submit" class="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-50">Facturer</button>
                                                     </form>
                                                 @endif
                                             @endcan
-                                            <a href="{{ route('visits.show', $visit) }}" class="rounded-lg px-2 py-1.5 text-blue-600 hover:bg-blue-50 hover:text-blue-900">Voir</a>
+                                            <a href="{{ route('visits.show', $visit) }}" class="rounded-lg px-2 py-1.5 text-primary-700 hover:bg-blue-50 hover:text-primary-900">Voir</a>
                                             @if ($canEditRow || $canDeleteRow || $canPeriodicRow)
                                             <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
                                                 <button type="button" @click="open = !open" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800" aria-label="Plus d'actions">
@@ -144,7 +137,7 @@
                                                     @endif
                                                     @if ($canDeleteRow)
                                                         <form method="POST" action="{{ route('visits.destroy', $visit) }}"
-                                                            onsubmit="return confirm(@js('Supprimer la prestation du '.$visit->visit_date->format('d/m/Y').' ?'))">
+                                                            data-confirm="{{ 'Supprimer la visite du '.$visit->visit_date->format('d/m/Y').' ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                                             @csrf @method('DELETE')
                                                             <button type="submit" class="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50">Supprimer</button>
                                                         </form>
@@ -157,7 +150,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canFin ? 7 : 6 }}" class="px-6 py-12 text-center text-gray-500">Aucune prestation trouvée.</td>
+                                    <td colspan="{{ $canFin ? 6 : 5 }}" class="px-6 py-12 text-center text-gray-500">Aucune visite trouvée.</td>
                                 </tr>
                             @endforelse
                         </tbody>

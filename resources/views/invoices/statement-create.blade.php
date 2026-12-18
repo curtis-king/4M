@@ -9,7 +9,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Facture périodique</h2>
+                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Facture assureur / entreprise</h2>
                 <p class="text-sm text-gray-500 mt-0.5">Regroupement de factures de visite sur une période libre — assureur, entreprise ou particulier</p>
             </div>
         </div>
@@ -27,13 +27,13 @@
                             @if ($canQuickCreateClient)
                                 <button type="button"
                                     @click="$dispatch('quick-client-open', { type: '{{ $quickClientTypes[0] }}', scope: 'statement' })"
-                                    class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                    class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                     ＋ Nouveau destinataire
                                 </button>
                             @endif
                         </div>
                         <select id="recipient_id" x-model="recipientId" x-on:change="applyDefaultDiscount(); loadOptions()"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">— Sélectionner un destinataire —</option>
                             @php
                                 $recipientGroups = [
@@ -62,12 +62,12 @@
                     <div>
                         <label for="start_date" class="block text-sm font-medium text-gray-700">Du *</label>
                         <input type="date" id="start_date" x-model="startDate" x-on:change="loadOptions()"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     </div>
                     <div>
                         <label for="end_date" class="block text-sm font-medium text-gray-700">Au *</label>
                         <input type="date" id="end_date" x-model="endDate" x-on:change="loadOptions()"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     </div>
                 </div>
                 <p class="text-xs text-gray-500 mt-3">
@@ -131,10 +131,10 @@
                                             <tr :class="isSelected(v.id) ? 'bg-blue-50' : 'hover:bg-gray-50'">
                                                 <td class="px-6 py-2">
                                                     <input type="checkbox" name="visit_invoice_ids[]" :value="v.id" :checked="isSelected(v.id)" @change="toggle(v)"
-                                                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                                        class="rounded border-gray-300 text-blue-600 focus:ring-primary-500">
                                                 </td>
                                                 <td class="px-4 py-2 whitespace-nowrap">
-                                                    <a :href="'{{ url('/invoices') }}/' + v.id" class="font-medium text-blue-600 hover:underline" x-text="v.number"></a>
+                                                    <a :href="'{{ url('/invoices') }}/' + v.id" class="font-medium text-primary-700 hover:underline" x-text="v.number"></a>
                                                 </td>
                                                 <td class="px-4 py-2 whitespace-nowrap">
                                                     <div class="text-gray-700" x-text="v.visit_date"></div>
@@ -175,17 +175,17 @@
                             <div>
                                 <label for="subject" class="block text-sm font-medium text-gray-700">Objet</label>
                                 <input type="text" name="subject" id="subject" placeholder="Ex. Contrôle périodique des eaux de production"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="sample_nature" class="block text-sm font-medium text-gray-700">Nature des échantillons</label>
                                 <input type="text" name="sample_nature" id="sample_nature" placeholder="Ex. Eau, aliment, surface..."
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="company_site" class="block text-sm font-medium text-gray-700">Site de l'entreprise</label>
                                 <select x-model="companySiteMode" id="company_site"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     <option value="">— Aucun / sélectionner —</option>
                                     @foreach ($entrepriseSites as $entreprise)
                                         <optgroup label="{{ $entreprise->name }}">
@@ -198,7 +198,7 @@
                                 </select>
                                 <input type="text" x-show="companySiteMode === '__autre__'" x-model="companySiteOther"
                                     placeholder="Ex. Usine Bonabéri, siège..."
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <input type="hidden" name="company_site" :value="companySiteValue">
                                 @if ($entrepriseSites->isEmpty())
                                     <p class="mt-1 text-xs text-gray-400">Aucun site référencé. Ajoutez-en depuis la fiche entreprise.</p>
@@ -218,13 +218,13 @@
                                 <label for="preauthorization_code" class="block text-sm font-medium text-gray-700">Code de pré-autorisation</label>
                                 <input type="text" name="preauthorization_code" id="preauthorization_code"
                                     placeholder="Ex. numéro de facture transmis par le client"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="preauthorization_total" class="block text-sm font-medium text-gray-700">Prix total (P.T)</label>
                                 <input type="number" step="0.01" min="0" name="preauthorization_total" id="preauthorization_total"
                                     placeholder="Ex. 150000"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                         </div>
                     </div>
@@ -241,7 +241,7 @@
                                 </label>
                                 <input type="number" step="0.01" min="0" max="100" name="discount_value" id="discount_value"
                                     x-model.number="discountValue"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <p class="text-xs text-gray-400 mt-1">Remise libre. Saisissez 0 pour n'accorder aucune remise.</p>
                             </div>
                             <div class="flex justify-end items-end">
@@ -264,7 +264,7 @@
                                     </div>
                                     <p class="text-xs text-gray-400 mt-1" x-show="!count">Aucune facture sélectionnée.</p>
                                     <button type="submit" :disabled="!count"
-                                        :class="count ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-300 cursor-not-allowed'"
+                                        :class="count ? 'bg-primary-600 hover:bg-primary-700' : 'bg-gray-300 cursor-not-allowed'"
                                         class="w-full mt-2 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition">
                                         Générer la facture (<span x-text="count"></span> facture(s))
                                     </button>

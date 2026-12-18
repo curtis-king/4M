@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Nouvelle prestation de services</h2>
+        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Nouvelle visite</h2>
     </x-slot>
 
     @php
@@ -31,7 +31,7 @@
                                 @can('create client')
                                     <button type="button"
                                         @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'visit' })"
-                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                         ＋ Nouveau client
                                     </button>
                                 @endcan
@@ -42,7 +42,7 @@
                                     @focus="open = true"
                                     @input="open = true"
                                     placeholder="Rechercher une société / un assuré..."
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm pr-10">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-10">
                                 <input type="hidden" name="client_id" :value="clientId">
                                 <button type="button" @click="open = !open"
                                     class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
@@ -68,13 +68,13 @@
                                 <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
                                 @can('edit client')
                                     <button type="button" x-show="clientId" @click="$dispatch('quick-contract-open', { clientId: clientId, clientName: clientSearch, scope: 'visit' })"
-                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                         ＋ Nouveau contrat
                                     </button>
                                 @endcan
                             </div>
                             <select name="insurance_contract_id" id="contract_id" x-model="selectedContractId"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">— Sans assurance —</option>
                                 <template x-for="c in contracts" :key="c.id">
                                     <option :value="c.id" x-text="c.insurer + ' — ' + c.coverage_rate + '%'"></option>
@@ -97,7 +97,7 @@
                                         <label class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 transition"
                                             :class="selectedAgentIds.includes(String(a.id)) ? 'border-blue-300 bg-blue-50 text-blue-700' : 'text-gray-700'">
                                             <input type="checkbox" name="agent_ids[]" :value="String(a.id)" x-model="selectedAgentIds"
-                                                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                                class="rounded border-gray-300 text-blue-600 focus:ring-primary-500">
                                             <span x-text="a.name + (a.matricule ? ' (' + a.matricule + ')' : '')"></span>
                                         </label>
                                     </template>
@@ -118,23 +118,23 @@
                             <label for="beneficiary_name" class="block text-sm font-medium text-gray-700">Employé non référentiel</label>
                             <input type="text" name="beneficiary_name" id="beneficiary_name" value="{{ old('beneficiary_name') }}"
                                 placeholder="Nom si absent du référentiel..."
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <p class="mt-1 text-xs text-gray-400">Facultatif — à renseigner uniquement si la personne n'existe pas dans la liste.</p>
                         </div>
                         <div>
                             <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la prestation</label>
                             <input type="text" name="objet" id="objet" value="{{ old('objet') }}" placeholder="Ex : Bilan annuel"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de la prestation *</label>
                             <input type="date" name="visit_date" id="visit_date" value="{{ old('visit_date', now()->format('Y-m-d')) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="status" class="block text-sm font-medium text-gray-700">Statut *</label>
                             <select name="status" id="status" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="planifiee" {{ old('status', 'planifiee') === 'planifiee' ? 'selected' : '' }}>Planifiée</option>
                                 <option value="realisee" {{ old('status') === 'realisee' ? 'selected' : '' }}>Réalisée</option>
                                 <option value="annulee" {{ old('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
@@ -148,17 +148,17 @@
                         <div class="flex items-center justify-between mb-2">
                             <label class="block text-sm font-medium text-gray-700">Examens / prestations</label>
                             <button type="button" @click="addRow()"
-                                class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+                                class="inline-flex items-center gap-1 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                 + Ajouter une ligne
                             </button>
                             <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-600 cursor-pointer">
                                 <input type="checkbox" x-model="isAlimentaire"
-                                    class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+                                    class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
                                 Contrôle alimentaire
                             </label>
                         </div>
                         <div class="flex flex-wrap gap-2 mb-2">
-                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
                                 <button type="button" @click="catFilter = f.key"
                                     :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                     class="text-xs font-medium px-3 py-1.5 rounded-full transition"
@@ -185,10 +185,10 @@
                                                 <label class="block text-xs font-medium text-gray-500 mb-1">Mode de désignation</label>
                                                 <div class="flex gap-1 mb-2">
                                                     <button type="button" @click="setRowMode(i, 'service')"
-                                                        :class="row.designation_mode === 'service' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                        :class="row.designation_mode === 'service' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                                         class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Service du catalogue</button>
                                                     <button type="button" @click="setRowMode(i, 'libre')"
-                                                        :class="row.designation_mode === 'libre' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                        :class="row.designation_mode === 'libre' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                                         class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Désignation libre</button>
                                                 </div>
                                                 <div x-show="row.designation_mode === 'service'">
@@ -208,7 +208,7 @@
                                                 <input type="text" x-model="row.description" required
                                                     :name="'exam_items[' + i + '][description]'"
                                                     :placeholder="row.designation_mode === 'libre' ? 'Ex. Ticket 12345' : 'Description de la prestation'"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                                    class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                                 <input type="hidden" :name="'exam_items[' + i + '][designation_mode]'" :value="row.designation_mode">
                                             </td>
                                             <td class="px-3 py-2">
@@ -273,27 +273,27 @@
                                 <label for="produit_alimentaire" class="block text-sm font-medium text-gray-700">Produit alimentaire *</label>
                                 <input type="text" name="produit_alimentaire" id="produit_alimentaire" value="{{ old('produit_alimentaire') }}"
                                     placeholder="Ex : Eau minérale, lait, viande..."
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="numero_lot" class="block text-sm font-medium text-gray-700">Numéro de lot</label>
                                 <input type="text" name="numero_lot" id="numero_lot" value="{{ old('numero_lot') }}" placeholder="Ex : LOT-2026-045"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="origine_produit" class="block text-sm font-medium text-gray-700">Origine du produit</label>
                                 <input type="text" name="origine_produit" id="origine_produit" value="{{ old('origine_produit') }}" placeholder="Ex : Brasseur de Brazzaville"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="date_prelevement" class="block text-sm font-medium text-gray-700">Date de prélèvement</label>
                                 <input type="date" name="date_prelevement" id="date_prelevement" value="{{ old('date_prelevement') }}"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="type_controle" class="block text-sm font-medium text-gray-700">Type de contrôle</label>
                                 <select name="type_controle" id="type_controle"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     <option value="">— Sélectionner —</option>
                                     <option value="routine" {{ old('type_controle') === 'routine' ? 'selected' : '' }}>Routine</option>
                                     <option value="surveillance" {{ old('type_controle') === 'surveillance' ? 'selected' : '' }}>Surveillance</option>
@@ -304,7 +304,7 @@
                             <div>
                                 <label for="statut_resultat" class="block text-sm font-medium text-gray-700">Résultat global</label>
                                 <select name="statut_resultat" id="statut_resultat"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     <option value="">— Sélectionner —</option>
                                     <option value="en_attente" {{ old('statut_resultat') === 'en_attente' ? 'selected' : '' }}>En attente</option>
                                     <option value="conforme" {{ old('statut_resultat') === 'conforme' ? 'selected' : '' }}>Conforme</option>
@@ -319,18 +319,18 @@
                             <label for="discount_value" class="block text-sm font-medium text-gray-700">Remise globale (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="discount_value" id="discount_value"
                                 x-model.number="globalDiscount"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="patient_paid" class="block text-sm font-medium text-gray-700">Montant reçu du patient (FCFA)</label>
                             <input type="number" step="0.01" min="0" name="patient_paid" id="patient_paid" value="{{ old('patient_paid') }}"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <p class="text-xs text-gray-400 mt-1" x-show="selectedContractId">Part patient attendue : <span x-text="fmt(patientPart)"></span> FCFA</p>
                         </div>
                         <div>
                             <label for="notes" class="block text-sm font-medium text-gray-700">Notes</label>
                             <textarea name="notes" id="notes" rows="2"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">{{ old('notes') }}</textarea>
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">{{ old('notes') }}</textarea>
                         </div>
                     </div>
 
@@ -372,7 +372,7 @@
 
                     <div class="flex items-center justify-end gap-3 pt-4">
                         <a href="{{ route('visits.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
-                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Créer la prestation</button>
+                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Enregistrer la visite</button>
                     </div>
 
                     @include('components.service-picker-modal')

@@ -4,17 +4,17 @@
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Factures</h2>
             <div class="flex flex-wrap items-center gap-2">
                 @can('export financial data')
-                <a href="{{ route('finance.exports') }}" class="inline-flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('finance.exports') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
                     Export Sage
                 </a>
                 @endcan
                 @can('create invoice')
-                <a href="{{ route('invoices.statement.create') }}" class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('invoices.statement.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Facture périodique
+                    Facture assureur / entreprise
                 </a>
-                <a href="{{ route('invoices.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('invoices.create') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition" title="Facture sans visite (client de passage, produit…)">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Nouvelle facture
                 </a>
@@ -25,7 +25,6 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <x-billing-tabs />
 
             @if (session('success'))
                 <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
@@ -114,11 +113,11 @@
                         Certifiées SFEC <span class="ml-1 text-xs opacity-75">({{ $nbCertifiees }})</span>
                     </a>
                     <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['statement' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('statement') ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('statement') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Mensuelles <span class="ml-1 text-xs opacity-75">({{ $nbMensuelles }})</span>
                     </a>
                     <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['controle_alimentaire' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('controle_alimentaire') ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('controle_alimentaire') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Contrôle alimentaire <span class="ml-1 text-xs opacity-75">({{ $nbControle }})</span>
                     </a>
                 </div>
@@ -134,8 +133,8 @@
                                 <input type="hidden" name="controle_alimentaire" value="1">
                             @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
-                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les statuts</option>
                             <option value="brouillon" {{ request('status') === 'brouillon' ? 'selected' : '' }}>Brouillon</option>
                             <option value="envoyee" {{ request('status') === 'envoyee' ? 'selected' : '' }}>Envoyée</option>
@@ -214,9 +213,7 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                            {{ \App\Support\Ui::label($invoice->status) }}
-                                        </span>
+                                        <x-ui.status :value="$invoice->status" />
                                     </td>
                                     @if ($canFin)
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900">

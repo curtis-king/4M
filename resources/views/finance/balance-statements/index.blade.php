@@ -226,9 +226,7 @@
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span>{{ $movement['label'] }}</span>
                                             @if ($movement['type'] === 'invoice' && $movement['status'])
-                                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium {{ $movement['status_badge'] }}">
-                                                    {{ \App\Support\Ui::label($movement['status']) }}
-                                                </span>
+                                                <x-ui.status :value="$movement['status']" />
                                             @endif
                                             @if ($movement['type'] === 'payment')
                                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Encaissement</span>

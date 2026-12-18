@@ -219,7 +219,7 @@
                         <div class="text-center py-10">
                             <p class="text-sm text-gray-400">Aucune facture.</p>
                             @can('create invoice')
-                            <a href="{{ route('invoices.create', ['client_id' => $client->id]) }}" class="text-sm text-blue-600 hover:text-blue-800 mt-2 inline-block">+ Créer une facture</a>
+                            <a href="{{ route('invoices.create', ['client_id' => $client->id]) }}" class="text-sm text-primary-700 hover:text-primary-900 mt-2 inline-block">+ Créer une facture</a>
                             @endcan
                         </div>
                         @endif
@@ -268,7 +268,7 @@
                                     </div>
                                     @can('edit client')
                                     <form method="POST" action="{{ route('clients.agents.destroy', [$client, $agent]) }}"
-                                        onsubmit="return confirm(@js('Supprimer l\'agent « '.$agent->name.' » ?'))">
+                                        data-confirm="{{ 'Supprimer l\'agent « '.$agent->name.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                     </form>
@@ -320,7 +320,7 @@
                                             @can('edit client')
                                             <button type="button" @click="editing = true" class="text-xs text-gray-400 hover:text-gray-700">Modifier</button>
                                             <form method="POST" action="{{ route('clients.sites.destroy', [$client, $site]) }}"
-                                                onsubmit="return confirm(@js('Supprimer le site « '.$site->name.' » ?'))">
+                                                data-confirm="{{ 'Supprimer le site « '.$site->name.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                             </form>
@@ -407,7 +407,7 @@
                                         @can('edit client')
                                         <button @click="editOpen = !editOpen" class="text-xs text-gray-400 hover:text-gray-700">Modifier</button>
                                         <form method="POST" action="{{ route('clients.contracts.destroy', [$client, $contract]) }}"
-                                            onsubmit="return confirm(@js('Supprimer le contrat « '.$contract->contract_number.' » ?'))">
+                                            data-confirm="{{ 'Supprimer le contrat « '.$contract->contract_number.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-xs text-gray-400 hover:text-red-500">Supprimer</button>
                                         </form>

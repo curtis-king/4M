@@ -1,7 +1,7 @@
 <x-guest-layout>
     <div class="mb-6">
-        <h1 class="text-xl font-semibold text-gray-900">Bon retour</h1>
-        <p class="mt-1 text-sm text-gray-500">Connectez-vous pour accéder à votre espace.</p>
+        <h1 class="text-xl font-semibold text-ink-900">Connexion</h1>
+        <p class="mt-1 text-sm text-gray-500">Accédez à votre espace de travail du centre.</p>
     </div>
 
     <!-- Session Status -->
@@ -13,7 +13,7 @@
         <!-- Email Address -->
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" placeholder="vous@labo4m.cg" />
+            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" placeholder="prenom.nom@labo4m.com" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 

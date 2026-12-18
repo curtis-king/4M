@@ -191,7 +191,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">Assureur *</label>
                     <select x-model="form.insurer_id" required
-                        class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                        class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         <option value="">— Sélectionner un assureur —</option>
                         <template x-for="insurer in insurers" :key="insurer.id">
                             <option :value="insurer.id" x-text="insurer.name"></option>
@@ -211,22 +211,22 @@
                         <div class="md:col-span-2">
                             <label class="block text-xs font-medium text-gray-600 mb-1">Nom de l'assureur *</label>
                             <input type="text" x-model="form.new_insurer_name" maxlength="255" placeholder="Ex. NASSIMA ASSURANCES"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Téléphone *</label>
                             <input type="tel" x-model="form.new_insurer_phone" maxlength="20" inputmode="tel" placeholder="+242 06 XXX XXXX"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Remise négociée (%)</label>
                             <input type="number" x-model="form.new_insurer_discount_rate" step="0.5" min="0" max="100" placeholder="0"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
                             <input type="email" x-model="form.new_insurer_email" maxlength="255" placeholder="contact@assureur.cg"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                     </div>
                 </div>
@@ -236,17 +236,17 @@
                         <label class="block text-xs font-medium text-gray-600 mb-1">Taux de couverture (%) *</label>
                         <input type="number" x-ref="coverageInput" x-model="form.coverage_rate" required step="0.01" min="0" max="100"
                             placeholder="Ex. 80"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Début *</label>
                         <input type="date" x-model="form.start_date" required
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Fin (facultatif)</label>
                         <input type="date" x-model="form.end_date" :min="form.start_date"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
                 </div>
 
@@ -261,7 +261,7 @@
                 <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
                     <button type="button" @click="close()" class="text-sm text-gray-600 hover:text-gray-900">Annuler</button>
                     <button type="submit" :disabled="saving"
-                        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        class="bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         <span x-text="saving ? 'Création…' : 'Créer le contrat'">Créer le contrat</span>
                     </button>
                 </div>

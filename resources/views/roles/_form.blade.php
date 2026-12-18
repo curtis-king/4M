@@ -19,14 +19,14 @@
                 <input type="text" name="name" value="{{ old('name', $role->name ?? '') }}"
                     placeholder="ex : secretaire, biologiste..."
                     @if (isset($role) && $role->name === 'administrateur') disabled @endif
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                 <p class="mt-1 text-xs text-gray-400">Identifiant unique : lettres minuscules, chiffres et underscores.</p>
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">Appellation affichée</label>
                 <input type="text" name="label" value="{{ old('label', $role->label ?? '') }}"
                     placeholder="ex : Secrétaire"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                 <p class="mt-1 text-xs text-gray-400">Libellé visible dans l'application (utilisateurs, tableau de bord…).</p>
             </div>
         </div>
@@ -55,7 +55,7 @@
                                     name="permissions[]"
                                     value="{{ $permission['name'] }}"
                                     {{ in_array($permission['name'], $assigned, true) ? 'checked' : '' }}
-                                    class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    class="rounded border-gray-300 text-blue-600 focus:ring-primary-500">
                                 <span>{{ $permission['label'] }}</span>
                             </label>
                         @endforeach

@@ -92,7 +92,7 @@
 
             <div class="flex items-center justify-between">
                 <a href="{{ route('finance.imports') }}" class="text-sm font-medium text-primary-600 hover:text-primary-700">← Retour aux imports</a>
-                <a href="{{ route('finance.exports') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Aller aux exports comptables</a>
+                <a href="{{ route('finance.exports') }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Aller aux exports comptables</a>
             </div>
         </div>
     </div>

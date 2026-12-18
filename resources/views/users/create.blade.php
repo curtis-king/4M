@@ -22,13 +22,13 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Nom complet *</label>
                         <input type="text" name="name" value="{{ old('name') }}" required
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     </div>
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Email *</label>
                         <input type="email" name="email" value="{{ old('email') }}" required
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -52,7 +52,7 @@
 
                 <div class="flex items-center justify-end gap-3">
                     <a href="{{ route('users.index') }}" class="text-sm text-gray-500 hover:text-gray-700">Annuler</a>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
+                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
                         Créer l'utilisateur
                     </button>
                 </div>

@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center flex-wrap gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Exports comptables (Sage)</h2>
-            <a href="{{ route('finance.imports') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+            <a href="{{ route('finance.imports') }}" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                 Importer des données
             </a>
         </div>
@@ -66,7 +66,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <button type="submit" class="bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium px-5 py-2 rounded-lg inline-flex items-center gap-2">
+                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-5 py-2 rounded-lg inline-flex items-center gap-2">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                             Télécharger le CSV
                         </button>
@@ -97,7 +97,7 @@
                             <label class="block text-xs font-medium text-gray-500 mb-1">Date fin</label>
                             <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to', $defaultTo) }}" class="rounded-lg border-gray-300 shadow-sm text-sm" required>
                         </div>
-                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-5 py-2 rounded-lg inline-flex items-center gap-2">
+                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-5 py-2 rounded-lg inline-flex items-center gap-2">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                             Télécharger le CSV
                         </button>

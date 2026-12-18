@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Paramètres du laboratoire</h2>
+        <h2 class="font-semibold text-xl text-gray-900 leading-tight">Paramètres du centre</h2>
     </x-slot>
 
     <div class="py-6">
@@ -16,12 +16,12 @@
                         <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700">Nom du laboratoire *</label>
                             <input type="text" name="name" value="{{ old('name', $settings->name) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700">Adresse *</label>
                             <textarea name="address" rows="2" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">{{ old('address', $settings->address) }}</textarea>
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">{{ old('address', $settings->address) }}</textarea>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Téléphone *</label>
@@ -150,14 +150,14 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <form method="POST" action="{{ route('settings.repair-access') }}" class="inline-block" onsubmit="return confirm('Réparer les permissions et rôles ? Cela recréera les permissions manquantes et resynchronisera les rôles de base.')">
+                    <form method="POST" action="{{ route('settings.repair-access') }}" class="inline-block" data-confirm="Réparer les permissions et rôles ? Cela recréera les permissions manquantes et resynchronisera les rôles de base." data-confirm-action="Réparer" data-confirm-tone="primary">
                         @csrf
                         <button type="submit" class="text-sm font-medium text-gray-600 hover:text-gray-900 underline">
                             Réparer les accès (permissions & rôles)
                         </button>
                     </form>
 
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
+                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
                         Enregistrer les paramètres
                     </button>
                 </div>

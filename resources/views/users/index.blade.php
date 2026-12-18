@@ -35,7 +35,7 @@
                 <div class="px-6 py-4 border-b border-gray-200">
                     <form method="GET" class="flex gap-2 items-center">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher un utilisateur..."
-                            class="border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500 w-64">
+                            class="border-gray-300 rounded-lg text-sm focus:border-primary-500 focus:ring-primary-500 w-64">
                         <button type="submit" class="text-gray-500 hover:text-gray-700 text-sm">OK</button>
                         @if (request('search'))
                             <a href="{{ route('users.index') }}" class="text-gray-400 hover:text-gray-600 text-sm ml-1">&times;</a>
@@ -72,7 +72,7 @@
                                         <a href="{{ route('users.edit', $user) }}" class="text-gray-400 hover:text-gray-600 mr-3">Modifier</a>
                                         @if ($user->id !== auth()->id())
                                             <form method="POST" action="{{ route('users.destroy', $user) }}" class="inline"
-                                                onsubmit="return confirm(@js('Supprimer l\'utilisateur « '.$user->name.' » ? Ses factures et devis seront conservés.'))">
+                                                data-confirm="{{ 'Supprimer l\'utilisateur « '.$user->name.' » ? Ses factures et devis seront conservés.' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-gray-400 hover:text-red-500">Supprimer</button>
                                             </form>

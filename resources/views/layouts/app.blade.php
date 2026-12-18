@@ -18,24 +18,42 @@
 </head>
 
 <body class="font-sans antialiased">
-    <div class="flex h-screen overflow-hidden bg-gray-50" x-data="{ sidebarOpen: false, sidebarHover: false }">
+    <div class="flex h-screen overflow-hidden bg-ink-25"
+        x-data="{
+            sidebarOpen: false,
+            collapsed: localStorage.getItem('4m.sidebar.collapsed') === '1',
+            toggleCollapsed() {
+                this.collapsed = !this.collapsed;
+                localStorage.setItem('4m.sidebar.collapsed', this.collapsed ? '1' : '0');
+            },
+        }">
         @include('layouts.navigation')
 
         <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
             @include('layouts.topbar')
 
-            <!-- Page Content -->
-            <main class="flex-1 overflow-y-auto">
+            <!-- Contenu de la page -->
+            <main class="flex-1 overflow-y-auto" id="contenu">
+                @isset($header)
+                    <div class="px-4 pt-6 sm:px-6 lg:px-8">
+                        <div class="mx-auto max-w-7xl page-header">
+                            {{ $header }}
+                        </div>
+                    </div>
+                @endisset
+
                 {{ $slot }}
             </main>
 
-            <footer class="shrink-0 border-t border-gray-200 bg-white px-4 py-2">
+            <footer class="shrink-0 border-t border-ink-100 bg-white px-4 py-2">
                 <div class="flex justify-center">
                     <x-site-signature />
                 </div>
             </footer>
         </div>
     </div>
+
+    <x-ui.confirm-host />
 </body>
 
 </html>

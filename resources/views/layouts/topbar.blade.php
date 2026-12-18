@@ -12,19 +12,19 @@
     </button>
 
     <div class="min-w-0 flex-1">
-        @isset($header)
-            {{ $header }}
-        @endisset
+        <x-ui.breadcrumb />
     </div>
 
-    <div class="hidden items-center md:flex md:w-64 lg:w-80" x-data="topbarSearch()" @click.outside="open = false">
+    <div class="hidden items-center md:flex md:w-64 lg:w-80" x-data="topbarSearch()" @click.outside="open = false"
+        @keydown.window="if ($event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); $refs.searchInput.focus(); }">
         <div class="relative w-full">
             <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
-            <input type="search" x-model="q" @input.debounce.250ms="search()" @focus="if (results && q.trim().length >= 2) open = true"
-                   placeholder="Rechercher un client, une facture..."
-                   class="w-full rounded-xl border-0 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-100" />
+            <input type="search" x-ref="searchInput" aria-label="Recherche globale" x-model="q" @input.debounce.250ms="search()" @focus="if (results && q.trim().length >= 2) open = true"
+                   placeholder="Rechercher un client, une facture…"
+                   class="w-full rounded-xl border-0 bg-gray-50 py-2 pl-9 pr-9 text-sm text-gray-700 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-100" />
+            <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-ink-200 bg-white px-1.5 text-[11px] font-medium text-ink-400" title="Raccourci : touche /">/</kbd>
 
             <div x-show="open" x-cloak x-transition
                  class="absolute left-0 right-0 z-50 mt-2 max-h-96 overflow-auto rounded-2xl border border-gray-100 bg-white p-2 shadow-card">
