@@ -34,7 +34,7 @@
                     @csrf @method('PUT')
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
-                            <label for="client_id" class="block text-sm font-medium text-gray-700">Société / Assuré *</label>
+                            <label for="client_id" class="block text-sm font-medium text-gray-700">Patient ou client *</label>
                             <div class="relative mt-1" x-data="{ open: false }" @click.away="open = false">
                                 <input type="text"
                                     x-model="clientSearch"
@@ -113,12 +113,12 @@
                             <p class="mt-1 text-xs text-gray-400">Facultatif — à renseigner uniquement si la personne n'existe pas dans la liste.</p>
                         </div>
                         <div>
-                            <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la prestation</label>
+                            <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la visite</label>
                             <input type="text" name="objet" id="objet" value="{{ old('objet', $visit->objet) }}" placeholder="Ex : Bilan annuel"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
-                            <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de la prestation *</label>
+                            <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de la visite *</label>
                             <input type="date" name="visit_date" value="{{ old('visit_date', $visit->visit_date->format('Y-m-d')) }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
@@ -135,19 +135,8 @@
 
                     {{-- Lignes d'examens --}}
                     <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="block text-sm font-medium text-gray-700">Examens / prestations</label>
-                            <button type="button" @click="addRow()"
-                                class="inline-flex items-center gap-1 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
-                                + Ajouter une ligne
-                            </button>
-                            <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-600 cursor-pointer">
-                                <input type="checkbox" x-model="isAlimentaire"
-                                    class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
-                                Contrôle alimentaire
-                            </label>
-                        </div>
-                        <div class="flex flex-wrap gap-2 mb-2">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
                                 <button type="button" @click="catFilter = f.key"
                                     :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
@@ -155,101 +144,13 @@
                                     x-text="f.label"></button>
                             </template>
                         </div>
-                        <div class="overflow-visible border border-gray-200 rounded-lg">
-                            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Désignation</th>
-                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase w-56">Désignation / ticket *</th>
-                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-20">Qté</th>
-                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-28">Prix unit.</th>
-                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-24">Remise %</th>
-                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase w-28">Net</th>
-                                        <th class="px-3 py-2 w-10"></th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-200">
-                                    <template x-for="(row, i) in rows" :key="i">
-                                        <tr>
-                                            <td class="px-3 py-2 align-top">
-                                                <label class="block text-xs font-medium text-gray-500 mb-1">Mode de désignation</label>
-                                                <div class="flex gap-1 mb-2">
-                                                    <button type="button" @click="setRowMode(i, 'service')"
-                                                        :class="row.designation_mode === 'service' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                                        class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Service du catalogue</button>
-                                                    <button type="button" @click="setRowMode(i, 'libre')"
-                                                        :class="row.designation_mode === 'libre' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                                        class="rounded-md px-2 py-1 text-[11px] whitespace-nowrap">Désignation libre</button>
-                                                </div>
-                                                <div x-show="row.designation_mode === 'service'">
-                                                    @include('components.service-picker-field', [
-                                                        'itemVar' => 'row',
-                                                        'itemIndex' => 'i',
-                                                        'serviceName' => "'exam_items[' + i + '][service_id]'",
-                                                    ])
-                                                </div>
-                                                <p x-show="row.designation_mode === 'libre'" class="text-[11px] text-gray-500">
-                                                    Saisissez un libellé ou un numéro de ticket.
-                                                </p>
-                                            </td>
-                                            <td class="px-3 py-2 align-top">
-                                                <label class="block text-xs font-medium text-gray-500 mb-1"
-                                                    x-text="row.designation_mode === 'libre' ? 'Désignation / numéro de ticket *' : 'Désignation *'"></label>
-                                                <input type="text" x-model="row.description" required
-                                                    :name="'exam_items[' + i + '][description]'"
-                                                    :placeholder="row.designation_mode === 'libre' ? 'Ex. Ticket 12345' : 'Description de la prestation'"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                                                <input type="hidden" :name="'exam_items[' + i + '][designation_mode]'" :value="row.designation_mode">
-                                            </td>
-                                            <td class="px-3 py-2">
-                                                <input type="number" step="0.01" min="0.01" x-model.number="row.quantity"
-                                                    :name="'exam_items[' + i + '][quantity]'"
-                                                    class="w-full text-right rounded-lg border-gray-300 shadow-sm text-sm">
-                                            </td>
-                                            <td class="px-3 py-2">
-                                                <input type="number" step="0.01" min="0" x-model.number="row.unit_price"
-                                                    :name="'exam_items[' + i + '][unit_price]'"
-                                                    class="w-full text-right rounded-lg border-gray-300 shadow-sm text-sm">
-                                            </td>
-                                            <td class="px-3 py-2">
-                                                <input type="number" step="0.01" min="0" max="100" x-model.number="row.discount_value"
-                                                    :name="'exam_items[' + i + '][discount_value]'"
-                                                    class="w-full text-right rounded-lg border-gray-300 shadow-sm text-sm">
-                                                <input type="hidden" :name="'exam_items[' + i + '][discount_type]'" value="pourcentage">
-                                            </td>
-                                            <td class="px-3 py-2 text-right font-medium text-gray-900" x-text="fmt(lineNet(row))"></td>
-                                            <td class="px-3 py-2 text-right">
-                                                <button type="button" @click="rows.splice(i, 1)"
-                                                    class="text-red-400 hover:text-red-600 text-xs">✕</button>
-                                            </td>
-                                        </tr>
-                                        <template x-if="isAlimentaire">
-                                            <tr class="bg-emerald-50/50">
-                                                <td colspan="7" class="px-3 py-2">
-                                                    <div class="flex flex-wrap items-center gap-3 text-xs">
-                                                        <input type="text" :name="'exam_items[' + i + '][resultat_valeur]'" x-model="row.resultat_valeur"
-                                                            placeholder="Résultat" class="w-32 rounded-lg border-gray-300 shadow-sm text-sm">
-                                                        <input type="text" :name="'exam_items[' + i + '][unite_mesure]'" x-model="row.unite_mesure"
-                                                            placeholder="Unité" class="w-24 rounded-lg border-gray-300 shadow-sm text-sm">
-                                                        <input type="text" :name="'exam_items[' + i + '][valeur_limite]'" x-model="row.valeur_limite"
-                                                            placeholder="Limite réglementaire" class="w-36 rounded-lg border-gray-300 shadow-sm text-sm">
-                                                        <select :name="'exam_items[' + i + '][est_conforme]'" x-model="row.est_conforme"
-                                                            class="rounded-lg border-gray-300 shadow-sm text-sm">
-                                                            <option value="">Conformité —</option>
-                                                            <option value="1">Conforme</option>
-                                                            <option value="0">Non conforme</option>
-                                                        </select>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </template>
-                                    <tr x-show="!rows.length">
-                                        <td colspan="7" class="px-3 py-6 text-center text-gray-400 text-sm">Aucune prestation ajoutée.</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <label class="inline-flex items-center gap-2 text-sm text-ink-600 cursor-pointer">
+                                <input type="checkbox" x-model="isAlimentaire"
+                                    class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
+                                Contrôle alimentaire
+                            </label>
                         </div>
+                        @include('visits._exam-lines')
                     </div>
 
                     {{-- Contrôle alimentaire --}}
@@ -310,12 +211,6 @@
                             <input type="number" step="0.01" min="0" max="100" name="discount_value" id="discount_value"
                                 x-model.number="globalDiscount"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                        </div>
-                        <div>
-                            <label for="patient_paid" class="block text-sm font-medium text-gray-700">Montant reçu du patient (FCFA)</label>
-                            <input type="number" step="0.01" min="0" name="patient_paid" id="patient_paid" value="{{ old('patient_paid', $visit->patient_paid) }}"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                            <p class="text-xs text-gray-400 mt-1" x-show="selectedContractId">Part patient attendue : <span x-text="fmt(patientPart)"></span> FCFA</p>
                         </div>
                         <div>
                             <label for="notes" class="block text-sm font-medium text-gray-700">Notes</label>

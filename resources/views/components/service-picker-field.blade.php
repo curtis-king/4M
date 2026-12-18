@@ -10,7 +10,7 @@
 
     <div class="relative">
         <input type="text" x-model="{{ $itemVar }}.service_search"
-            placeholder="Rechercher un service..."
+            placeholder="Rechercher un examen (nom ou code)…"
             @focus="{{ $itemVar }}.service_picker_open = true"
             @input="{{ $itemVar }}.service_picker_open = true"
             @keydown.enter.prevent="selectServiceFromSearch({{ $itemIndex }})"

@@ -3,9 +3,9 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-semibold text-xl text-gray-900 leading-tight">Nouvelle visite de groupe</h2>
-                <p class="text-xs text-gray-500 mt-0.5">Société uniquement — une visite et une zone de prestations par employé.</p>
+                <p class="text-xs text-gray-500 mt-0.5">Campagne d'une entreprise : une visite et ses examens par employé.</p>
             </div>
-            <a href="{{ route('visits.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Retour aux prestations</a>
+            <x-visit-mode current="groupe" />
         </div>
     </x-slot>
 
@@ -419,12 +419,6 @@
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Remise globale (%)</label>
                                         <input type="number" step="0.01" min="0" max="100" x-model.number="entry.discount_value"
                                             :name="'assureds[' + ei + '][discount_value]'"
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-gray-600 mb-1">Montant reçu du patient (FCFA)</label>
-                                        <input type="number" step="0.01" min="0" x-model.number="entry.patient_paid"
-                                            :name="'assureds[' + ei + '][patient_paid]'"
                                             class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                                     </div>
                                 </div>

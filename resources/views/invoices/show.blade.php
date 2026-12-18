@@ -36,6 +36,20 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            @if (request()->boolean('imprimer'))
+                @can('print invoice')
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4">
+                        <p class="text-sm text-brand-900">
+                            <strong>Facture {{ $invoice->number }} prête.</strong>
+                            Reste à payer par le patient : {{ \App\Support\Ui::money($invoice->patientRemaining) }} FCFA.
+                        </p>
+                        <a href="{{ route('invoices.print', [$invoice, 'auto' => 1]) }}" target="_blank" rel="noopener" class="btn btn-primary">
+                            Imprimer la facture
+                        </a>
+                    </div>
+                @endcan
+            @endif
             <x-flash />
 
             {{-- Résumé des montants --}}
