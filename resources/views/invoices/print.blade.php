@@ -398,7 +398,19 @@
 
         @endif
 
-        @if ($invoice->paid_amount > 0)
+        @if (! $invoice->is_statement && $invoice->insurance_covered > 0)
+            <tr>
+                <td>Assurance</td>
+                <td>{{ number_format($invoice->insurance_covered, 0, ',', ' ') }}</td>
+            </tr>
+
+            <tr>
+                <td>Ticket modérateur</td>
+                <td>{{ number_format($invoice->patient_amount, 0, ',', ' ') }}</td>
+            </tr>
+        @endif
+
+        @if ($invoice->paid_amount > 0 || (! $invoice->is_statement && $invoice->insurance_covered > 0))
             <tr>
                 <td>Déjà payé</td>
                 <td>{{ number_format($invoice->paid_amount, 0, ',', ' ') }}</td>

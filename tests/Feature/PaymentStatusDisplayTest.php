@@ -63,4 +63,63 @@ class PaymentStatusDisplayTest extends TestCase
             ->assertSee('Déjà payé')
             ->assertSee('Reste à payer');
     }
+
+    public function test_print_shows_insurance_breakdown_for_visit_invoice(): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach (['view invoices', 'print invoice'] as $permission) {
+            Permission::firstOrCreate(['name' => $permission]);
+        }
+
+        $user = User::factory()->create();
+        $user->givePermissionTo(['view invoices', 'print invoice']);
+
+        $invoice = Invoice::create([
+            'number' => 'F-TEST-ASSUR-000001',
+            'date' => now(),
+            'due_date' => now()->addDays(30),
+            'status' => 'envoyee',
+            'payment_status' => 'a_credit',
+            'subtotal' => 100000,
+            'total' => 100000,
+            'insurance_covered' => 70000,
+            'patient_amount' => 30000,
+            'paid_amount' => 0,
+            'created_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('invoices.print', $invoice))
+            ->assertOk()
+            ->assertSee('Assurance')
+            ->assertSee('70 000')
+            ->assertSee('Ticket modérateur')
+            ->assertSee('30 000')
+            ->assertSee('Déjà payé')
+            ->assertSee('Reste à payer')
+            ->assertSee('100 000');
+
+        $statement = Invoice::create([
+            'number' => 'F-TEST-RELEVE-000001',
+            'date' => now(),
+            'due_date' => now()->addDays(30),
+            'status' => 'envoyee',
+            'payment_status' => 'a_credit',
+            'is_statement' => true,
+            'document_type' => 'periodic',
+            'subtotal' => 100000,
+            'total' => 70000,
+            'insurance_covered' => 70000,
+            'patient_amount' => 0,
+            'paid_amount' => 0,
+            'created_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('invoices.print', $statement))
+            ->assertOk()
+            ->assertSee('Part assureur')
+            ->assertDontSee('Ticket modérateur');
+    }
 }
