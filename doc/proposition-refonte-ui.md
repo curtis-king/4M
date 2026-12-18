@@ -240,6 +240,54 @@ reste selon les retours.
 - Tests : `tests/Feature/UiLotOneTest.php` (5 tests) ; libellés mis à jour dans
   les tests existants.
 
+### Lot 2 — une seule visite : ✅ livré sur `develop` (18/12/2026)
+
+- Formulaire « Nouvelle visite » en 3 sections (Patient, Examens, Détails repliés)
+  et résumé fixe à droite (total, part assurance, part patient).
+- **« Enregistrer et encaisser »** : visite + facture patient émise + encaissement
+  (mode Espèces / Mobile Money / Carte / Virement / Chèque) + bandeau « Imprimer
+  la facture » (impression automatique). « Enregistrer sans facturer » reste
+  possible. Détails : `doc/refonte-facturation-periodique.md` § 15.
+- « Réalisée » par défaut ; prise en charge active détectée et affichée.
+- Bascule **Visite individuelle / Visite de groupe** (un seul bouton « Nouvelle
+  visite » dans la liste).
+- Champ « Montant reçu du patient » supprimé des formulaires.
+- Lignes d'examens en cartes (`visits/_exam-lines`, partagé création /
+  modification) ; filtres rapides Aujourd'hui / À facturer / Planifiées.
+- Non fait : éditeur de lignes commun à la facture manuelle, au devis et à la
+  visite de groupe (le formulaire de groupe garde son propre éditeur).
+
+### Lot 3 — facturation : ✅ livré sur `develop` (18/12/2026)
+
+- **Facturation › À facturer** : par mois, ce qui reste à facturer à chaque
+  assureur et entreprise, « Préparer la facture » ouvre l'assistant prérempli.
+- Liste des factures : onglets Toutes / À émettre / En retard / Assureurs et
+  entreprises / Certifiées SFEC / Contrôle alimentaire.
+- Fiche facture : **historique** (création, visite d'origine, paiements,
+  certification, reprise dans une facture assureur, annulation).
+
+### Lot 4 — pilotage et annuaire : ✅ livré sur `develop` (18/12/2026)
+
+- Bloc **« À traiter »** en tête des tableaux de bord, selon les droits.
+- Annuaire unique : Particuliers / Entreprises / Assureurs dans « Patients &
+  clients ».
+- Fiche client : onglet Visites, solde dû, bouton « Nouvelle visite ».
+- Recherche globale : patients, employés, visites, factures, examens.
+- **Caisse du jour** avec clôture imprimable (totaux par mode, signatures).
+
+### Lot 5 — documents imprimés : ✅ livré sur `develop` (18/12/2026)
+
+- Titres FACTURE PATIENT / FACTURE ASSUREUR / FACTURE ENTREPRISE / RELEVÉ DE
+  COMPTE ; filet rouge caducée ; en-têtes de tableau répétés ; FCFA.
+- Non fait : logos vectorisés (pas de fichier source vectoriel fourni).
+
+### À décider par le client
+
+- **Droits du rôle Secrétaire** : aujourd'hui il n'a ni `create invoice` ni
+  `manage payments` ; à l'accueil il ne voit donc que « Enregistrer la visite ».
+  Pour encaisser au comptoir, lui ajouter ces droits (et `print invoice`) dans
+  Administration › Rôles & permissions.
+
 ## 6. Recette type (pour chaque lot, sur le sandbox)
 
 - Secrétaire : enregistrer 3 visites (patient particulier, patient assuré, groupe
