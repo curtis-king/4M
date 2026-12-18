@@ -45,7 +45,8 @@ class DevisController extends Controller
 
         $statusCounts = Devis::selectRaw('status, count(*) as total')
             ->groupBy('status')
-            ->pluck('total', 'status');
+            ->pluck('total', 'status')
+            ->map(fn ($total) => (int) $total);
         $statusCounts = collect([
             'brouillon' => 0, 'envoye' => 0, 'accepte' => 0, 'refuse' => 0, 'converti' => 0,
         ])->merge($statusCounts);

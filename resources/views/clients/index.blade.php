@@ -68,7 +68,7 @@
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase">Contact</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase">Identification fiscale</th>
                                 <th class="px-6 py-3 text-center text-xs font-medium text-ink-600 uppercase">Factures</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium text-ink-600 uppercase"><span class="sr-only">Actions</span></th>
+                                <th class="relative px-6 py-3 text-right text-xs font-medium text-ink-600 uppercase"><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100">

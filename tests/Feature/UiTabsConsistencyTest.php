@@ -64,6 +64,8 @@ class UiTabsConsistencyTest extends TestCase
             ->assertDontSee('Filtres rapides')
             ->assertDontSee('onchange="this.form.submit()"', false)
             ->assertSee('name="client_id" value="'.$client->id.'"', false)
+            ->assertSee('placeholder="Du jj/mm/aaaa"', false)
+            ->assertSee('placeholder="Au jj/mm/aaaa"', false)
             ->assertSee('Réinitialiser')
             ->assertSee(e(route('visits.index', ['client_id' => $client->id])), false);
     }
@@ -128,6 +130,8 @@ class UiTabsConsistencyTest extends TestCase
             ->assertOk()
             ->assertSee('aria-label="Statut de la facture"', false)
             ->assertSee('Tous les statuts de facture')
+            ->assertSee('placeholder="Du jj/mm/aaaa"', false)
+            ->assertSee('placeholder="Au jj/mm/aaaa"', false)
             ->assertDontSee('onchange="this.form.submit()"', false)
             ->assertDontSee('bg-green-100 border border-green-400', false)
             ->assertDontSee('Restes à payer');
@@ -143,6 +147,7 @@ class UiTabsConsistencyTest extends TestCase
             ->assertSee('aria-label="Statuts des devis"', false)
             ->assertSee('name="status" value="envoye"', false)
             ->assertSee('Réinitialiser')
+            ->assertViewHas('statusCounts', fn ($counts) => $counts->every(fn ($count) => is_int($count)))
             ->assertDontSee('onchange="this.form.submit()"', false);
     }
 
