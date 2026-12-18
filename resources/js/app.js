@@ -88,4 +88,65 @@ document.addEventListener('DOMContentLoaded', () => {
     }).observe(document.body, { childList: true, subtree: true });
 });
 
+/*
+ * Confirmation commune (Design.md § 5.7) : remplace window.confirm().
+ * <form data-confirm="…"> ou <button type="submit" data-confirm="…">.
+ */
+Alpine.data('confirmHost', () => ({
+    open: false,
+    title: '',
+    message: '',
+    action: 'Confirmer',
+    tone: 'danger',
+    resolve: null,
+    ask(detail) {
+        this.title = detail.title || 'Confirmer l’action';
+        this.message = detail.message || '';
+        this.action = detail.action || 'Confirmer';
+        this.tone = detail.tone || 'danger';
+        this.resolve = detail.resolve;
+        this.open = true;
+        this.$nextTick(() => this.$refs.confirmButton.focus());
+    },
+    accept() {
+        this.open = false;
+        this.resolve?.(true);
+        this.resolve = null;
+    },
+    cancel() {
+        this.open = false;
+        this.resolve?.(false);
+        this.resolve = null;
+    },
+}));
+
+window.askConfirm = (options) => new Promise((resolve) => {
+    window.dispatchEvent(new CustomEvent('confirm-request', { detail: { ...options, resolve } }));
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const submitter = event.submitter;
+    const source = submitter?.dataset.confirm !== undefined ? submitter : form;
+
+    if (source.dataset.confirm === undefined || form.dataset.confirmed === '1') {
+        delete form.dataset.confirmed;
+        return;
+    }
+
+    event.preventDefault();
+    window.askConfirm({
+        title: source.dataset.confirmTitle,
+        message: source.dataset.confirm,
+        action: source.dataset.confirmAction,
+        tone: source.dataset.confirmTone,
+    }).then((ok) => {
+        if (!ok) {
+            return;
+        }
+        form.dataset.confirmed = '1';
+        form.requestSubmit(submitter || undefined);
+    });
+}, true);
+
 Alpine.start();

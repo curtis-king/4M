@@ -178,9 +178,7 @@
                                     <a href="{{ route('invoices.show', $invoice) }}" class="block truncate text-sm font-medium text-gray-900 hover:text-primary-600">{{ $invoice->number }}</a>
                                     <span class="text-xs text-gray-400">{{ $invoice->recipient_name }} · {{ $invoice->date->format('d/m/Y') }}</span>
                                 </div>
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $invoice->status_badge }}">
-                                    {{ \App\Support\Ui::label($invoice->status) }}
-                                </span>
+                                <x-ui.status :value="$invoice->status" />
                                 <span class="shrink-0 text-sm font-medium text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} FCFA</span>
                             </li>
                         @endforeach

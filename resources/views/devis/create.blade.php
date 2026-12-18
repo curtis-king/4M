@@ -32,7 +32,7 @@
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-semibold text-gray-800">Informations générales</h3>
-                        <a href="{{ route('clients.create') }}" target="_blank" class="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium">
+                        <a href="{{ route('clients.create') }}" target="_blank" class="inline-flex items-center gap-1 text-sm text-primary-700 hover:text-primary-900 font-medium">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                             Nouveau client
                         </a>
@@ -45,7 +45,7 @@
                                 </label>
                                 <button type="button"
                                     @click="isWalkIn = !isWalkIn; selectedClientId = ''; clientSearch = ''; open = false; agents = [];"
-                                    class="text-xs font-medium text-blue-600 hover:text-blue-800">
+                                    class="text-xs font-medium text-primary-700 hover:text-primary-900">
                                     <span x-text="isWalkIn ? '← Choisir un client enregistré' : 'Client de passage (sans fiche) →'"></span>
                                 </button>
                             </div>
@@ -56,7 +56,7 @@
                                 </div>
                                 <input type="text" x-model="clientSearch" @focus="open = true" @input="open = true"
                                     placeholder="Rechercher un client par nom, téléphone..."
-                                    class="block w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <input type="hidden" name="client_id" :value="selectedClientId">
 
                                 <div x-show="open" x-cloak
@@ -83,12 +83,12 @@
                             <div x-show="isWalkIn" x-cloak class="mt-1">
                                 <input type="text" name="walk_in_name" x-model="walkInName"
                                     placeholder="Nom du client de passage"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
                         <div>
                             <label for="agent_id" class="block text-sm font-medium text-gray-700">Agent / Employé</label>
-                            <select name="agent_id" id="agent_id" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            <select name="agent_id" id="agent_id" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">— Aucun —</option>
                                 <template x-for="agent in agents" :key="agent.id">
                                     <option :value="agent.id" x-text="agent.name + (agent.matricule ? ' (' + agent.matricule + ')' : '')"></option>
@@ -98,17 +98,17 @@
                         <div>
                             <label for="date" class="block text-sm font-medium text-gray-700">Date devis *</label>
                             <input type="date" name="date" id="date" value="{{ old('date', now()->format('Y-m-d')) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="due_date" class="block text-sm font-medium text-gray-700">Date de validité *</label>
                             <input type="date" name="due_date" id="due_date" value="{{ old('due_date', now()->addDays(30)->format('Y-m-d')) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="currency" class="block text-sm font-medium text-gray-700">Devise </label>
                             <select name="currency" id="currency" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="XAF" selected>FCFA (XAF)</option>
                                 <option value="USD">USD</option>
                             </select>
@@ -141,19 +141,19 @@
                             <label for="subject" class="block text-sm font-medium text-gray-700">Objet</label>
                             <input type="text" name="subject" id="subject" value="{{ old('subject') }}"
                                 placeholder="Ex. Analyse microbiologique"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="sample_nature" class="block text-sm font-medium text-gray-700">Nature des échantillons</label>
                             <input type="text" name="sample_nature" id="sample_nature" value="{{ old('sample_nature') }}"
                                 placeholder="Ex. Eau, aliment, surface..."
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="company_site" class="block text-sm font-medium text-gray-700">Site de l'entreprise</label>
                             <input type="text" name="company_site" id="company_site" value="{{ old('company_site') }}"
                                 placeholder="Ex. Usine Bonabéri, siège... (facultatif)"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                     </div>
                 </div>
@@ -162,13 +162,13 @@
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-semibold text-gray-800">Lignes de devis</h3>
-                        <button type="button" @click="addItem()" class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
+                        <button type="button" @click="addItem()" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
                             + Ajouter une ligne
                         </button>
                     </div>
 
                     <div class="flex flex-wrap gap-2 mb-4">
-                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
                             <button type="button" @click="catFilter = f.key"
                                 :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                 class="text-xs font-medium px-3 py-1.5 rounded-full transition"
@@ -190,7 +190,7 @@
                                     <div class="col-span-12 md:col-span-3">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Description *</label>
                                         <input type="text" x-model="item.description" required
-                                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     </div>
                                     <div class="col-span-6 md:col-span-1">
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Type</label>
@@ -300,7 +300,7 @@
 
                 <div class="flex items-center justify-end gap-3">
                     <a href="{{ route('devis.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
                         Créer le devis
                     </button>
                 </div>

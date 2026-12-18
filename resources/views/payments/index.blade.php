@@ -1,14 +1,14 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex justify-between items-center gap-3 flex-wrap">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Paiements</h2>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Encaissements</h2>
             <div class="flex items-center gap-2">
                 @can('export financial data')
-                <a href="{{ route('finance.exports') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('finance.exports') }}" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                     Export Sage
                 </a>
                 @endcan
-                <a href="{{ route('invoices.index') }}" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('invoices.index') }}" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                     Factures
                 </a>
             </div>
@@ -93,28 +93,28 @@
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex flex-wrap gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
-                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
                         <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
-                        <select name="method" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <select name="method" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les moyens</option>
                             @foreach ($methodLabels as $val => $label)
                                 <option value="{{ $val }}" {{ request('method') === $val ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <select name="payer" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <select name="payer" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Payé par tous</option>
                             @foreach ($payerLabels as $val => $label)
                                 <option value="{{ $val }}" {{ request('payer') === $val ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les statuts</option>
                             @foreach (['brouillon' => 'Brouillon', 'envoyee' => 'Envoyée', 'payee' => 'Payée', 'partiel' => 'Partiel', 'annulee' => 'Annulée'] as $val => $label)
                                 <option value="{{ $val }}" {{ request('status') === $val ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <select name="client_id" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <select name="client_id" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les clients</option>
                             @foreach ($clients as $client)
                                 <option value="{{ $client->id }}" {{ request('client_id') == $client->id ? 'selected' : '' }}>{{ $client->name }}</option>
@@ -183,7 +183,7 @@
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-900 font-medium">{{ $payment->payment_date->format('d/m/Y') }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap">
-                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
+                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-700 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
                                         @if ($invoice->is_statement)
                                             <span class="ml-1 text-xs text-purple-600">Mensuelle</span>
                                         @endif
@@ -201,7 +201,7 @@
                                         {{ number_format($invoice->amountDue, 0, ',', ' ') }}
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-right text-sm">
-                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
+                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-700 hover:text-primary-900">Voir</a>
                                     </td>
                                 </tr>
                             @empty
@@ -239,16 +239,14 @@
                             @forelse ($unpaidInvoices as $invoice)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-3 py-3 whitespace-nowrap">
-                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
+                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-700 hover:underline font-medium text-sm">{{ $invoice->number }}</a>
                                         @if ($invoice->is_statement)
                                             <span class="ml-1 text-xs text-purple-600">Mensuelle</span>
                                         @endif
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">{{ $invoice->recipient_name }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                            {{ \App\Support\Ui::label($invoice->status) }}
-                                        </span>
+                                        <x-ui.status :value="$invoice->status" />
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm {{ $invoice->due_date?->lt(now()->startOfDay()) ? 'text-red-600 font-medium' : 'text-gray-600' }}">
                                         {{ $invoice->due_date?->format('d/m/Y') }}
@@ -260,7 +258,7 @@
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-right text-gray-500">{{ number_format($invoice->paid_amount, 0, ',', ' ') }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-semibold text-red-600">{{ number_format($invoice->amountDue, 0, ',', ' ') }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-right text-sm">
-                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
+                                        <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-700 hover:text-primary-900">Voir</a>
                                     </td>
                                 </tr>
                             @empty

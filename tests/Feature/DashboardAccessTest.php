@@ -36,7 +36,7 @@ class DashboardAccessTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Export Sage', false);
+            ->assertSee('Exports Sage', false);
     }
 
     public function test_comptable_can_open_finance_pages(): void
@@ -54,7 +54,7 @@ class DashboardAccessTest extends TestCase
         $this->actingAs($user)
             ->get(route('finance.exports'))
             ->assertOk()
-            ->assertSee('Export Sage', false);
+            ->assertSee('Exports Sage', false);
 
         $this->actingAs($user)
             ->get(route('finance.imports'))
@@ -69,6 +69,6 @@ class DashboardAccessTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Prestations du jour');
+            ->assertSee('Visites du jour');
     }
 }

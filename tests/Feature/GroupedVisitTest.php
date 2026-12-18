@@ -88,7 +88,7 @@ class GroupedVisitTest extends TestCase
         $this->actingAs($this->admin())
             ->get(route('visits.grouped.create'))
             ->assertOk()
-            ->assertSee('Nouvelle prestation groupée', false)
+            ->assertSee('Nouvelle visite de groupe', false)
             ->assertSee('Agents / employés de la prestation', false)
             ->assertSee('+ Ajouter un agent/employé', false)
             ->assertSee('+ Créer un agent de la société', false);
@@ -615,7 +615,7 @@ class GroupedVisitTest extends TestCase
         $this->actingAs($this->admin())
             ->get(route('visits.batch.show', $visits[0]->collective_batch_id))
             ->assertOk()
-            ->assertSee('Prestation groupée — Entreprise MOKO', false)
+            ->assertSee('Visite de groupe — Entreprise MOKO', false)
             ->assertSee($agent1->name)
             ->assertSee($agent2->name)
             ->assertSee('15/01/2031')

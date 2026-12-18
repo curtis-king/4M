@@ -31,7 +31,7 @@
                 @can('create visit')
                 <a href="{{ route('visits.create') }}" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    Nouvelle prestation
+                    Nouvelle visite
                 </a>
                 @endcan
             </div>
@@ -62,8 +62,8 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 </div>
                 <div class="mt-4 text-2xl font-bold text-gray-900">{{ $nbVisitesMois }}</div>
-                <div class="mt-1 text-sm text-gray-500">Prestations ce mois</div>
-                <a href="{{ route('visits.index') }}" class="mt-1 text-xs text-primary-600 hover:text-primary-700">Voir les prestations →</a>
+                <div class="mt-1 text-sm text-gray-500">Visites ce mois</div>
+                <a href="{{ route('visits.index') }}" class="mt-1 text-xs text-primary-600 hover:text-primary-700">Voir les visites →</a>
             </div>
 
             <div class="rounded-2xl bg-white p-6 shadow-card">
@@ -71,12 +71,12 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                 </div>
                 <div class="mt-4 text-2xl font-bold text-gray-900">{{ $nbVisitesJour }}</div>
-                <div class="mt-1 text-sm text-gray-500">Prestations aujourd'hui</div>
+                <div class="mt-1 text-sm text-gray-500">Visites aujourd'hui</div>
                 <div class="mt-1 text-xs text-gray-400">{{ $nbVisitesPlanifiees }} planifiée(s) · {{ $nbVisitesRealisees }} réalisée(s)</div>
             </div>
         </div>
 
-        {{-- Prestations du jour + pipeline devis --}}
+        {{-- Visites du jour + pipeline devis --}}
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             @include('dashboard.partials.visites-du-jour')
             @include('dashboard.partials.devis-pipeline')
@@ -122,9 +122,7 @@
                                     <a href="{{ route('invoices.show', $invoice) }}" class="block truncate text-sm font-medium text-gray-900 hover:text-primary-600">{{ $invoice->number }}</a>
                                     <span class="text-xs text-gray-400">{{ $invoice->recipient_name }}</span>
                                 </div>
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $invoice->status_badge }}">
-                                    {{ \App\Support\Ui::label($invoice->status) }}
-                                </span>
+                                <x-ui.status :value="$invoice->status" />
                             </li>
                         @endforeach
                     </ul>

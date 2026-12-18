@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Nouvelle prestation groupée</h2>
+                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Nouvelle visite de groupe</h2>
                 <p class="text-xs text-gray-500 mt-0.5">Société uniquement — une visite et une zone de prestations par employé.</p>
             </div>
             <a href="{{ route('visits.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Retour aux prestations</a>
@@ -75,7 +75,7 @@
                                 @can('create client')
                                     <button type="button"
                                         @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'grouped' })"
-                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                         ＋ Nouvelle société
                                     </button>
                                 @endcan
@@ -87,7 +87,7 @@
                                     @input="open = true"
                                     placeholder="Rechercher une société..."
                                     autocomplete="off"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm pr-10">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-10">
                                 <input type="hidden" name="client_id" :value="clientId">
                                 <button type="button" @click="open = !open"
                                     class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
@@ -112,13 +112,13 @@
                                 <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
                                 @can('edit client')
                                     <button type="button" x-show="clientId" @click="$dispatch('quick-contract-open', { clientId: clientId, clientName: clientSearch, scope: 'grouped' })"
-                                        class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                        class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                         ＋ Nouveau contrat
                                     </button>
                                 @endcan
                             </div>
                             <select name="insurance_contract_id" id="contract_id" x-model="selectedContractId"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">— Sans assurance —</option>
                                 <template x-for="c in contracts" :key="c.id">
                                     <option :value="c.id" x-text="c.insurer + ' — ' + c.coverage_rate + '%'"></option>
@@ -129,9 +129,9 @@
                         <div>
                             <label for="default_date" class="block text-sm font-medium text-gray-700">Date par défaut</label>
                             <input type="date" name="default_date" id="default_date" x-model="defaultDate"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <button type="button" @click="applyDefaultDateToAll()"
-                                class="mt-2 text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                class="mt-2 text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                 Appliquer cette date à tous les employés
                             </button>
                         </div>
@@ -160,7 +160,7 @@
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Agent / employé *</label>
                                         <select x-model="entry.agentMode" @change="onAgentModeChange(entry)"
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                             <option value="">— Choisir un employé —</option>
                                             <template x-for="a in companyAgents" :key="a.id">
                                                 <option :value="String(a.id)" x-text="a.name + (a.matricule ? ' (' + a.matricule + ')' : '')"></option>
@@ -172,14 +172,14 @@
                                             <input type="text" x-model="entry.beneficiary_name" :disabled="entry.agentMode !== 'free'"
                                                 :name="'assureds[' + ei + '][beneficiary_name]'"
                                                 placeholder="Nom de l'employé..."
-                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                         </div>
                                         <p x-show="clientId && !companyAgents.length" class="mt-1 text-[11px] text-gray-400">
                                             Aucun agent/employé référencé pour cette société — utilisez « Nom libre ».
                                         </p>
                                         @can('edit client')
                                         <button type="button" x-show="clientId" @click="entry.newAgentOpen = !entry.newAgentOpen"
-                                            class="mt-2 text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                                            class="mt-2 text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                             + Créer un agent de la société
                                         </button>
                                         @endcan
@@ -187,12 +187,12 @@
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Date de la prestation *</label>
                                         <input type="date" x-model="entry.visit_date" :name="'assureds[' + ei + '][visit_date]'" required
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Statut *</label>
                                         <select x-model="entry.status" :name="'assureds[' + ei + '][status]'" required
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                             <option value="realisee">Réalisée</option>
                                             <option value="planifiee">Planifiée</option>
                                             <option value="annulee">Annulée</option>
@@ -216,25 +216,25 @@
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Nom de l'agent *</label>
                                                 <input type="text" x-model="entry.newAgent.name" :disabled="entry.savingAgent"
                                                     placeholder="Ex : MOKO Jean"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Matricule</label>
                                                 <input type="text" x-model="entry.newAgent.matricule" :disabled="entry.savingAgent"
                                                     placeholder="Ex : MOKO-004"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Téléphone</label>
                                                 <input type="text" x-model="entry.newAgent.phone" :disabled="entry.savingAgent"
                                                     placeholder="Ex : +242 06 000 0000"
-                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                    class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                             </div>
                                         </div>
                                         <p x-show="entry.newAgentError" x-text="entry.newAgentError" class="text-xs text-red-600"></p>
                                         <div class="flex flex-wrap items-center gap-2">
                                             <button type="button" @click="createAgent(entry)" :disabled="entry.savingAgent"
-                                                class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
+                                                class="bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                                                 <span x-text="entry.savingAgent ? 'Ajout...' : 'Ajouter et sélectionner'"></span>
                                             </button>
                                             <button type="button" @click="closeNewAgent(entry)" :disabled="entry.savingAgent"
@@ -249,7 +249,7 @@
                                     <div class="flex items-center justify-between mb-2">
                                         <label class="block text-xs font-medium text-gray-700">Prestations / examens de cet employé</label>
                                         <button type="button" @click="addExamRow(entry)"
-                                            class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+                                            class="inline-flex items-center gap-1 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                             + Ajouter une ligne
                                         </button>
                                     </div>
@@ -278,13 +278,13 @@
                                                                         @keydown.escape="row.service_picker_open = false; row.service_search = ''"
                                                                         placeholder="Rechercher un service (nom ou code)..."
                                                                         autocomplete="off"
-                                                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                                                     <input type="hidden" :name="'assureds[' + ei + '][exam_items][' + ri + '][service_id]'" :value="row.service_id">
                                                                     <input type="hidden" :name="'assureds[' + ei + '][exam_items][' + ri + '][description]'" :value="row.description">
                                                                     <input type="hidden" :name="'assureds[' + ei + '][exam_items][' + ri + '][designation_mode]'" value="service">
                                                                     <div x-show="row.service_id" class="mt-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] text-blue-800 flex items-center justify-between gap-2">
                                                                         <span class="truncate" x-text="selectedServiceFor(row)?.name || row.description"></span>
-                                                                        <button type="button" @click="clearSelectedService(ei, ri)" class="shrink-0 text-blue-500 hover:text-blue-800" title="Changer de service">✕</button>
+                                                                        <button type="button" @click="clearSelectedService(ei, ri)" class="shrink-0 text-primary-700 hover:text-primary-900" title="Changer de service">✕</button>
                                                                     </div>
                                                                     <div x-show="row.service_picker_open" x-cloak
                                                                         class="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
@@ -311,10 +311,10 @@
                                                                     <input type="text" x-model="row.description"
                                                                         :name="'assureds[' + ei + '][exam_items][' + ri + '][description]'"
                                                                         placeholder="Désignation libre / n° de ticket *"
-                                                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                                                     <input type="hidden" :name="'assureds[' + ei + '][exam_items][' + ri + '][designation_mode]'" value="libre">
                                                                     <button type="button" @click="setRowMode(ei, ri, 'service')"
-                                                                        class="text-[11px] font-medium text-blue-600 hover:text-blue-800 underline">
+                                                                        class="text-[11px] font-medium text-primary-700 hover:text-primary-900 underline">
                                                                         Choisir un service
                                                                     </button>
                                                                 </div>
@@ -354,7 +354,7 @@
                                 <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 space-y-3">
                                     <label class="inline-flex items-center gap-2 text-xs font-medium text-emerald-800 cursor-pointer">
                                         <input type="checkbox" x-model="entry.is_alimentaire"
-                                            class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+                                            class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
                                         Contrôle alimentaire pour cet employé
                                     </label>
                                     <div x-show="entry.is_alimentaire" class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -362,19 +362,19 @@
                                             <label class="block text-xs font-medium text-gray-600 mb-1">Produit alimentaire</label>
                                             <input type="text" x-model="entry.produit_alimentaire" :disabled="!entry.is_alimentaire"
                                                 :name="'assureds[' + ei + '][produit_alimentaire]'" placeholder="Ex : Eau minérale, lait, viande..."
-                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 mb-1">Numéro de lot</label>
                                             <input type="text" x-model="entry.numero_lot" :disabled="!entry.is_alimentaire"
                                                 :name="'assureds[' + ei + '][numero_lot]'" placeholder="Ex : LOT-2026-045"
-                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 mb-1">Origine du produit</label>
                                             <input type="text" x-model="entry.origine_produit" :disabled="!entry.is_alimentaire"
                                                 :name="'assureds[' + ei + '][origine_produit]'" placeholder="Ex : Brasseur de Brazzaville"
-                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                                class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 mb-1">Date de prélèvement</label>
@@ -413,7 +413,7 @@
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Objet de la prestation</label>
                                         <input type="text" x-model="entry.objet" :name="'assureds[' + ei + '][objet]'" placeholder="Ex : Bilan annuel"
-                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 mb-1">Remise globale (%)</label>
@@ -431,7 +431,7 @@
                                 <div>
                                     <label class="block text-xs font-medium text-gray-600 mb-1">Notes</label>
                                     <input type="text" x-model="entry.notes" :name="'assureds[' + ei + '][notes]'" placeholder="Notes internes (facultatif)"
-                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 </div>
 
                                 {{-- Totaux de la carte --}}
@@ -465,7 +465,7 @@
 
                         <div>
                             <button type="button" @click="addEntry()"
-                                class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+                                class="inline-flex items-center gap-1 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                 + Ajouter un agent/employé
                             </button>
                         </div>
@@ -482,8 +482,8 @@
 
                     <div class="flex items-center justify-end gap-3 pt-4">
                         <a href="{{ route('visits.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
-                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
-                            Enregistrer la prestation groupée
+                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                            Enregistrer la visite de groupe
                         </button>
                     </div>
                 </form>

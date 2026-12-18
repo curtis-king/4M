@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Clients</h2>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Patients &amp; clients</h2>
             @can('create client')
             <a href="{{ route('clients.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -51,7 +51,7 @@
                         <form method="GET" x-ref="filterForm" class="flex gap-2 items-center">
                             <input type="hidden" name="type" x-ref="filterType" value="{{ request('type') }}">
                             <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher..."
-                                class="border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500 w-64">
+                                class="border-gray-300 rounded-lg text-sm focus:border-primary-500 focus:ring-primary-500 w-64">
                             <button type="submit" class="text-gray-500 hover:text-gray-700 text-sm">OK</button>
                             @if (request()->hasAny(['search', 'type']))
                                 <a href="{{ route('clients.index') }}" class="text-gray-400 hover:text-gray-600 text-sm ml-1">&times;</a>
@@ -108,7 +108,7 @@
                                         @endcan
                                         @can('delete client')
                                         <form method="POST" action="{{ route('clients.destroy', $client) }}" class="inline"
-                                            onsubmit="return confirm(@js('Supprimer définitivement le client « '.$client->name.' » ?'))">
+                                            data-confirm="{{ 'Supprimer définitivement le client « '.$client->name.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-gray-400 hover:text-red-500">Supprimer</button>
                                         </form>
@@ -120,7 +120,7 @@
                                     <td colspan="6" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucun client trouvé.</p>
                                         @can('create client')
-                                        <a href="{{ route('clients.create') }}" class="inline-block mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium">+ Créer un client</a>
+                                        <a href="{{ route('clients.create') }}" class="inline-block mt-3 text-sm text-primary-700 hover:text-primary-900 font-medium">+ Créer un client</a>
                                         @endcan
                                     </td>
                                 </tr>

@@ -131,7 +131,7 @@ class UiLotZeroTest extends TestCase
         $this->actingAs($user)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('Clientèle')
+            ->assertSee('Patients &amp; clients', false)
             ->assertDontSee('>Laboratoire</p>', false)
             ->assertDontSee('>Administration</p>', false);
     }

@@ -7,13 +7,13 @@
             </h2>
             <div class="flex flex-wrap gap-2">
                 @can('print devis')
-                <a href="{{ route('devis.print', $devis) }}" target="_blank" class="bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('devis.print', $devis) }}" target="_blank" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                     Imprimer
                 </a>
                 @endcan
                 @if ($devis->status === 'brouillon')
                     @can('edit devis')
-                    <a href="{{ route('devis.edit', $devis) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    <a href="{{ route('devis.edit', $devis) }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         Modifier
                     </a>
                     @endcan
@@ -135,7 +135,7 @@
                         <dl class="space-y-2 text-sm">
                             @if ($devis->client)
                                 <div>
-                                    <a href="{{ route('clients.show', $devis->client) }}" class="text-blue-600 hover:underline font-medium">
+                                    <a href="{{ route('clients.show', $devis->client) }}" class="text-primary-700 hover:underline font-medium">
                                         {{ $devis->client->name }}
                                     </a>
                                 </div>
@@ -178,7 +178,7 @@
                                             <option value="{{ $value }}" {{ $devis->status === $value ? 'selected' : '' }}>{{ $label }}</option>
                                         @endforeach
                                     </select>
-                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
+                                    <button type="submit" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm px-3 py-1.5 rounded-lg">OK</button>
                                 </div>
                             </form>
                             @endcan
@@ -187,8 +187,8 @@
                                 @can('convert devis')
                                 <form method="POST" action="{{ route('devis.convert', $devis) }}">
                                     @csrf
-                                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                        onclick="return confirm('Convertir ce devis en facture ? Un devis n\'est pas modifiable après conversion.')">
+                                    <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
+                                        data-confirm="Convertir ce devis en facture ? Un devis n'est pas modifiable après conversion." data-confirm-action="Convertir" data-confirm-tone="primary">
                                         Convertir en facture
                                     </button>
                                 </form>
@@ -201,7 +201,7 @@
                             <form method="POST" action="{{ route('devis.destroy', $devis) }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                    onclick="return confirm(@js('Supprimer le devis '.$devis->number.' ?'))">
+                                    data-confirm="{{ 'Supprimer le devis '.$devis->number.' ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                     Supprimer
                                 </button>
                             </form>

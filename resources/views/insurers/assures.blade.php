@@ -21,9 +21,9 @@
                     Modifier la fiche
                 </a>
                 <a href="{{ route('invoices.statement.create', ['insurer_id' => $insurer->id]) }}"
-                    class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    class="inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                    Facture périodique
+                    Facturer une période
                 </a>
             </div>
         </div>
@@ -81,7 +81,7 @@
                                 class="w-32 rounded-lg border-gray-300 shadow-sm text-sm">
                             <p class="text-xs text-gray-400 mt-1">Minimum 10 %, 0 = aucune.</p>
                         </div>
-                        <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium px-4 py-2 rounded-lg">Enregistrer</button>
+                        <button type="submit" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg">Enregistrer</button>
                     </form>
                 </div>
                 @error('discount_rate')
@@ -234,7 +234,7 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2 relative">
                                         <button @click="editOpen = !editOpen" class="text-gray-400 hover:text-gray-700">Modifier</button>
                                         <form method="POST" action="{{ route('assureurs.assures.destroy', [$insurer, $contract]) }}" class="inline"
-                                            onsubmit="return confirm('Détacher cet assuré ?')">
+                                            data-confirm="Détacher cet assuré ?" data-confirm-action="Détacher" data-confirm-tone="danger">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-gray-400 hover:text-red-500">Détacher</button>
                                         </form>
@@ -301,7 +301,7 @@
                             @foreach ($statements as $statement)
                             <tr class="hover:bg-gray-50">
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <a href="{{ route('invoices.show', $statement) }}" class="text-blue-600 hover:underline font-medium">
+                                    <a href="{{ route('invoices.show', $statement) }}" class="text-primary-700 hover:underline font-medium">
                                         {{ $statement->number }}
                                     </a>
                                     @if ($statement->sfec_certified)
@@ -312,14 +312,12 @@
                                     {{ $statement->statement_start_date?->format('d/m/Y') }} — {{ $statement->statement_end_date?->format('d/m/Y') }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statement->status_badge }}">
-                                        {{ \App\Support\Ui::label($statement->status) }}
-                                    </span>
+                                    <x-ui.status :value="$statement->status" />
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right font-medium text-gray-900">{{ number_format($statement->total, 0, ',', ' ') }} FCFA</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-green-600">{{ number_format($statement->paid_amount, 0, ',', ' ') }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right">
-                                    <a href="{{ route('invoices.show', $statement) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
+                                    <a href="{{ route('invoices.show', $statement) }}" class="text-primary-700 hover:text-primary-900">Voir</a>
                                 </td>
                             </tr>
                             @endforeach

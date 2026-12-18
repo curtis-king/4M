@@ -18,6 +18,11 @@ class Ui
         'partiel' => 'Payée en partie',
         'payee' => 'Payée',
         'annulee' => 'Annulée',
+        // Facturation d'une visite
+        'a_facturer' => 'À facturer',
+        'facturee' => 'Facturée',
+        'actif' => 'Actif',
+        'inactif' => 'Inactif',
         // Statut de paiement
         'a_credit' => 'À crédit',
         'acompte' => 'Acompte',
@@ -65,6 +70,52 @@ class Ui
         $key = strtolower(trim($code));
 
         return self::LABELS[$key] ?? ucfirst(str_replace('_', ' ', $key));
+    }
+
+    /** @var array<string, string> Ton du badge (Design.md § 5.2). */
+    private const TONES = [
+        'brouillon' => 'neutral',
+        'envoyee' => 'info',
+        'partiel' => 'warning',
+        'payee' => 'success',
+        'annulee' => 'danger',
+        'a_credit' => 'warning',
+        'acompte' => 'warning',
+        'impaye' => 'danger',
+        'planifiee' => 'info',
+        'realisee' => 'success',
+        'absent' => 'neutral',
+        'envoye' => 'info',
+        'accepte' => 'success',
+        'refuse' => 'danger',
+        'converti' => 'neutral',
+        'en_attente' => 'warning',
+        'conforme' => 'success',
+        'non_conforme' => 'danger',
+        'a_facturer' => 'warning',
+        'facturee' => 'success',
+        'actif' => 'success',
+        'inactif' => 'neutral',
+    ];
+
+    /**
+     * Ton de badge d'un code : success, warning, danger, info, patient ou neutral.
+     */
+    public static function tone(?string $code): string
+    {
+        return self::TONES[strtolower(trim((string) $code))] ?? 'neutral';
+    }
+
+    /**
+     * Montant sans décimale, séparateur de milliers = espace fine insécable,
+     * vrai signe moins (Design.md § 5.3).
+     */
+    public static function money(float|int|string|null $amount): string
+    {
+        $value = (float) $amount;
+        $formatted = number_format(abs($value), 0, ',', "\u{202F}");
+
+        return ($value < 0 ? "\u{2212}\u{202F}" : '').$formatted;
     }
 
     /**

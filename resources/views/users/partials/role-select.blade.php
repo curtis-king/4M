@@ -14,7 +14,7 @@
     });
 @endphp
 <select name="role" required
-    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
     <option value="" disabled {{ $current ? '' : 'selected' }}>Sélectionner un rôle</option>
     @foreach ($roles as $role)
         <option value="{{ $role->name }}" {{ $current === $role->name ? 'selected' : '' }}>

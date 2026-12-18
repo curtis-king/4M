@@ -196,9 +196,7 @@
                             <td class="px-6 py-3 text-right font-medium text-gray-900">{{ number_format($f->total, 0, ',', ' ') }} FCFA</td>
                             <td class="px-6 py-3 text-gray-500">{{ $lastPayment ? ($methodLabels[$lastPayment->method] ?? $lastPayment->method) : '—' }}</td>
                             <td class="px-6 py-3">
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $f->status_badge }}">
-                                    {{ \App\Support\Ui::label($f->status) }}
-                                </span>
+                                <x-ui.status :value="$f->status" />
                             </td>
                             <td class="px-6 py-3">
                                 <div class="flex items-center justify-end gap-2">

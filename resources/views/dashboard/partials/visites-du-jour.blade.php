@@ -8,7 +8,7 @@
 @endphp
 <div class="rounded-2xl bg-white shadow-card overflow-hidden">
     <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-        <h3 class="text-sm font-semibold text-gray-800">Prestations du jour</h3>
+        <h3 class="text-sm font-semibold text-gray-800">Visites du jour</h3>
         <a href="{{ route('visits.index') }}" class="text-xs font-medium text-primary-600 hover:text-primary-700">Voir tout</a>
     </div>
 
@@ -35,6 +35,6 @@
             @endforeach
         </ul>
     @else
-        <p class="px-6 py-8 text-center text-sm text-gray-400">Aucune prestation aujourd'hui.</p>
+        <p class="px-6 py-8 text-center text-sm text-gray-400">Aucune visite aujourd'hui.</p>
     @endif
 </div>

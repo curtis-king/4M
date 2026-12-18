@@ -1,9 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Catalogue des examens</h2>
-            <a href="{{ route('services.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                + Nouveau service
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Catalogue d'examens</h2>
+            <a href="{{ route('services.create') }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                + Nouvel examen
             </a>
         </div>
     </x-slot>
@@ -15,15 +15,15 @@
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <div class="border-b border-gray-200 px-6 pt-4 flex flex-wrap gap-2">
                     <a href="{{ route('services.index', request()->except(['group', 'category_id'])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === null ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === null ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Toutes
                     </a>
                     <a href="{{ route('services.index', array_merge(request()->except(['group', 'category_id']), ['group' => 'medical'])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === 'medical' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === 'medical' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Analyses médicales
                     </a>
                     <a href="{{ route('services.index', array_merge(request()->except(['group', 'category_id']), ['group' => 'alimentaire'])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === 'alimentaire' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $group === 'alimentaire' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                         Contrôle alimentaire
                     </a>
 
@@ -36,7 +36,7 @@
                             <input type="hidden" name="group" value="{{ $group }}">
                         @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher un examen..."
-                            class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         <select name="category_id" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm">
                             <option value="">Toutes les catégories</option>
                             @php $medicalCats = $allCategories->filter(fn ($c) => ! $c->is_alimentaire); @endphp
@@ -112,9 +112,9 @@
                                                 @endif
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
-                                                <a href="{{ route('services.edit', $service) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
+                                                <a href="{{ route('services.edit', $service) }}" class="text-primary-700 hover:text-primary-900">Modifier</a>
                                                 <form method="POST" action="{{ route('services.destroy', $service) }}" class="inline"
-                                                    onsubmit="return confirm(@js('Supprimer le service « '.$service->name.' » ?'))">
+                                                    data-confirm="{{ 'Supprimer le service « '.$service->name.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
                                                 </form>

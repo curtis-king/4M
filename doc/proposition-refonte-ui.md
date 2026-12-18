@@ -209,6 +209,37 @@ reste selon les retours.
   facture, visite et devis.
 - Tests : `tests/Feature/UiLotZeroTest.php` (5 tests).
 
+### Lot 1 — socle visuel et navigation : ✅ livré sur `develop` (18/12/2026)
+
+- **Couleurs du centre** : jetons Tailwind `brand` (vert du logo `#17854F`), `seal`,
+  `ink` et tons sémantiques (`success`, `warning`, `danger`, `info`, `patient`).
+  Tous les boutons, liens et contours de focus passent du bleu/indigo au vert.
+- **Classes communes** (`resources/css/app.css`) : `.btn-primary`, `.btn-secondary`,
+  `.btn-ghost`, `.btn-danger`, `.link`, `.badge-*`.
+- **Composants** `resources/views/components/ui/` : `status` (badge coloré selon le
+  sens du statut, via `Ui::tone()`), `money` (`Ui::money()` : « 80 000 », vrai
+  signe moins), `button`, `page-header`, `breadcrumb`, `confirm-host`.
+- **Menu** (`App\Support\Navigation`) : libellés toujours visibles, regroupés par
+  métier (Aujourd'hui, Accueil, Facturation, Laboratoire, Comptabilité,
+  Administration), repliable (choix mémorisé), entrées filtrées par permission.
+  Menu profil en bas (Mon profil, Se déconnecter).
+- **Fil d'Ariane** dans la barre du haut (« Facturation › Factures › Détail ») ;
+  raccourci clavier `/` vers la recherche.
+- **Confirmations** : les 18 `confirm()` du navigateur sont remplacés par une
+  fenêtre commune qui nomme l'objet et l'action (« Supprimer », « Certifier »,
+  « Convertir ») — attribut `data-confirm` sur le formulaire ou le bouton.
+- **Vocabulaire** : Visites (au lieu de Prestations), Visite de groupe, Patients &
+  clients, Encaissements, Catalogue d'examens, Stock & réactifs, Paramètres du
+  centre, « Facture assureur / entreprise ». Un seul bouton principal par en-tête.
+- Onglets « Prestations / Factures » supprimés (doublon du menu).
+- Liste des visites : colonne « État » unique (Planifiée, À facturer, Facturée +
+  n° de facture) au lieu de deux colonnes Statut / Facturation.
+- **Connexion** aux couleurs du centre (nom complet, Pointe-Noire, ISO 9001) ; la
+  racine `/` redirige vers la connexion ou le tableau du jour (l'ancienne page
+  vitrine `welcome` est supprimée).
+- Tests : `tests/Feature/UiLotOneTest.php` (5 tests) ; libellés mis à jour dans
+  les tests existants.
+
 ## 6. Recette type (pour chaque lot, sur le sandbox)
 
 - Secrétaire : enregistrer 3 visites (patient particulier, patient assuré, groupe

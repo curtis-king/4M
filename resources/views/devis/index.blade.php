@@ -5,7 +5,7 @@
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Devis</h2>
             <div class="flex items-center gap-2">
                 @can('create devis')
-                <a href="{{ route('devis.create') }}" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('devis.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Nouveau devis
                 </a>
@@ -222,7 +222,7 @@
                                                 <form method="POST" action="{{ route('devis.convert', $item) }}" class="inline">
                                                     @csrf
                                                     <button type="submit" class="rounded-lg p-1.5 text-green-600 hover:bg-green-50" title="Convertir en facture"
-                                                        onclick="return confirm('Convertir ce devis en facture ?')">
+                                                        data-confirm="Convertir ce devis en facture ?" data-confirm-action="Convertir" data-confirm-tone="primary">
                                                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6m-5 0a3 3 0 110 6m9-3a3 3 0 11-3 3m0-3a3 3 0 013-3m-3 3a3 3 0 013 3M6 12a3 3 0 11-3 3m3-3a3 3 0 013 3" />
                                                         </svg>

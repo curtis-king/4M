@@ -20,8 +20,11 @@ use App\Http\Controllers\VisitController;
 use App\Http\Controllers\VisitInvoiceController;
 use Illuminate\Support\Facades\Route;
 
+// Outil interne : la racine mène à la connexion, ou au tableau du jour si l'on est connecté.
 Route::get('/', function () {
-    return view('welcome');
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
 });
 
 // Alias singuliers : les URL saisies au singulier redirigent vers les routes réelles.

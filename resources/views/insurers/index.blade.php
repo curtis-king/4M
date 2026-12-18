@@ -6,7 +6,7 @@
                 <p class="text-sm text-gray-500 mt-0.5">Compagnies d'assurance</p>
             </div>
             <a href="{{ route('clients.create', ['type' => 'assureur']) }}"
-                class="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-700 transition">
+                class="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 transition">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                 </svg>
@@ -68,7 +68,7 @@
                                         <span class="text-xs text-gray-400" x-show="!i.discount_rate">—</span>
                                     </td>
                                     <td class="px-6 py-4 text-right text-sm">
-                                        <a :href="i.url" class="text-blue-600 hover:text-blue-800 font-medium">Gérer les assurés</a>
+                                        <a :href="i.url" class="text-primary-700 hover:text-primary-900 font-medium">Gérer les assurés</a>
                                     </td>
                                 </tr>
                             </template>

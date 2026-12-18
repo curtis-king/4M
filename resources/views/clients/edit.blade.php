@@ -26,12 +26,12 @@
                     {{-- Type selector --}}
                     <div class="flex rounded-lg border border-gray-200 overflow-hidden mb-6">
                         <button type="button" @click="clientType = 'assureur'"
-                            :class="clientType === 'assureur' ? 'bg-purple-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'"
+                            :class="clientType === 'assureur' ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'"
                             class="flex-1 py-2.5 text-sm font-medium transition">
                             Assureur
                         </button>
                         <button type="button" @click="clientType = 'entreprise'"
-                            :class="clientType === 'entreprise' ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'"
+                            :class="clientType === 'entreprise' ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'"
                             class="flex-1 py-2.5 text-sm font-medium transition border-x border-gray-200">
                             Entreprise
                         </button>
@@ -48,21 +48,21 @@
                                 <span x-text="['entreprise', 'assureur'].includes(clientType) ? 'Raison sociale' : 'Nom complet'"></span> *
                             </label>
                             <input type="text" name="name" value="{{ old('name', $client->name) }}" required
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone *</label>
                             <input type="text" name="phone" value="{{ old('phone', $client->phone) }}" required
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
                             <input type="email" name="email" value="{{ old('email', $client->email) }}"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Ville</label>
-                            <select name="city" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            <select name="city" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">—</option>
                                 @foreach (['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Ouésso', 'Impfondo'] as $c)
                                     <option value="{{ $c }}" {{ old('city', $client->city) === $c ? 'selected' : '' }}>{{ $c }}</option>
@@ -72,7 +72,7 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
                             <input type="text" name="address" value="{{ old('address', $client->address) }}"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                     </div>
 
@@ -82,17 +82,17 @@
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Nom entreprise</label>
                                 <input type="text" name="company_name" value="{{ old('company_name', $client->company_name) }}"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">NIF</label>
                                 <input type="text" name="company_nif" value="{{ old('company_nif', $client->company_nif) }}"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">RC</label>
                                 <input type="text" name="company_rcs" value="{{ old('company_rcs', $client->company_rcs) }}"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
                     </div>
@@ -109,17 +109,17 @@
                                 <input type="text" name="niu" value="{{ old('niu', $client->niu) }}" :required="recipientType !== 'individual'"
                                     maxlength="17" pattern="[MP][A-Za-z0-9]{15,16}" inputmode="text"
                                     oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">RCCM <span x-show="recipientType === 'business'" class="text-red-400">*</span></label>
                                 <input type="text" name="rccm" value="{{ old('rccm', $client->rccm) }}" :required="recipientType === 'business'"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Type destinataire *</label>
                                 <select name="recipient_type" x-model="recipientType" required
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="individual">Particulier</option>
                                     <option value="business">Entreprise</option>
                                     <option value="government">Gouvernement</option>
@@ -129,7 +129,7 @@
                             <div class="flex items-end pb-1">
                                 <label class="flex items-center gap-2 cursor-pointer">
                                     <input type="checkbox" name="is_taxable" value="1" {{ old('is_taxable', $client->is_taxable) ? 'checked' : '' }}
-                                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                                        class="rounded border-gray-300 text-blue-600 focus:ring-primary-500 w-4 h-4">
                                     <span class="text-sm text-gray-700">Assujetti TVA</span>
                                 </label>
                             </div>
@@ -143,12 +143,12 @@
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Nom</label>
                                 <input type="text" name="contact_name" value="{{ old('contact_name', $client->contact_name) }}"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
                                 <input type="text" name="contact_phone" value="{{ old('contact_phone', $client->contact_phone) }}"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
                     </div>
@@ -156,7 +156,7 @@
                     {{-- Notes --}}
                     <div class="mt-5 pt-5 border-t border-gray-100">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                        <textarea name="notes" rows="2" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">{{ old('notes', $client->notes) }}</textarea>
+                        <textarea name="notes" rows="2" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">{{ old('notes', $client->notes) }}</textarea>
                     </div>
                 </div>
 
