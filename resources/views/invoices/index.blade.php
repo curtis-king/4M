@@ -10,9 +10,8 @@
                 </a>
                 @endcan
                 @can('create invoice')
-                <a href="{{ route('invoices.statement.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Facture assureur / entreprise
+                <a href="{{ route('invoices.to-bill') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    À facturer
                 </a>
                 <a href="{{ route('invoices.create') }}" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition" title="Facture sans visite (client de passage, produit…)">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -42,9 +41,21 @@
             @php
                 $canFin = auth()->user()->can('view financial data');
                 $nbCertifiees = \App\Models\Invoice::where('sfec_certified', true)->count();
-                $nbMensuelles = \App\Models\Invoice::where('is_statement', true)->count();
+                $nbMensuelles = \App\Models\Invoice::periodic()->count();
                 $nbControle = \App\Models\Invoice::where('invoice_type', 'controle_alimentaire')->count();
+                $nbBrouillons = \App\Models\Invoice::where('status', 'brouillon')->count();
+                $nbRetard = \App\Models\Invoice::overdue()->count();
                 $nbTotal = \App\Models\Invoice::count();
+                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue'];
+                $tabs = [
+                    ['Toutes', [], $nbTotal],
+                    ['À émettre', ['status' => 'brouillon'], $nbBrouillons],
+                    ['En retard', ['overdue' => 1], $nbRetard],
+                    ['Assureurs / entreprises', ['statement' => 1], $nbMensuelles],
+                    ['Certifiées SFEC', ['certified' => 1], $nbCertifiees],
+                    ['Contrôle alimentaire', ['controle_alimentaire' => 1], $nbControle],
+                ];
+                $currentTab = array_filter(request()->only(array_merge($tabKeys, ['status'])));
             @endphp
 
             {{-- KPI cards --}}
@@ -103,24 +114,16 @@
             </div>
 
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <div class="px-6 pt-6 border-b border-gray-200 flex flex-wrap items-center gap-2">
-                    <a href="{{ route('invoices.index', request()->except(['certified', 'statement', 'controle_alimentaire'])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ !request()->boolean('certified') && !request()->boolean('statement') && !request()->boolean('controle_alimentaire') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Toutes <span class="ml-1 text-xs opacity-75">({{ $nbTotal }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['certified' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('certified') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Certifiées SFEC <span class="ml-1 text-xs opacity-75">({{ $nbCertifiees }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['statement' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('statement') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Mensuelles <span class="ml-1 text-xs opacity-75">({{ $nbMensuelles }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['controle_alimentaire' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('controle_alimentaire') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Contrôle alimentaire <span class="ml-1 text-xs opacity-75">({{ $nbControle }})</span>
-                    </a>
-                </div>
+                <nav aria-label="Catégories de factures" class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-6 pt-6 pb-4">
+                    @foreach ($tabs as [$label, $params, $count])
+                        @php $active = $currentTab == $params; @endphp
+                        <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'date_from', 'date_to', 'client_id']), $params)) }}"
+                            @if ($active) aria-current="true" @endif
+                            class="rounded-full px-3 py-1 text-sm font-medium transition {{ $active ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }} {{ $label === 'En retard' && $count > 0 && ! $active ? 'text-danger' : '' }}">
+                            {{ $label }} <span class="ml-0.5 text-xs opacity-75">{{ $count }}</span>
+                        </a>
+                    @endforeach
+                </nav>
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex flex-wrap gap-3">
                             @if (request()->boolean('certified'))
@@ -131,6 +134,9 @@
                             @endif
                             @if (request()->boolean('controle_alimentaire'))
                                 <input type="hidden" name="controle_alimentaire" value="1">
+                            @endif
+                            @if (request()->boolean('overdue'))
+                                <input type="hidden" name="overdue" value="1">
                             @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
                             class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
@@ -151,6 +157,7 @@
                                 if (request()->boolean('certified')) $resetParams['certified'] = 1;
                                 if (request()->boolean('controle_alimentaire')) $resetParams['controle_alimentaire'] = 1;
                                 if (request()->boolean('statement')) $resetParams['statement'] = 1;
+                                if (request()->boolean('overdue')) $resetParams['overdue'] = 1;
                             @endphp
                             <a href="{{ route('invoices.index', $resetParams) }}"
                                 class="text-sm text-gray-600 hover:text-gray-900 px-3 py-2">Réinitialiser</a>
