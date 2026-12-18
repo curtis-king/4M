@@ -109,7 +109,7 @@
                         </div>
                         <div>
                             <div class="flex items-center justify-between gap-2">
-                                <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                                <label for="contract_id" class="block text-sm font-medium text-gray-700">Prise en charge</label>
                                 @can('edit client')
                                     <button type="button" x-show="clientId" @click="$dispatch('quick-contract-open', { clientId: clientId, clientName: clientSearch, scope: 'grouped' })"
                                         class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
@@ -351,11 +351,14 @@
                                 </div>
 
                                 {{-- Contrôle alimentaire propre à cet employé --}}
-                                <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 space-y-3">
-                                    <label class="inline-flex items-center gap-2 text-xs font-medium text-emerald-800 cursor-pointer">
+                                <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 space-y-3">
+                                    <label class="inline-flex cursor-pointer items-start gap-2 text-xs font-medium text-emerald-800">
                                         <input type="checkbox" x-model="entry.is_alimentaire"
-                                            class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
-                                        Contrôle alimentaire pour cet employé
+                                            class="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
+                                        <span>
+                                            <span class="block font-semibold">Contrôle alimentaire pour cet employé</span>
+                                            <span class="block font-normal text-emerald-700">Active les informations produit et les champs de résultat.</span>
+                                        </span>
                                     </label>
                                     <div x-show="entry.is_alimentaire" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         <div>
@@ -457,10 +460,14 @@
                             </div>
                         </template>
 
-                        <div>
+                        <div class="flex flex-wrap items-center gap-2">
                             <button type="button" @click="addEntry()"
                                 class="inline-flex items-center gap-1 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                 + Ajouter un agent/employé
+                            </button>
+                            <button type="button" x-show="entries.length > 1" @click="applyFirstEntryPrestations()"
+                                class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-200">
+                                Appliquer les prestations du 1er employé à tous
                             </button>
                         </div>
                     </div>
@@ -476,7 +483,7 @@
 
                     <div class="flex items-center justify-end gap-3 pt-4">
                         <a href="{{ route('visits.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
-                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                        <button type="submit" class="btn btn-primary">
                             Enregistrer la visite de groupe
                         </button>
                     </div>
@@ -553,7 +560,8 @@
                     notes: raw.notes || '',
                     discount_value: raw.discount_value ?? '0',
                     patient_paid: raw.patient_paid ?? '0',
-                    is_alimentaire: !!(raw.produit_alimentaire || raw.numero_lot || raw.origine_produit || raw.date_prelevement || raw.type_controle || raw.statut_resultat),
+                    is_alimentaire: !!(raw.produit_alimentaire || raw.numero_lot || raw.origine_produit || raw.date_prelevement || raw.type_controle || raw.statut_resultat
+                        || rawItems.some(item => item.service_id && serviceOptions.some(s => String(s.id) === String(item.service_id) && s.is_alimentaire))),
                     produit_alimentaire: raw.produit_alimentaire || '',
                     numero_lot: raw.numero_lot || '',
                     origine_produit: raw.origine_produit || '',
@@ -614,6 +622,20 @@
 
                 addEntry() {
                     this.entries.push(this.makeEntry());
+                },
+
+                applyFirstEntryPrestations() {
+                    const source = this.entries[0];
+                    if (!source || this.entries.length < 2) return;
+                    const sourceRows = JSON.parse(JSON.stringify(source.exam_items || []));
+                    this.entries.slice(1).forEach(entry => {
+                        entry.exam_items = sourceRows.map(row => ({
+                            ...row,
+                            service_search: '',
+                            service_picker_open: false,
+                        }));
+                        entry.discount_value = source.discount_value;
+                    });
                 },
 
                 removeEntry(index) {
@@ -713,7 +735,8 @@
                 },
 
                 selectService(entryIndex, rowIndex, service) {
-                    const row = this.entries[entryIndex] && this.entries[entryIndex].exam_items[rowIndex];
+                    const entry = this.entries[entryIndex];
+                    const row = entry && entry.exam_items[rowIndex];
                     if (!row || !service) return;
                     row.service_id = String(service.id);
                     row.designation_mode = 'service';
@@ -721,6 +744,7 @@
                     row.unit_price = Number(service.price) || 0;
                     row.service_search = '';
                     row.service_picker_open = false;
+                    if (service.is_alimentaire) entry.is_alimentaire = true;
                 },
 
                 selectServiceFromResults(entryIndex, rowIndex) {

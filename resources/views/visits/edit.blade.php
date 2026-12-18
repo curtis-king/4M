@@ -63,7 +63,7 @@
                             </div>
                         </div>
                         <div>
-                            <label for="contract_id" class="block text-sm font-medium text-gray-700">Contrat d'assurance</label>
+                            <label for="contract_id" class="block text-sm font-medium text-gray-700">Prise en charge</label>
                             <select name="insurance_contract_id" id="contract_id" x-model="selectedContractId"
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">— Sans assurance —</option>
@@ -135,19 +135,15 @@
 
                     {{-- Lignes d'examens --}}
                     <div>
-                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap gap-2">
-                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
-                                <button type="button" @click="catFilter = f.key"
-                                    :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                    class="text-xs font-medium px-3 py-1.5 rounded-full transition"
-                                    x-text="f.label"></button>
-                            </template>
-                        </div>
-                            <label class="inline-flex items-center gap-2 text-sm text-ink-600 cursor-pointer">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs text-gray-500">Sélectionnez les examens dans le catalogue ou saisissez un libellé libre.</p>
+                            <label class="inline-flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-sm text-emerald-800">
                                 <input type="checkbox" x-model="isAlimentaire"
-                                    class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
-                                Contrôle alimentaire
+                                    class="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
+                                <span>
+                                    <span class="block font-medium">Contrôle alimentaire</span>
+                                    <span class="block text-xs text-emerald-700">Active les informations produit et les champs de résultat par examen.</span>
+                                </span>
                             </label>
                         </div>
                         @include('visits._exam-lines')
@@ -156,12 +152,11 @@
                     {{-- Contrôle alimentaire --}}
                     <div x-show="isAlimentaire" x-transition class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 space-y-4">
                         <div class="flex items-center gap-2">
-                            <h3 class="text-sm font-semibold text-emerald-800">Informations produits alimentaires</h3>
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium px-2 py-0.5">Contrôle alimentaire</span>
+                            <h3 class="text-sm font-semibold text-emerald-800">Informations sur le produit</h3>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
-                                <label for="produit_alimentaire" class="block text-sm font-medium text-gray-700">Produit alimentaire *</label>
+                                <label for="produit_alimentaire" class="block text-sm font-medium text-gray-700">Produit alimentaire</label>
                                 <input type="text" name="produit_alimentaire" id="produit_alimentaire" value="{{ old('produit_alimentaire', $visit->produit_alimentaire) }}"
                                     placeholder="Ex : Eau minérale, lait, viande..."
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
@@ -279,10 +274,9 @@
                     : []).map(c => ({ id: c.id, insurer: c.insurer ? c.insurer.name : 'Assureur', coverage_rate: c.coverage_rate, is_active: c.is_active })),
                 agents: @json($agents),
                 agentSearch: '',
-                catFilter: 'tous',
                 rows: @json(old('exam_items', $editRows)),
                 globalDiscount: @json((float) old('discount_value', $visit->discount_value)),
-                isAlimentaire: @json(old('produit_alimentaire') || old('numero_lot') || old('statut_resultat') || $visit->is_controle_alimentaire),
+                isAlimentaire: @json(old('produit_alimentaire') || old('numero_lot') || old('origine_produit') || old('date_prelevement') || old('type_controle') || old('statut_resultat') || $visit->is_controle_alimentaire),
                 coverageRate: 0,
 
                 ...servicePickerMixin(
@@ -320,8 +314,6 @@
                     return this.serviceOptions.filter(s => {
                         const isSelected = selectedId && String(s.id) === selectedId;
                         if (isSelected) return true;
-                        if (this.catFilter === 'medical' && s.is_alimentaire) return false;
-                        if (this.catFilter === 'alimentaire' && !s.is_alimentaire) return false;
                         if (q && !(s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q))) return false;
                         return true;
                     });
@@ -351,7 +343,10 @@
                     row.designation_mode = 'service';
                     row.unit_price = this.priceOf(row.service_id);
                     const service = this.selectedServiceFor(row);
-                    if (service) row.description = service.name;
+                    if (service) {
+                        row.description = service.name;
+                        if (service.is_alimentaire) this.isAlimentaire = true;
+                    }
                 },
 
                 setRowMode(index, mode) {
@@ -442,13 +437,12 @@
                     this.rows = (this.rows || []).map(r => ({
                         service_search: '', designation_mode: 'service', description: '', ...r,
                     }));
+                    if (this.rows.some(r => r.service_id && this.serviceOptions.some(s => String(s.id) === String(r.service_id) && s.is_alimentaire))) {
+                        this.isAlimentaire = true;
+                    }
                     this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
                     this.$watch('selectedContractId', () => {
                         this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
-                    });
-                    this.$watch('isAlimentaire', (v) => {
-                        if (v) this.catFilter = 'alimentaire';
-                        else if (this.catFilter === 'alimentaire') this.catFilter = 'tous';
                     });
                     this.$watch('clientSearch', (v) => {
                         if (v === '') {
