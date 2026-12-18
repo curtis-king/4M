@@ -324,7 +324,8 @@
                                         @if ($canFin)
                                             <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prix unit.</th>
                                             <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise</th>
-                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net HT</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Prise en charge</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
                                         @endif
                                     </tr>
                                 </thead>
@@ -334,7 +335,7 @@
                                     @endphp
                                     @foreach ($groupedItems as $category => $categoryItems)
                                     <tr class="bg-green-50">
-                                        <td colspan="{{ $canFin ? 6 : 3 }}" class="px-4 py-2 text-xs font-bold uppercase tracking-wide text-green-800">
+                                        <td colspan="{{ $canFin ? 7 : 3 }}" class="px-4 py-2 text-xs font-bold uppercase tracking-wide text-green-800">
                                             {{ $category }}
                                         </td>
                                     </tr>
@@ -361,6 +362,16 @@
                                                     —
                                                 @endif
                                             </td>
+                                            <td class="px-4 py-2 text-right text-gray-600">
+                                                @if ($item->coverage_discount_amount > 0)
+                                                    <span class="text-blue-700">-{{ number_format($item->coverage_discount_amount, 0, ',', ' ') }}</span>
+                                                    @if ($item->coverage_discount_rate !== null)
+                                                        <div class="text-xs text-gray-400">{{ rtrim(rtrim(number_format((float) $item->coverage_discount_rate, 2, ',', ' '), '0'), ',') }}%</div>
+                                                    @endif
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
                                             <td class="px-4 py-2 text-right font-medium text-gray-900">{{ number_format($item->net_amount, 0, ',', ' ') }} FCFA</td>
                                         @endif
                                     </tr>
@@ -374,11 +385,18 @@
                         <div class="mt-4 flex justify-end">
                             @if ($canFin)
                             <div class="w-72 space-y-1 text-sm">
+                                @php $coverageDiscountTotal = (float) $invoice->items->sum('coverage_discount_amount'); @endphp
                                 @if ($invoice->is_statement)
                                 <div class="flex justify-between">
                                     <span class="text-gray-500">Montant complet (prestations) :</span>
                                     <span class="font-medium">{{ number_format($invoice->subtotal, 0, ',', ' ') }} FCFA</span>
                                 </div>
+                                @if ($coverageDiscountTotal > 0)
+                                <div class="flex justify-between text-blue-700">
+                                    <span>Remise prise en charge :</span>
+                                    <span class="font-medium">- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }} FCFA</span>
+                                </div>
+                                @endif
                                 <div class="flex justify-between text-blue-600">
                                     <span>Part assureur (base) :</span>
                                     <span class="font-medium">{{ number_format($invoice->insurance_covered, 0, ',', ' ') }} FCFA</span>
@@ -388,10 +406,16 @@
                                     <span class="text-gray-500">Sous-total HT :</span>
                                     <span class="font-medium">{{ number_format($invoice->subtotal, 0, ',', ' ') }} FCFA</span>
                                 </div>
+                                @if ($coverageDiscountTotal > 0)
+                                <div class="flex justify-between text-blue-700">
+                                    <span>Remise prise en charge :</span>
+                                    <span class="font-medium">- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }} FCFA</span>
+                                </div>
+                                @endif
                                 @endif
                                 @if ($invoice->discount_amount > 0)
                                 <div class="flex justify-between text-red-600">
-                                    <span>Remise :</span>
+                                    <span>{{ $invoice->is_statement ? 'Remise négociée :' : 'Remise :' }}</span>
                                     <span class="font-medium">- {{ number_format($invoice->discount_amount, 0, ',', ' ') }} FCFA</span>
                                 </div>
                                 @endif
@@ -484,7 +508,7 @@
                                             @else
                                                 <option value="patient">Patient</option>
                                             @endif
-                                            @if ($invoice->insurance_covered > 0 && !$invoice->is_statement)
+                                            @if ($invoice->insurance_covered > 0 && !$invoice->is_statement && !$invoice->usesLineCoverageDiscount())
                                                 <option value="assurance">Assurance</option>
                                             @endif
                                             @if ($invoice->is_statement)

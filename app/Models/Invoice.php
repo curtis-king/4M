@@ -237,7 +237,14 @@ class Invoice extends Model
                 : $this->visit()->with('client')->first();
 
             if ($visit?->insurance_contract_id) {
-                return "Cette facture de visite est rattachée à un contrat d'assurance : la certification SFEC se fait uniquement sur la facture périodique.";
+                // La facture de visite assurée est le ticket du client : sa remise
+                // de prise en charge porte la part assureur et son net la part
+                // patient. La facture périodique porte la part assureur.
+                if (! $this->usesLineCoverageDiscount()) {
+                    return 'Cette facture de visite assurée a été générée avant la remise de prise en charge : régénérez-la avant de la certifier.';
+                }
+
+                return null;
             }
 
             if ($visit?->client?->type === 'entreprise') {
@@ -256,6 +263,15 @@ class Invoice extends Model
         }
 
         return null;
+    }
+
+    public function usesLineCoverageDiscount(): bool
+    {
+        if ($this->relationLoaded('items')) {
+            return (float) $this->items->sum('coverage_discount_amount') > 0;
+        }
+
+        return $this->items()->where('coverage_discount_amount', '>', 0)->exists();
     }
 
     public function getRecipientNameAttribute(): string
@@ -296,25 +312,62 @@ class Invoice extends Model
             return;
         }
 
-        $subtotal = $this->items->sum('net_amount');
+        $items = $this->items()->get();
+        $coverageTotal = round((float) $items->sum('coverage_discount_amount'), 2);
+        $hasLineCoverage = $coverageTotal > 0
+            || $items->contains(fn ($item) => $item->coverage_discount_rate !== null && (float) $item->coverage_discount_rate > 0);
+
+        if ($hasLineCoverage) {
+            // Facture de visite / ticket client : la remise de prise en charge est
+            // déjà portée par chaque ligne (net_amount = net après remise).
+            $subtotal = round((float) $items->sum(
+                fn ($item) => (float) $item->net_amount + (float) $item->coverage_discount_amount
+            ), 2);
+
+            $discountAmount = 0;
+            if ($this->discount_type === 'pourcentage') {
+                $discountAmount = $subtotal * ((float) $this->discount_value / 100);
+            } elseif ($this->discount_type === 'montant') {
+                $discountAmount = (float) $this->discount_value;
+            }
+
+            $discountAmount = round(max(0, min($discountAmount, $subtotal)), 2);
+            $afterDiscounts = max(0, round($subtotal - $discountAmount - $coverageTotal, 2));
+            $taxAmount = round($afterDiscounts * ((float) $this->tax_rate / 100), 2);
+            $total = round($afterDiscounts + $taxAmount, 2);
+
+            $this->update([
+                'subtotal' => $subtotal,
+                'discount_amount' => $discountAmount,
+                'tax_amount' => $taxAmount,
+                'total' => $total,
+                'insurance_covered' => $coverageTotal,
+                'patient_amount' => $total,
+            ]);
+
+            return;
+        }
+
+        // Facture manuelle / historique : ventilation assurance au niveau facture.
+        $subtotal = round((float) $items->sum('net_amount'), 2);
 
         $discountAmount = 0;
         if ($this->discount_type === 'pourcentage') {
-            $discountAmount = $subtotal * ($this->discount_value / 100);
+            $discountAmount = $subtotal * ((float) $this->discount_value / 100);
         } elseif ($this->discount_type === 'montant') {
-            $discountAmount = $this->discount_value;
+            $discountAmount = (float) $this->discount_value;
         }
 
         $discountAmount = max(0, min($discountAmount, $subtotal));
         $afterDiscount = $subtotal - $discountAmount;
-        $taxAmount = $afterDiscount * ($this->tax_rate / 100);
+        $taxAmount = $afterDiscount * ((float) $this->tax_rate / 100);
         $total = $afterDiscount + $taxAmount;
 
         $insuranceCovered = 0;
         $patientAmount = $total;
 
         if ($this->insurance_contract_id && $this->insuranceContract) {
-            $insuranceCovered = $total * ($this->insuranceContract->coverage_rate / 100);
+            $insuranceCovered = $total * ((float) $this->insuranceContract->coverage_rate / 100);
             $patientAmount = $total - $insuranceCovered;
         }
 
@@ -330,32 +383,43 @@ class Invoice extends Model
 
     protected function recalculateStatement(): void
     {
-        $inclusions = $this->document_type === 'periodic'
-            ? $this->periodicItems()->with('visitInvoice')->get()
-            : collect();
+        $items = $this->items()->get();
 
-        if ($inclusions->isNotEmpty()) {
-            $fullAmount = round($inclusions->sum(
-                fn ($inclusion) => (float) ($inclusion->visitInvoice?->total ?? $inclusion->included_amount)
+        if ($items->isNotEmpty()) {
+            $subtotal = round((float) $items->sum(
+                fn ($item) => (float) $item->quantity * (float) $item->unit_price
             ), 2);
-            $base = round($inclusions->sum(fn ($inclusion) => (float) $inclusion->included_amount), 2);
+            $base = round((float) $items->sum(
+                fn ($item) => (float) $item->insurance_part > 0
+                    ? (float) $item->insurance_part
+                    : (float) $item->net_amount
+            ), 2);
         } else {
-            $fullAmount = round($this->items->sum('net_amount'), 2);
-            $base = round($this->items->sum('insurance_part'), 2);
+            $inclusions = $this->document_type === 'periodic'
+                ? $this->periodicItems()->with('visitInvoice')->get()
+                : collect();
+
+            $subtotal = round((float) $inclusions->sum(
+                fn ($inclusion) => (float) ($inclusion->visitInvoice?->subtotal ?? $inclusion->included_amount)
+            ), 2);
+            $base = round((float) $inclusions->sum(
+                fn ($inclusion) => (float) $inclusion->included_amount
+            ), 2);
         }
 
         $discountAmount = 0;
         if ($this->discount_type === 'pourcentage') {
-            $discountAmount = $base * ($this->discount_value / 100);
+            $discountAmount = $base * ((float) $this->discount_value / 100);
         } elseif ($this->discount_type === 'montant') {
-            $discountAmount = min($this->discount_value, $base);
+            $discountAmount = min((float) $this->discount_value, $base);
         }
 
+        $discountAmount = round(max(0, $discountAmount), 2);
         $total = max(0, round($base - $discountAmount, 2));
 
         $this->update([
-            'subtotal' => $fullAmount,
-            'discount_amount' => round($discountAmount, 2),
+            'subtotal' => $subtotal,
+            'discount_amount' => $discountAmount,
             'tax_rate' => 0,
             'tax_amount' => 0,
             'total' => $total,

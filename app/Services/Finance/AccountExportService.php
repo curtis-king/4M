@@ -73,8 +73,13 @@ class AccountExportService
             if ($ht < 0) $ht = 0;
             $htEffectif = round($totalTTC - $taxe, 2);
 
-            // Cas 1 : Facture avec assurance (couverture partielle) ou facture mensuelle
-            $hasInsurance = $inv->insurance_contract_id && $inv->insurance_covered > 0;
+            // Cas 1 : Facture avec assurance (couverture partielle) ou facture mensuelle.
+            // Une facture de visite avec remise de prise en charge par ligne est un
+            // ticket client : seule la part patient y est encaissée ; la part assureur
+            // est encaissée sur la facture périodique (pas de double comptage).
+            $hasInsurance = $inv->insurance_contract_id
+                && $inv->insurance_covered > 0
+                && ! $inv->usesLineCoverageDiscount();
 
             if ($hasInsurance) {
                 $insurance = round((float) $inv->insurance_covered, 2);

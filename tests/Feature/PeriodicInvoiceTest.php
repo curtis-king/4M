@@ -380,6 +380,153 @@ class PeriodicInvoiceTest extends TestCase
         app(VisitInvoiceService::class)->createFromVisit($visit->fresh());
     }
 
+    public function test_coverage_discount_is_inverted_and_both_documents_are_certified(): void
+    {
+        $insurer = $this->client('assureur', 'SGAM');
+        $company80 = $this->client('entreprise', 'Entreprise 80');
+        $company70 = $this->client('entreprise', 'Entreprise 70');
+
+        $contract80 = InsuranceContract::create([
+            'client_id' => $company80->id,
+            'insurer_id' => $insurer->id,
+            'contract_number' => 'CTR-COV-80',
+            'coverage_rate' => 80,
+            'start_date' => '2026-01-01',
+            'is_active' => true,
+        ]);
+        $contract70 = InsuranceContract::create([
+            'client_id' => $company70->id,
+            'insurer_id' => $insurer->id,
+            'contract_number' => 'CTR-COV-70',
+            'coverage_rate' => 70,
+            'start_date' => '2026-01-01',
+            'is_active' => true,
+        ]);
+
+        $service = app(VisitInvoiceService::class);
+        $visitInvoice80 = $service->createFromVisit($this->visit($company80, '2026-12-02', 10000, $contract80));
+        $visitInvoice70 = $service->createFromVisit($this->visit($company70, '2026-12-03', 10000, $contract70));
+
+        $item80 = $visitInvoice80->items->first();
+        $this->assertEquals(80, (float) $item80->coverage_discount_rate);
+        $this->assertEquals(8000, (float) $item80->coverage_discount_amount);
+        $this->assertEquals(2000, (float) $item80->net_amount);
+        $this->assertEquals(2000, (float) $visitInvoice80->total);
+        $this->assertEquals(8000, (float) $visitInvoice80->insurance_covered);
+        $this->assertNull($visitInvoice80->sfecCertificationBlockReason());
+
+        $item70 = $visitInvoice70->items->first();
+        $this->assertEquals(70, (float) $item70->coverage_discount_rate);
+        $this->assertEquals(7000, (float) $item70->coverage_discount_amount);
+        $this->assertEquals(3000, (float) $item70->net_amount);
+        $this->assertEquals(3000, (float) $visitInvoice70->total);
+        $this->assertEquals(7000, (float) $visitInvoice70->insurance_covered);
+        $this->assertNull($visitInvoice70->sfecCertificationBlockReason());
+
+        $preview = app(StatementService::class)->periodicOptions($insurer, '2026-12-01', '2026-12-31');
+        $this->assertCount(2, $preview['items']);
+        $preview80 = collect($preview['items'])->firstWhere('id', $visitInvoice80->id);
+        $this->assertEquals(20, $preview80['coverage_discount_rate']);
+        $this->assertEquals(2000, $preview80['coverage_discount_amount']);
+        $this->assertEquals(8000, $preview80['net_amount']);
+        $this->assertEquals(10000, $preview80['full_amount']);
+
+        $periodic = app(StatementService::class)->createPeriodic(
+            $insurer,
+            [$visitInvoice80->id, $visitInvoice70->id],
+            '2026-12-01',
+            '2026-12-31'
+        );
+
+        $this->assertCount(2, $periodic->items);
+        $periodic80 = $periodic->items->firstWhere('source_visit_id', $visitInvoice80->visit_id);
+        $periodic70 = $periodic->items->firstWhere('source_visit_id', $visitInvoice70->visit_id);
+
+        // Facture périodique assureur : remise = part patient (100 - couverture),
+        // net = part assureur.
+        $this->assertEquals(10000, (float) $periodic80->unit_price);
+        $this->assertEquals(20, (float) $periodic80->coverage_discount_rate);
+        $this->assertEquals(2000, (float) $periodic80->coverage_discount_amount);
+        $this->assertEquals(8000, (float) $periodic80->net_amount);
+
+        $this->assertEquals(10000, (float) $periodic70->unit_price);
+        $this->assertEquals(30, (float) $periodic70->coverage_discount_rate);
+        $this->assertEquals(3000, (float) $periodic70->coverage_discount_amount);
+        $this->assertEquals(7000, (float) $periodic70->net_amount);
+
+        $this->assertEquals(20000, (float) $periodic->subtotal);
+        $this->assertEquals(15000, (float) $periodic->insurance_covered);
+        $this->assertEquals(15000, (float) $periodic->total);
+        $this->assertNull($periodic->sfecCertificationBlockReason());
+
+        // Les nets des deux documents reconstituent le montant complet.
+        $this->assertEquals(
+            20000,
+            (float) $visitInvoice80->total + (float) $visitInvoice70->total + (float) $periodic->total
+        );
+
+        $viewer = $this->userWithPermissions();
+        $this->actingAs($viewer)->get(route('invoices.show', $visitInvoice80))
+            ->assertOk()
+            ->assertSee('Prise en charge')
+            ->assertSee('Remise prise en charge')
+            ->assertSee('8 000')
+            ->assertSee('2 000');
+        $this->actingAs($viewer)->get(route('invoices.print', $visitInvoice80))
+            ->assertOk()
+            ->assertSee('Prise en charge')
+            ->assertSee('8 000')
+            ->assertSee('2 000');
+        $this->actingAs($viewer)->get(route('invoices.show', $periodic))
+            ->assertOk()
+            ->assertSee('Remise prise en charge')
+            ->assertSee('Net (part assureur)')
+            ->assertSee('15 000');
+        $this->actingAs($viewer)->get(route('invoices.print', $periodic))
+            ->assertOk()
+            ->assertSee('Remise prise en charge')
+            ->assertSee('Net (part assureur)')
+            ->assertSee('15 000');
+
+        CompanySetting::instance()->update(['sfec_api_key_sandbox' => 'test-key']);
+        Http::fake(['https://sandbox.api.sfec.gouv.cg/*' => Http::response([
+            'certification_number' => 'CERT-COV-001',
+            'signature' => 'sig',
+            'qr_code' => 'data:image/png;base64,AAAA',
+        ], 200)]);
+
+        $sfec = app(SfecService::class);
+        $visitInvoice80->update(['status' => 'envoyee']);
+        $visitInvoice70->update(['status' => 'envoyee']);
+        $periodic->update(['status' => 'envoyee']);
+        $sfec->certify($visitInvoice80->fresh());
+        $sfec->certify($visitInvoice70->fresh());
+        $sfec->certify($periodic->fresh());
+
+        $requests = Http::recorded()->map(fn ($entry) => $entry[0]->data())->values();
+        $this->assertCount(3, $requests);
+
+        $visit80Payload = $requests[0];
+        $this->assertEquals(10000, $visit80Payload['items'][0]['unit_price']);
+        $this->assertEquals(8000, $visit80Payload['items'][0]['discount_amount']);
+        $this->assertEquals(2000, $visit80Payload['items'][0]['subtotal']);
+        $this->assertEquals(2000, $visit80Payload['total_amount']);
+
+        $visit70Payload = $requests[1];
+        $this->assertEquals(7000, $visit70Payload['items'][0]['discount_amount']);
+        $this->assertEquals(3000, $visit70Payload['items'][0]['subtotal']);
+        $this->assertEquals(3000, $visit70Payload['total_amount']);
+
+        $periodicPayload = $requests[2];
+        $this->assertEquals(10000, $periodicPayload['items'][0]['unit_price']);
+        $this->assertEquals(2000, $periodicPayload['items'][0]['discount_amount']);
+        $this->assertEquals(8000, $periodicPayload['items'][0]['subtotal']);
+        $this->assertEquals(10000, $periodicPayload['items'][1]['unit_price']);
+        $this->assertEquals(3000, $periodicPayload['items'][1]['discount_amount']);
+        $this->assertEquals(7000, $periodicPayload['items'][1]['subtotal']);
+        $this->assertEquals(15000, $periodicPayload['total_amount']);
+    }
+
     public function test_periodic_invoice_view_renders_free_period_wizard(): void
     {
         $user = $this->userWithPermissions();

@@ -151,6 +151,16 @@ class StatementService
 
         $items = $invoices->map(function (Invoice $invoice) use ($recipient) {
             $visit = $invoice->visit;
+            $fullAmount = (float) ($visit?->total ?? $invoice->subtotal ?? $invoice->total);
+            $includedAmount = $this->includedAmountFor($invoice, $recipient);
+            $isInsurer = $recipient->type === 'assureur' && $invoice->insurance_contract_id;
+
+            $coverageDiscountRate = $isInsurer
+                ? max(0.0, min(100.0, 100.0 - (float) ($invoice->insuranceContract?->coverage_rate ?? 0)))
+                : null;
+            $coverageDiscountAmount = $isInsurer
+                ? round(max(0.0, $fullAmount - $includedAmount), 2)
+                : 0.0;
 
             return [
                 'id' => $invoice->id,
@@ -161,10 +171,14 @@ class StatementService
                 'objet' => $visit?->invoice_label ?? 'Prestation',
                 'assured_name' => $visit?->assured_name ?? $invoice->client?->name ?? 'Client',
                 'client_name' => $invoice->client?->name ?? 'Client',
-                'total' => (float) $invoice->total,
+                'total' => $fullAmount,
+                'full_amount' => $fullAmount,
                 'insurance_covered' => (float) $invoice->insurance_covered,
                 'patient_amount' => (float) $invoice->patient_amount,
-                'included_amount' => $this->includedAmountFor($invoice, $recipient),
+                'coverage_discount_rate' => $coverageDiscountRate,
+                'coverage_discount_amount' => $coverageDiscountAmount,
+                'net_amount' => $includedAmount,
+                'included_amount' => $includedAmount,
             ];
         })->values();
 
@@ -398,30 +412,49 @@ class StatementService
             $visit = $visitInvoice->visit;
             $included = $this->includedAmountFor($visitInvoice, $recipient);
 
-            $invoice->periodicItems()->create([
-                'visit_invoice_id' => $visitInvoice->id,
-                'included_amount' => $included,
-                'position' => $position,
-            ]);
+            if ($isInsurer) {
+                $coverageRate = (float) ($visitInvoice->insuranceContract?->coverage_rate ?? 0);
+                $coverageDiscountRate = max(0.0, min(100.0, 100.0 - $coverageRate));
+                $fullAmount = (float) ($visit?->total
+                    ?? round((float) $visitInvoice->insurance_covered + (float) $visitInvoice->patient_amount, 2));
+                if ($fullAmount <= 0) {
+                    $fullAmount = $included;
+                }
+                // Facture périodique assureur : la remise de prise en charge est
+                // la part patient (100 - couverture), le net est la part assureur.
+                $coverageDiscount = round($fullAmount * ($coverageDiscountRate / 100), 2);
+                $coverageDiscount = max(0, min($coverageDiscount, $fullAmount));
+                $lineNet = round($fullAmount - $coverageDiscount, 2);
+            } else {
+                $coverageRate = null;
+                $coverageDiscountRate = null;
+                $fullAmount = $included;
+                $coverageDiscount = 0.0;
+                $lineNet = $included;
+            }
 
-            $invoice->items()->create([
+            $item = $invoice->items()->create([
                 'source_visit_id' => $visit?->id ?? $visitInvoice->visit_id,
                 'service_id' => $visit?->examLines->first()?->service_id,
                 'description' => $visit?->invoice_label ?? ('Facture de visite '.$visitInvoice->number),
                 'type' => 'analyse',
                 'item_type' => 'service',
                 'quantity' => 1,
-                'unit_price' => $isInsurer
-                    ? (float) ($visit?->subtotal ?? $visitInvoice->subtotal ?? $included)
-                    : $included,
-                'discount_type' => ($isInsurer && $visit && (float) $visit->discount_amount > 0)
-                    ? 'montant'
-                    : 'aucun',
-                'discount_value' => ($isInsurer && $visit) ? (float) $visit->discount_amount : 0,
+                'unit_price' => $fullAmount,
+                'discount_type' => 'aucun',
+                'discount_value' => 0,
                 'company_name' => $visit?->company_name ?: $recipient->name,
                 'assured_name' => $visit?->assured_name ?: ($visitInvoice->client?->name ?? $recipient->name),
-                'coverage_rate' => $isInsurer ? $visitInvoice->insuranceContract?->coverage_rate : null,
-                'insurance_part' => $included,
+                'coverage_rate' => $coverageRate,
+                'coverage_discount_rate' => $coverageDiscountRate,
+                'coverage_discount_amount' => $coverageDiscount,
+                'insurance_part' => $lineNet,
+            ]);
+
+            $invoice->periodicItems()->create([
+                'visit_invoice_id' => $visitInvoice->id,
+                'included_amount' => (float) $item->net_amount,
+                'position' => $position,
             ]);
         }
 

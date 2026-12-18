@@ -134,25 +134,32 @@ class SfecService
         $totalLineDiscount = 0.0;
 
         foreach ($invoice->items as $item) {
-            if ($invoice->is_statement) {
-                // Pour un relevé d'assurance, la facture est adressée à
-                // l'assureur : la base facturable est la part assureur, pas
-                // le prix complet de l'acte.
-                $lineSubtotal = round((float) $item->insurance_part, 2);
+            $quantity = $invoice->is_statement
+                ? max(1.0, (float) $item->quantity)
+                : (float) $item->quantity;
+            $unitPrice = (float) $item->unit_price;
+            $lineSubtotal = round($quantity * $unitPrice, 2);
 
-                if ($lineSubtotal <= 0) {
-                    continue;
-                }
+            $commercialDiscount = round(min(max((float) $item->discount_amount, 0.0), $lineSubtotal), 2);
+            $coverageDiscount = round(
+                min(max((float) $item->coverage_discount_amount, 0.0), max(0, $lineSubtotal - $commercialDiscount)),
+                2
+            );
 
-                $quantity = 1.0;
-                $unitPrice = $lineSubtotal;
-                $lineDiscount = 0.0;
-            } else {
-                $quantity = (float) $item->quantity;
-                $unitPrice = (float) $item->unit_price;
-                $lineSubtotal = round($quantity * $unitPrice, 2);
-                $lineDiscount = round(min(max((float) $item->discount_amount, 0.0), $lineSubtotal), 2);
+            // Compatibilité avec l'ancien modèle de relevé : la part assureur
+            // était stockée comme prix unitaire, sans remise de prise en charge.
+            if ($invoice->is_statement
+                && $item->coverage_discount_rate === null
+                && $coverageDiscount <= 0
+                && (float) $item->insurance_part > 0
+                && (float) $item->insurance_part < round($lineSubtotal - $commercialDiscount, 2)) {
+                $coverageDiscount = round(
+                    max(0.0, $lineSubtotal - $commercialDiscount - (float) $item->insurance_part),
+                    2
+                );
             }
+
+            $lineDiscount = round(min($lineSubtotal, $commercialDiscount + $coverageDiscount), 2);
 
             if ($quantity < 1) {
                 throw new SfecException(sprintf(
@@ -279,7 +286,7 @@ class SfecService
             throw new SfecException("Devise « {$currency} » non prise en charge par la certification SFEC (XAF, USD ou EUR).");
         }
 
-        return [
+        $payload = [
             'invoice_id' => $invoice->number,
             'invoice_type' => 'salesInvoice',
             'invoice_subject' => $this->limit($this->cleanString($invoice->subject), 100),

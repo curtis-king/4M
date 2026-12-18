@@ -7,6 +7,40 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Présentation du projet
+
+Application de gestion de laboratoire d'analyses médicales (Laravel 13 / PHP 8.3) :
+visites, prestations groupées, clients et assureurs, factures de visite,
+factures périodiques (assureurs, entreprises, particuliers), paiements, exports
+comptables et certification fiscale **SFEC**.
+
+Principales règles de facturation en vigueur :
+
+- **Facture de visite** : document individuel numéroté et imprimable par visite.
+  Pour une visite assurée, elle sert de ticket client : la remise de prise en
+  charge par ligne porte la part assureur, le net la part patient.
+- **Facture périodique** : regroupe des factures de visite sur une période libre.
+  Pour un assureur, la remise de prise en charge par ligne porte la part patient
+  (`100 − couverture`), le net la part assureur. La somme des nets des deux
+  documents reconstitue le montant complet, sans double comptage.
+- **Certification SFEC** : les factures de visite assurées et leurs factures
+  périodiques assureur sont certifiables ; pas de `third_party_coverage` ni de
+  `is_third_party_share` en v1.
+
+Documentation métier et technique : [`doc/refonte-facturation-periodique.md`](doc/refonte-facturation-periodique.md)
+(cadrage, décisions, modèle de données, certification SFEC et remise de prise en
+charge par ligne au § 14).
+
+## Tests
+
+```bash
+php artisan test
+```
+
+Les tests utilisent SQLite en mémoire (`phpunit.xml`) et couvrent notamment la
+facturation périodique, les factures de visite, les payloads SFEC et les exports
+comptables.
+
 ## Démarrage (sans `npm run dev`)
 
 Les assets CSS/JS sont déjà compilés dans `public/build` : aucun serveur Vite n'est nécessaire pour utiliser l'application.

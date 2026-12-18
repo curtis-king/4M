@@ -283,11 +283,12 @@
     <table class="items">
         <thead>
             <tr>
-                <th style="width: 50%;">Désignation</th>
-                <th class="center" style="width: 10%;">Qté</th>
-                <th class="right" style="width: 13%;">P.U.</th>
-                <th class="right" style="width: 12%;">Remise</th>
-                <th class="right" style="width: 15%;">P.T.</th>
+                <th style="width: 42%;">Désignation</th>
+                <th class="center" style="width: 8%;">Qté</th>
+                <th class="right" style="width: 12%;">P.U.</th>
+                <th class="right" style="width: 11%;">Remise</th>
+                <th class="right" style="width: 13%;">Prise en charge</th>
+                <th class="right" style="width: 14%;">P.T.</th>
             </tr>
         </thead>
 
@@ -298,7 +299,7 @@
             @forelse ($groupedItems as $category => $categoryItems)
                 {{-- CATÉGORIE DE SERVICES --}}
                 <tr class="category-row">
-                    <td colspan="5">{{ $category }}</td>
+                    <td colspan="6">{{ $category }}</td>
                 </tr>
 
                 @foreach ($categoryItems as $item)
@@ -328,12 +329,28 @@
                             {{ number_format($item->unit_price, 0, ',', ' ') }}
                         </td>
 
-                        {{-- REMISE --}}
+                        {{-- REMISE COMMERCIALE --}}
                         <td class="right">
                             @if ($item->discount_amount > 0)
                                 <span style="color: #dc2626;">
                                     - {{ number_format($item->discount_amount, 0, ',', ' ') }}
                                 </span>
+                            @else
+                                —
+                            @endif
+                        </td>
+
+                        {{-- REMISE DE PRISE EN CHARGE --}}
+                        <td class="right">
+                            @if ($item->coverage_discount_amount > 0)
+                                <span style="color: #1d4ed8;">
+                                    - {{ number_format($item->coverage_discount_amount, 0, ',', ' ') }}
+                                </span>
+                                @if ($item->coverage_discount_rate !== null)
+                                    <div class="muted">
+                                        {{ rtrim(rtrim(number_format((float) $item->coverage_discount_rate, 2, ',', ' '), '0'), ',') }}%
+                                    </div>
+                                @endif
                             @else
                                 —
                             @endif
@@ -349,7 +366,7 @@
                 @endforeach
             @empty
                 <tr>
-                    <td colspan="5" class="center muted">
+                    <td colspan="6" class="center muted">
                         Aucune prestation enregistrée.
                     </td>
                 </tr>
@@ -361,6 +378,7 @@
     @endif
 
     {{-- TOTAUX --}}
+    @php $coverageDiscountTotal = (float) $invoice->items->sum('coverage_discount_amount'); @endphp
     <table class="totals">
 
         @if ($invoice->is_statement)
@@ -370,10 +388,24 @@
                 <td>{{ number_format($invoice->subtotal, 0, ',', ' ') }}</td>
             </tr>
 
+            @if ($coverageDiscountTotal > 0)
+                <tr>
+                    <td>Remise prise en charge</td>
+                    <td>- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }}</td>
+                </tr>
+            @endif
+
             <tr>
                 <td>Part assureur</td>
                 <td>{{ number_format($invoice->insurance_covered, 0, ',', ' ') }}</td>
             </tr>
+
+            @if ($invoice->discount_amount > 0)
+                <tr>
+                    <td>Remise négociée</td>
+                    <td>- {{ number_format($invoice->discount_amount, 0, ',', ' ') }}</td>
+                </tr>
+            @endif
 
         @else
 
@@ -381,6 +413,13 @@
                 <td>Sous-total HT</td>
                 <td>{{ number_format($invoice->subtotal, 0, ',', ' ') }}</td>
             </tr>
+
+            @if ($coverageDiscountTotal > 0)
+                <tr>
+                    <td>Remise prise en charge</td>
+                    <td>- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }}</td>
+                </tr>
+            @endif
 
             @if ($invoice->discount_amount > 0)
                 <tr>

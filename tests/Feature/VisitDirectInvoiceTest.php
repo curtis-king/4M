@@ -176,13 +176,20 @@ class VisitDirectInvoiceTest extends TestCase
         $this->assertSame($visit->id, $invoice->visit_id);
         $this->assertSame($contract->id, $invoice->insurance_contract_id);
         $this->assertFalse($invoice->is_statement);
-        $this->assertEquals(10000, $invoice->total);
+        // Ticket client : remise de prise en charge = part assureur (80 %),
+        // net = part patient (20 %).
+        $this->assertEquals(2000, $invoice->total);
         $this->assertEquals(8000, $invoice->insurance_covered);
         $this->assertEquals(2000, $invoice->patient_amount);
         $this->assertTrue($visit->fresh()->isBilled());
 
-        // Une visite assurée reste non certifiable directement : seul le périodique l'est.
-        $this->assertNotNull($invoice->fresh()->sfecCertificationBlockReason());
+        $item = $invoice->items->first();
+        $this->assertEquals(80, (float) $item->coverage_discount_rate);
+        $this->assertEquals(8000, (float) $item->coverage_discount_amount);
+        $this->assertEquals(2000, (float) $item->net_amount);
+
+        // La facture de visite assurée est le ticket client certifiable.
+        $this->assertNull($invoice->fresh()->sfecCertificationBlockReason());
     }
 
     public function test_it_refuses_a_visit_without_exam_lines(): void
