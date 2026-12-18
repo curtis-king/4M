@@ -31,7 +31,7 @@
             border-radius: 6px;
             padding: 9px 18px;
             color: #fff;
-            background: #0f766e;
+            background: #17854F;
             font-weight: bold;
             cursor: pointer;
         }
@@ -292,6 +292,11 @@
             .toolbar { display: none; }
             .sheet { max-width: none; }
         }
+    
+        /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
+        .brand { box-shadow: 0 1.5pt 0 #C8102E; }
+        thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
 
@@ -636,7 +641,7 @@
             <td>TOTAL TTC</td>
             <td>
                 {{ number_format($devis->total, 0, ',', ' ') }}
-                {{ $devis->currency }}
+                {{ \App\Support\Ui::currency($devis->currency) }}
             </td>
         </tr>
 

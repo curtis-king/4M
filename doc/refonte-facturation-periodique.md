@@ -1117,3 +1117,32 @@ les vues et tests.
   `PeriodicInvoiceTest::test_coverage_discount_is_inverted_and_both_documents_are_certified`
   (80 % et 70 %, inversion des deux documents, somme des nets, payloads SFEC et
   vues), `VisitDirectInvoiceTest`, `SfecPayloadTest`.
+
+## 15. Refonte UI — encaissement depuis la visite et écran « À facturer » (18/12/2026)
+
+Changements de **parcours** (aucune règle de calcul modifiée) :
+
+- **« Enregistrer et encaisser »** dans le formulaire « Nouvelle visite »
+  (`VisitController::store`, option `after_save=encaisser`) : la visite est
+  créée, puis sa facture de visite est générée par
+  `VisitInvoiceService::createFromVisit()` (règles du § 14 inchangées : ticket =
+  part patient, remise de prise en charge = part assureur), passée au statut
+  `envoyee`, et la part patient encaissée via `App\Services\PaymentRecorder`
+  (même contrôle du reste dû que la fiche facture). Montant 0 : facture émise
+  sans paiement. Visite non réalisée : refusé. Droits : `create invoice` pour
+  facturer, `manage payments` pour encaisser.
+- Le champ « Montant reçu du patient » (`visites.patient_paid`) n'est plus saisi ;
+  la colonne et ses valeurs historiques sont conservées (non écrasées à la
+  modification d'une visite).
+- **Écran « À facturer »** (`invoices.to-bill`) : `StatementService::pendingRecipients()`
+  réutilise la requête d'éligibilité de l'assistant
+  (`eligibleVisitInvoicesQuery`) et le même montant inclus
+  (`includedAmountFor` : part assureur, ou net pour une entreprise non assurée).
+  Les particuliers non assurés n'y figurent pas (blocage SFEC intentionnel de
+  leur facture périodique). « Préparer la facture » ouvre l'assistant avec les
+  factures de visite listées déjà cochées.
+- Liste des factures : l'onglet « Assureurs / entreprises » utilise
+  `Invoice::periodic()` (`document_type = periodic` **ou** `is_statement`) ;
+  l'ancien filtre ne voyait que `is_statement`.
+
+Tests : `tests/Feature/UiLotTwoTest.php`, `UiLotThreeTest.php`.
