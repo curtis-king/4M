@@ -15,6 +15,38 @@ class StatementController extends Controller
     {
     }
 
+    /**
+     * Écran « À facturer » : ce qui reste à facturer aux assureurs et aux
+     * entreprises sur la période, avec un accès direct à l'assistant prérempli.
+     */
+    public function toBill(Request $request)
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+
+        $month = Carbon::createFromFormat('Y-m-d', ($validated['month'] ?? now()->format('Y-m')).'-01')->startOfDay();
+        $start = $month->copy()->startOfMonth()->toDateString();
+        $end = $month->copy()->endOfMonth()->toDateString();
+
+        $pending = $this->service->pendingRecipients($start, $end);
+
+        $unbilledVisits = Visit::where('status', 'realisee')
+            ->whereBetween('visit_date', [$start, $end])
+            ->whereDoesntHave('visitInvoice')
+            ->whereDoesntHave('billingItems')
+            ->count();
+
+        return view('invoices.to-bill', [
+            'month' => $month,
+            'start' => $start,
+            'end' => $end,
+            'insurers' => $pending['insurers'],
+            'companies' => $pending['companies'],
+            'unbilledVisits' => $unbilledVisits,
+        ]);
+    }
+
     public function create(Request $request)
     {
         $clients = Client::orderBy('name')->get(['id', 'name', 'type', 'discount_rate', 'recipient_type']);

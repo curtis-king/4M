@@ -600,6 +600,8 @@
                         @endif
                     </div>
                     @endif
+
+                    @include('invoices._history')
                 </div>
             </div>
         </div>
