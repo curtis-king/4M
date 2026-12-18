@@ -49,7 +49,7 @@
                                 <label for="client_id" class="block text-sm font-medium text-gray-700">Patient ou client *</label>
                                 @can('create client')
                                     <button type="button"
-                                        @click="$dispatch('quick-client-open', { type: 'entreprise', scope: 'visit' })"
+                                        @click="$dispatch('quick-client-open', { scope: 'visit' })"
                                         class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                                         ＋ Nouveau client
                                     </button>
@@ -81,6 +81,9 @@
                                     <div x-show="!filteredClients.length" class="px-4 py-3 text-sm text-gray-400">Aucun résultat.</div>
                                 </div>
                             </div>
+                            @error('client_id')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
                         <div>
                             <div class="flex items-center justify-between gap-2">
@@ -102,6 +105,9 @@
                             <p class="mt-1 text-xs text-success" x-show="coverage" x-cloak>
                                 ✓ Prise en charge détectée : <span x-text="coverage ? coverage.insurer + ' ' + coverage.coverage_rate + ' %' : ''"></span>
                             </p>
+                            @error('insurance_contract_id')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Patient(s) — employés de la société</label>
@@ -152,19 +158,15 @@
                         </h3>
                     {{-- Lignes d'examens --}}
                     <div>
-                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap gap-2">
-                            <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
-                                <button type="button" @click="catFilter = f.key"
-                                    :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                                    class="text-xs font-medium px-3 py-1.5 rounded-full transition"
-                                    x-text="f.label"></button>
-                            </template>
-                        </div>
-                            <label class="inline-flex items-center gap-2 text-sm text-ink-600 cursor-pointer">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs text-gray-500">Sélectionnez les examens dans le catalogue ou saisissez un libellé libre.</p>
+                            <label class="inline-flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-sm text-emerald-800">
                                 <input type="checkbox" x-model="isAlimentaire"
-                                    class="rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
-                                Contrôle alimentaire
+                                    class="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-primary-500">
+                                <span>
+                                    <span class="block font-medium">Contrôle alimentaire</span>
+                                    <span class="block text-xs text-emerald-700">Active les informations produit et les champs de résultat par examen.</span>
+                                </span>
                             </label>
                         </div>
                         @include('visits._exam-lines')
@@ -173,12 +175,11 @@
                     {{-- Contrôle alimentaire --}}
                     <div x-show="isAlimentaire" x-transition class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 space-y-4">
                         <div class="flex items-center gap-2">
-                            <h3 class="text-sm font-semibold text-emerald-800">Informations produits alimentaires</h3>
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium px-2 py-0.5">Contrôle alimentaire</span>
+                            <h3 class="text-sm font-semibold text-emerald-800">Informations sur le produit</h3>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
-                                <label for="produit_alimentaire" class="block text-sm font-medium text-gray-700">Produit alimentaire *</label>
+                                <label for="produit_alimentaire" class="block text-sm font-medium text-gray-700">Produit alimentaire</label>
                                 <input type="text" name="produit_alimentaire" id="produit_alimentaire" value="{{ old('produit_alimentaire') }}"
                                     placeholder="Ex : Eau minérale, lait, viande..."
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
@@ -223,7 +224,7 @@
                     </div>
 
                     </section>
-                    <section class="rounded-2xl bg-white shadow-card" x-data="{ open: {{ $errors->hasAny(['visit_date','status','objet','discount_value','notes']) ? 'true' : 'false' }} }">
+                    <section class="rounded-2xl bg-white shadow-card" x-data="{ open: true }">
                         <button type="button" @click="open = !open" class="flex w-full items-center justify-between gap-3 p-5 text-left sm:px-6" :aria-expanded="open">
                             <span class="flex items-center gap-2 text-base font-semibold text-ink-900">
                                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">3</span>
@@ -245,6 +246,9 @@
                             <label for="visit_date" class="block text-sm font-medium text-gray-700">Date de la visite *</label>
                             <input type="date" name="visit_date" id="visit_date" value="{{ old('visit_date', now()->format('Y-m-d')) }}" required
                                 class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                            @error('visit_date')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
                         <div>
                             <label for="status" class="block text-sm font-medium text-gray-700">Statut *</label>
@@ -255,6 +259,9 @@
                                 <option value="annulee" {{ old('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
                                 <option value="absent" {{ old('status') === 'absent' ? 'selected' : '' }}>Absent</option>
                             </select>
+                            @error('status')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
                     
                         <div>
@@ -379,10 +386,9 @@
                 contracts: [],
                 agents: [],
                 agentSearch: '',
-                catFilter: 'tous',
                 rows: @json(old('exam_items', $defaultExamRow)),
                 globalDiscount: @json((float)(old('discount_value', 0))),
-                isAlimentaire: @json((bool) (old('produit_alimentaire') || old('numero_lot') || old('statut_resultat'))),
+                isAlimentaire: @json((bool) (old('produit_alimentaire') || old('numero_lot') || old('origine_produit') || old('date_prelevement') || old('type_controle') || old('statut_resultat'))),
                 coverageRate: 0,
                 status: @json(old('status', 'realisee')),
                 paymentAmount: @json((string) old('payment_amount', auth()->user()->can('manage payments') ? '' : '0')),
@@ -424,8 +430,6 @@
                     return this.serviceOptions.filter(s => {
                         const isSelected = selectedId && String(s.id) === selectedId;
                         if (isSelected) return true;
-                        if (this.catFilter === 'medical' && s.is_alimentaire) return false;
-                        if (this.catFilter === 'alimentaire' && !s.is_alimentaire) return false;
                         if (q && !(s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q))) return false;
                         return true;
                     });
@@ -455,7 +459,10 @@
                     row.designation_mode = 'service';
                     row.unit_price = this.priceOf(row.service_id);
                     const service = this.selectedServiceFor(row);
-                    if (service) row.description = service.name;
+                    if (service) {
+                        row.description = service.name;
+                        if (service.is_alimentaire) this.isAlimentaire = true;
+                    }
                 },
 
                 setRowMode(index, mode) {
@@ -591,6 +598,9 @@
                     this.rows = (this.rows || []).map(r => ({
                         service_search: '', designation_mode: 'service', description: '', ...r,
                     }));
+                    if (this.rows.some(r => r.service_id && this.serviceOptions.some(s => String(s.id) === String(r.service_id) && s.is_alimentaire))) {
+                        this.isAlimentaire = true;
+                    }
                     if (this.clientId) this.loadClientData();
                     this.$watch('selectedContractId', () => {
                         this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
@@ -604,10 +614,6 @@
                     @can('manage payments')
                     if (!this.paymentTouched) this.paymentAmount = String(Math.round(this.patientPart));
                     @endcan
-                    this.$watch('isAlimentaire', (v) => {
-                        if (v) this.catFilter = 'alimentaire';
-                        else if (this.catFilter === 'alimentaire') this.catFilter = 'tous';
-                    });
                     this.$watch('clientSearch', (v) => {
                         if (v === '') {
                             this.clientId = '';

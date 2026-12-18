@@ -39,7 +39,7 @@
                 <div class="col-span-3 sm:col-span-1">
                     <label class="mb-1 block text-xs font-medium text-ink-500"
                         x-text="row.designation_mode === 'libre' ? 'Libellé ou n° de ticket *' : 'Libellé sur la facture *'"></label>
-                    <input type="text" x-model="row.description" required
+                    <input type="text" x-model="row.description" :required="row.designation_mode === 'libre'"
                         :name="'exam_items[' + i + '][description]'"
                         :placeholder="row.designation_mode === 'libre' ? 'Ex. Ticket 12345' : 'Libellé de l\'examen'"
                         class="w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
