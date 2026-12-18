@@ -15,7 +15,8 @@
                     @endif
                     <th class="right">Montant complet</th>
                     <th class="center">Couv.</th>
-                    <th class="right">Part assureur</th>
+                    <th class="right">Remise prise en charge</th>
+                    <th class="right">Net (part assureur)</th>
                 </tr>
             </thead>
             <tbody>
@@ -26,6 +27,15 @@
                 @endphp
                 @foreach ($assuredGroups as $assured => $assuredItems)
                     @foreach ($assuredItems as $item)
+                        @php
+                            $lineFull = round((float) $item->quantity * (float) $item->unit_price, 2);
+                            $lineNet = ((float) $item->coverage_discount_amount > 0 || $item->coverage_discount_rate !== null)
+                                ? (float) $item->net_amount
+                                : ((float) $item->insurance_part > 0 ? (float) $item->insurance_part : (float) $item->net_amount);
+                            $lineCoverageDiscount = (float) $item->coverage_discount_amount > 0
+                                ? (float) $item->coverage_discount_amount
+                                : max(0, round($lineFull - (float) $item->discount_amount - $lineNet, 2));
+                        @endphp
                         <tr>
                             @if ($loop->first)
                                 <td rowspan="{{ $assuredItems->count() }}" style="vertical-align: top;">{{ $assured !== '' ? $assured : '—' }}</td>
@@ -52,34 +62,57 @@
                             @if ($invoice->preauthorization_code)
                                 <td>{{ $invoice->preauthorization_code }}</td>
                             @endif
-                            <td class="right">{{ number_format($item->net_amount, 0, ',', ' ') }}</td>
+                            <td class="right">{{ number_format($lineFull, 0, ',', ' ') }}</td>
                             <td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
-                            <td class="right"><strong>{{ number_format($item->insurance_part, 0, ',', ' ') }}</strong></td>
+                            <td class="right">
+                                @if ($lineCoverageDiscount > 0)
+                                    -{{ number_format($lineCoverageDiscount, 0, ',', ' ') }}
+                                    @if ($item->coverage_discount_rate !== null)
+                                        <div class="muted">{{ rtrim(rtrim(number_format((float) $item->coverage_discount_rate, 2, ',', ' '), '0'), ',') }}%</div>
+                                    @endif
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="right"><strong>{{ number_format($lineNet, 0, ',', ' ') }}</strong></td>
                         </tr>
                     @endforeach
                 @endforeach
             </tbody>
             <tfoot>
                 @php
-                    $groupNet = (float) $items->sum('net_amount');
-                    $groupIns = (float) $items->sum('insurance_part');
-                    $groupAcompte = $groupNet - $groupIns;
-                    $insRate = $groupNet > 0 ? round($groupIns / $groupNet * 100, 2) : null;
-                    $acompteRate = $groupNet > 0 ? round($groupAcompte / $groupNet * 100, 2) : null;
+                    $groupFull = 0.0;
+                    $groupIns = 0.0;
+                    $groupCoverage = 0.0;
+                    foreach ($items as $item) {
+                        $lineFull = round((float) $item->quantity * (float) $item->unit_price, 2);
+                        $lineNet = ((float) $item->coverage_discount_amount > 0 || $item->coverage_discount_rate !== null)
+                            ? (float) $item->net_amount
+                            : ((float) $item->insurance_part > 0 ? (float) $item->insurance_part : (float) $item->net_amount);
+                        $lineCoverageDiscount = (float) $item->coverage_discount_amount > 0
+                            ? (float) $item->coverage_discount_amount
+                            : max(0, round($lineFull - (float) $item->discount_amount - $lineNet, 2));
+                        $groupFull += $lineFull;
+                        $groupIns += $lineNet;
+                        $groupCoverage += $lineCoverageDiscount;
+                    }
+                    $insRate = $groupFull > 0 ? round($groupIns / $groupFull * 100, 2) : null;
+                    $coverageRate = $groupFull > 0 ? round($groupCoverage / $groupFull * 100, 2) : null;
                     $fmtRate = fn ($v) => $v !== null ? rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ',') : null;
                 @endphp
                 <tr>
                     <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}">Sous-total {{ $company }}</td>
-                    <td class="right">{{ number_format($groupNet, 0, ',', ' ') }}</td>
+                    <td class="right">{{ number_format($groupFull, 0, ',', ' ') }}</td>
                     <td></td>
+                    <td class="right">-{{ number_format($groupCoverage, 0, ',', ' ') }}</td>
                     <td class="right">{{ number_format($groupIns, 0, ',', ' ') }}</td>
                 </tr>
                 <tr>
-                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Acompte client</strong></td>
-                    <td colspan="3" class="right">
-                        <strong>{{ number_format($groupAcompte, 0, ',', ' ') }}</strong>
-                        @if ($acompteRate !== null)
-                            — Taux acompte : {{ $fmtRate($acompteRate) }}%
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Remise prise en charge</strong></td>
+                    <td colspan="4" class="right">
+                        <strong>{{ number_format($groupCoverage, 0, ',', ' ') }}</strong>
+                        @if ($coverageRate !== null)
+                            — Taux : {{ $fmtRate($coverageRate) }}%
                         @endif
                         @if ($insRate !== null)
                             <span class="muted">(Taux assurance : {{ $fmtRate($insRate) }}%)</span>

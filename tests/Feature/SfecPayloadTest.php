@@ -241,9 +241,15 @@ class SfecPayloadTest extends TestCase
         $this->assertMoney(22440, $this->sum($payload['items'], 'net_amount'));
         $this->assertMoney(22440, $this->sum($payload['items'], 'total_amount'));
 
-        // Le prix complet de l'acte n'est pas facturé à l'assureur.
-        $this->assertMoney(10400, $payload['items'][0]['unit_price']);
+        // La ligne porte le prix complet et la remise de prise en charge
+        // (part patient) ; le net est la part assureur.
+        $this->assertMoney(13000, $payload['items'][0]['unit_price']);
+        $this->assertMoney(2600, $payload['items'][0]['discount_amount']);
         $this->assertMoney(10400, $payload['items'][0]['subtotal']);
+        // La remise négociée globale de 15 % est ensuite répartie sur les lignes.
+        $this->assertMoney(8840, $payload['items'][0]['amount_after_discount']);
+        $this->assertMoney(8840, $payload['items'][0]['net_amount']);
+        $this->assertMoney(6600, $payload['total_line_discount_amount']);
     }
 
     public function test_optional_strings_are_truncated_and_invalid_email_is_dropped(): void

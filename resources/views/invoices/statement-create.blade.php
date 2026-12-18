@@ -71,7 +71,7 @@
                     </div>
                 </div>
                 <p class="text-xs text-gray-500 mt-3">
-                    Certification SFEC : une facture périodique d'assureur ou d'entreprise peut être certifiée ; les factures de visite des particuliers non assurés sont certifiées directement et ne doivent pas être regroupées pour être certifiées.
+                    Certification SFEC : une facture périodique d'assureur ou d'entreprise peut être certifiée ; pour les visites assurées, la facture de visite (net = part patient) et la facture périodique de l'assureur (net = part assureur) sont toutes deux certifiables. Les factures de visite des particuliers non assurés sont certifiées directement et ne doivent pas être regroupées pour être certifiées.
                 </p>
             </div>
 
@@ -122,7 +122,8 @@
                                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Date / Assuré</th>
                                             <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Objet / prestation</th>
                                             <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Montant complet</th>
-                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Montant inclus</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise prise en charge</th>
+                                            <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net inclus</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-gray-200">
@@ -144,6 +145,17 @@
                                                     <div class="text-xs text-gray-400" x-text="v.client_name"></div>
                                                 </td>
                                                 <td class="px-4 py-2 text-right text-gray-600 whitespace-nowrap" x-text="fmt(v.total) + ' FCFA'"></td>
+                                                <td class="px-4 py-2 text-right text-blue-700 whitespace-nowrap">
+                                                    <template x-if="v.coverage_discount_amount > 0">
+                                                        <div>
+                                                            <span x-text="'-' + fmt(v.coverage_discount_amount) + ' FCFA'"></span>
+                                                            <div class="text-xs text-gray-400" x-text="fmtRate(v.coverage_discount_rate) + '%'"></div>
+                                                        </div>
+                                                    </template>
+                                                    <template x-if="!(v.coverage_discount_amount > 0)">
+                                                        <span class="text-gray-400">—</span>
+                                                    </template>
+                                                </td>
                                                 <td class="px-4 py-2 text-right font-medium text-blue-700 whitespace-nowrap" x-text="fmt(v.included_amount) + ' FCFA'"></td>
                                             </tr>
                                         </template>
@@ -380,6 +392,10 @@
 
                 fmt(n) {
                     return n.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+                },
+
+                fmtRate(n) {
+                    return Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
                 },
 
                 loadOptions() {
