@@ -333,9 +333,13 @@ class StatementService
         });
     }
 
-    protected function eligibleVisitInvoices(Client $recipient, string $start, string $end): Builder
+    /**
+     * Factures de visite de la période pas encore reprises dans une facture
+     * assureur / entreprise active, tous destinataires confondus.
+     */
+    protected function eligibleVisitInvoicesQuery(string $start, string $end): Builder
     {
-        $query = Invoice::query()
+        return Invoice::query()
             ->with(['client', 'visit.examLines.service', 'insuranceContract.insurer'])
             ->where(function (Builder $query) {
                 $query->where('document_type', 'visit')->orWhereNotNull('visit_id');
@@ -345,6 +349,60 @@ class StatementService
                     ->whereBetween('visit_date', [$start, $end]);
             })
             ->notIncludedInActivePeriodic();
+    }
+
+    /**
+     * Écran « À facturer » : par assureur et par entreprise non assurée, le
+     * nombre de factures de visite à regrouper et le montant qui sera facturé
+     * (mêmes règles que l'assistant : part assureur, ou net pour l'entreprise).
+     *
+     * @return array{insurers: \Illuminate\Support\Collection, companies: \Illuminate\Support\Collection}
+     */
+    public function pendingRecipients(string $start, string $end): array
+    {
+        $invoices = $this->eligibleVisitInvoicesQuery($start, $end)
+            ->where('status', '!=', 'annulee')
+            ->get();
+
+        $rows = [];
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->insurance_contract_id && $invoice->insuranceContract?->insurer) {
+                $recipient = $invoice->insuranceContract->insurer;
+            } elseif ($invoice->client?->type === 'entreprise') {
+                $recipient = $invoice->client;
+            } else {
+                continue; // Particulier non assuré : réglé au comptoir, pas de facture groupée.
+            }
+
+            $key = $recipient->id;
+            $rows[$key] ??= [
+                'recipient' => $recipient,
+                'count' => 0,
+                'invoice_ids' => [],
+                'amount' => 0.0,
+                'first_date' => null,
+                'last_date' => null,
+            ];
+            $date = $invoice->visit?->visit_date?->toDateString() ?? $invoice->date->toDateString();
+            $rows[$key]['count']++;
+            $rows[$key]['invoice_ids'][] = $invoice->id;
+            $rows[$key]['amount'] = round($rows[$key]['amount'] + $this->includedAmountFor($invoice, $recipient), 2);
+            $rows[$key]['first_date'] = min($rows[$key]['first_date'] ?? $date, $date);
+            $rows[$key]['last_date'] = max($rows[$key]['last_date'] ?? $date, $date);
+        }
+
+        $rows = collect($rows)->sortByDesc('amount')->values();
+
+        return [
+            'insurers' => $rows->filter(fn ($row) => $row['recipient']->type === 'assureur')->values(),
+            'companies' => $rows->filter(fn ($row) => $row['recipient']->type !== 'assureur')->values(),
+        ];
+    }
+
+    protected function eligibleVisitInvoices(Client $recipient, string $start, string $end): Builder
+    {
+        $query = $this->eligibleVisitInvoicesQuery($start, $end);
 
         if ($recipient->type === 'assureur') {
             $query->whereNotNull('insurance_contract_id')

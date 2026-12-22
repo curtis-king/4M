@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Stock des réactifs</h2>
-            <a href="{{ route('reagents.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Stock &amp; réactifs</h2>
+            <a href="{{ route('reagents.create') }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                 + Nouveau réactif
             </a>
         </div>
@@ -66,9 +66,9 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
-                                        <a href="{{ route('reagents.edit', $reagent) }}" class="text-indigo-600 hover:text-indigo-900">Modifier</a>
+                                        <a href="{{ route('reagents.edit', $reagent) }}" class="text-primary-700 hover:text-primary-900">Modifier</a>
                                         <form method="POST" action="{{ route('reagents.destroy', $reagent) }}" class="inline"
-                                            onsubmit="return confirm(@js('Supprimer le réactif « '.$reagent->name.' » ?'))">
+                                            data-confirm="{{ 'Supprimer le réactif « '.$reagent->name.' » ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-red-600 hover:text-red-900">Supprimer</button>
                                         </form>

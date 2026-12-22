@@ -162,19 +162,19 @@
                         </label>
                         <input type="text" x-ref="nameInput" x-model="form.name" required maxlength="255"
                             placeholder="Ex. NASSIMA ASSURANCES / Entreprise MOKO"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Téléphone *</label>
                         <input type="tel" x-model="form.phone" required maxlength="20" inputmode="tel"
                             placeholder="+242 06 XXX XXXX"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
                         <input type="email" x-model="form.email" maxlength="255"
                             placeholder="contact@exemple.cg"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
 
                     <template x-if="type === 'entreprise'">
@@ -182,12 +182,12 @@
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1">NIU</label>
                                 <input type="text" x-model="form.niu" maxlength="20" placeholder="M1234567890123456"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1">RCCM</label>
                                 <input type="text" x-model="form.rccm" maxlength="50" placeholder="Ex. CG-BZV-01-2026-B12-00001"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
                     </template>
@@ -197,7 +197,7 @@
                             <label class="block text-xs font-medium text-gray-600 mb-1">Remise négociée (%)</label>
                             <input type="number" x-model="form.discount_rate" step="0.5" min="0" max="100"
                                 placeholder="0"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             <p class="mt-1 text-xs text-gray-400">Facultatif — utilisée par défaut dans les factures périodiques de cet assureur.</p>
                         </div>
                     </template>
@@ -209,7 +209,7 @@
                 <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
                     <button type="button" @click="close()" class="text-sm text-gray-600 hover:text-gray-900">Annuler</button>
                     <button type="submit" :disabled="saving"
-                        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        class="bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         <span x-text="saving ? 'Création…' : 'Créer et sélectionner'">Créer et sélectionner</span>
                     </button>
                 </div>

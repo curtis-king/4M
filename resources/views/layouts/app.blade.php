@@ -11,34 +11,49 @@
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}" />
     <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}" />
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet" />
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('components.service-picker-scripts')
 </head>
 
-<body class="font-sans antialiased">
-    <div class="flex h-screen overflow-hidden bg-gray-50" x-data="{ sidebarOpen: false, sidebarHover: false }">
+<body class="font-sans antialiased print:bg-white">
+    <div class="flex h-screen overflow-hidden bg-ink-25 print:block print:h-auto print:overflow-visible print:bg-white"
+        x-data="{
+            sidebarOpen: false,
+            collapsed: localStorage.getItem('4m.sidebar.collapsed') === '1',
+            toggleCollapsed() {
+                this.collapsed = !this.collapsed;
+                localStorage.setItem('4m.sidebar.collapsed', this.collapsed ? '1' : '0');
+            },
+        }">
         @include('layouts.navigation')
 
-        <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div class="flex min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
             @include('layouts.topbar')
 
-            <!-- Page Content -->
-            <main class="flex-1 overflow-y-auto">
+            <!-- Contenu de la page -->
+            <main class="flex-1 overflow-y-auto print:overflow-visible" id="contenu">
+                @isset($header)
+                    <div class="px-4 pt-6 sm:px-6 lg:px-8">
+                        <div class="mx-auto max-w-7xl page-header">
+                            {{ $header }}
+                        </div>
+                    </div>
+                @endisset
+
                 {{ $slot }}
             </main>
 
-            <footer class="shrink-0 border-t border-gray-200 bg-white px-4 py-2">
+            <footer class="print:hidden shrink-0 border-t border-ink-100 bg-white px-4 py-2">
                 <div class="flex justify-center">
                     <x-site-signature />
                 </div>
             </footer>
         </div>
     </div>
+
+    <x-ui.confirm-host />
 </body>
 
 </html>

@@ -4,19 +4,16 @@
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">Factures</h2>
             <div class="flex flex-wrap items-center gap-2">
                 @can('export financial data')
-                <a href="{{ route('finance.exports') }}" class="inline-flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+                <a href="{{ route('finance.exports') }}" class="btn btn-secondary">
                     Export Sage
                 </a>
                 @endcan
                 @can('create invoice')
-                <a href="{{ route('invoices.statement.create') }}" class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Facture périodique
+                <a href="{{ route('invoices.create') }}" class="btn btn-primary" title="Facture sans visite (client de passage, produit…)">
+                    + Nouvelle facture
                 </a>
-                <a href="{{ route('invoices.create') }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Nouvelle facture
+                <a href="{{ route('invoices.to-bill') }}" class="btn btn-secondary">
+                    À facturer
                 </a>
                 @endcan
             </div>
@@ -25,31 +22,29 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <x-billing-tabs />
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
-                    {{ session('error') }}
-                </div>
-            @endif
+            <x-flash class="mb-4" />
 
             @php
                 $canFin = auth()->user()->can('view financial data');
                 $nbCertifiees = \App\Models\Invoice::where('sfec_certified', true)->count();
-                $nbMensuelles = \App\Models\Invoice::where('is_statement', true)->count();
+                $nbMensuelles = \App\Models\Invoice::periodic()->count();
                 $nbControle = \App\Models\Invoice::where('invoice_type', 'controle_alimentaire')->count();
+                $nbRetard = \App\Models\Invoice::overdue()->count();
                 $nbTotal = \App\Models\Invoice::count();
+                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue'];
+                $tabs = [
+                    ['Toutes', [], $nbTotal],
+                    ['En retard', ['overdue' => 1], $nbRetard],
+                    ['Assureurs / entreprises', ['statement' => 1], $nbMensuelles],
+                    ['Certifiées SFEC', ['certified' => 1], $nbCertifiees],
+                    ['Contrôle alimentaire', ['controle_alimentaire' => 1], $nbControle],
+                ];
+                $currentTab = array_filter(request()->only(array_merge($tabKeys, ['status'])));
             @endphp
 
             {{-- KPI cards --}}
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 {{ $canFin ? 'lg:grid-cols-4' : 'lg:grid-cols-2' }}">
                 <div class="rounded-2xl bg-white p-6 shadow-card">
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -104,24 +99,16 @@
             </div>
 
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <div class="px-6 pt-6 border-b border-gray-200 flex flex-wrap items-center gap-2">
-                    <a href="{{ route('invoices.index', request()->except(['certified', 'statement', 'controle_alimentaire'])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ !request()->boolean('certified') && !request()->boolean('statement') && !request()->boolean('controle_alimentaire') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Toutes <span class="ml-1 text-xs opacity-75">({{ $nbTotal }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['certified' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('certified') ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Certifiées SFEC <span class="ml-1 text-xs opacity-75">({{ $nbCertifiees }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['statement' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('statement') ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Mensuelles <span class="ml-1 text-xs opacity-75">({{ $nbMensuelles }})</span>
-                    </a>
-                    <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'status', 'date_from', 'date_to', 'client_id']), ['controle_alimentaire' => 1])) }}"
-                        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ request()->boolean('controle_alimentaire') ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
-                        Contrôle alimentaire <span class="ml-1 text-xs opacity-75">({{ $nbControle }})</span>
-                    </a>
-                </div>
+                <nav aria-label="Catégories de factures" class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-6 pt-6 pb-4">
+                    @foreach ($tabs as [$label, $params, $count])
+                        @php $active = $currentTab == $params; @endphp
+                        <a href="{{ route('invoices.index', array_merge(request()->only(['search', 'date_from', 'date_to', 'client_id']), $params)) }}"
+                            @if ($active) aria-current="true" @endif
+                            class="rounded-full px-3 py-1 text-sm font-medium transition {{ $active ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }} {{ $label === 'En retard' && $count > 0 && ! $active ? 'text-danger' : '' }}">
+                            {{ $label }} <span class="ml-0.5 text-xs opacity-75">{{ $count }}</span>
+                        </a>
+                    @endforeach
+                </nav>
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex flex-wrap gap-3">
                             @if (request()->boolean('certified'))
@@ -133,9 +120,12 @@
                             @if (request()->boolean('controle_alimentaire'))
                                 <input type="hidden" name="controle_alimentaire" value="1">
                             @endif
+                            @if (request()->boolean('overdue'))
+                                <input type="hidden" name="overdue" value="1">
+                            @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="N° facture, bon, client..."
-                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                        <select name="status" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            class="flex-1 min-w-[200px] rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                        <select name="status" class="rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <option value="">Tous les statuts</option>
                             <option value="brouillon" {{ request('status') === 'brouillon' ? 'selected' : '' }}>Brouillon</option>
                             <option value="envoyee" {{ request('status') === 'envoyee' ? 'selected' : '' }}>Envoyée</option>
@@ -143,15 +133,16 @@
                             <option value="partiel" {{ request('status') === 'partiel' ? 'selected' : '' }}>Partiel</option>
                             <option value="annulee" {{ request('status') === 'annulee' ? 'selected' : '' }}>Annulée</option>
                         </select>
-                        <input type="date" name="date_from" value="{{ request('date_from') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
-                        <input type="date" name="date_to" value="{{ request('date_to') }}" onchange="this.form.submit()" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
-                        <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Filtrer</button>
-                        @if (request()->hasAny(['search', 'status', 'date_from', 'date_to', 'certified', 'controle_alimentaire']))
+                        <input type="date" name="date_from" placeholder="Du jj/mm/aaaa" value="{{ request('date_from') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date début">
+                        <input type="date" name="date_to" placeholder="Au jj/mm/aaaa" value="{{ request('date_to') }}" class="rounded-lg border-gray-300 shadow-sm text-sm" title="Date fin">
+                        <button type="submit" class="btn btn-primary">Filtrer</button>
+                        @if (request()->hasAny(['search', 'status', 'date_from', 'date_to']))
                             @php
                                 $resetParams = [];
                                 if (request()->boolean('certified')) $resetParams['certified'] = 1;
                                 if (request()->boolean('controle_alimentaire')) $resetParams['controle_alimentaire'] = 1;
                                 if (request()->boolean('statement')) $resetParams['statement'] = 1;
+                                if (request()->boolean('overdue')) $resetParams['overdue'] = 1;
                             @endphp
                             <a href="{{ route('invoices.index', $resetParams) }}"
                                 class="text-sm text-gray-600 hover:text-gray-900 px-3 py-2">Réinitialiser</a>
@@ -163,22 +154,22 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
                                 @if ($canFin)
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total TTC</th>
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Payé</th>
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Reste</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total TTC</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Payé</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Reste</th>
                                 @endif  
-                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @forelse ($invoices as $invoice)
                                 <tr class="hover:bg-gray-50/60 transition">
-                                    <td class="px-6 py-3 whitespace-nowrap">
+                                    <td class="px-4 py-3 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-600 hover:text-primary-700 font-medium text-sm">
                                             {{ $invoice->number }}
                                         </a>
@@ -197,7 +188,7 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap text-sm text-gray-600">
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
                                         {{ $invoice->recipient_name }}
                                         @unless ($invoice->client)
                                             <span class="text-xs text-gray-400">(passage)</span>
@@ -206,30 +197,28 @@
                                             <div class="text-xs text-gray-400">{{ $invoice->agent->name }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap text-sm text-gray-600">{{ $invoice->date->format('d/m/Y') }}
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">{{ $invoice->date->format('d/m/Y') }}
                                         @if ($invoice->is_statement && $invoice->statement_start_date)
                                             <div class="text-xs text-gray-400">
                                                 {{ $invoice->statement_start_date->format('d/m/y') }} — {{ $invoice->statement_end_date?->format('d/m/y') }}
                                             </div>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                            {{ ucfirst($invoice->status) }}
-                                        </span>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <x-ui.status :value="$invoice->status" />
                                     </td>
                                     @if ($canFin)
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900">
                                             {{ number_format($invoice->total, 0, ',', ' ') }} FCFA
                                         </td>
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right text-emerald-600">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right text-emerald-600">
                                             {{ number_format($invoice->paid_amount, 0, ',', ' ') }}
                                         </td>
-                                        <td class="px-6 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
                                             {{ number_format($invoice->amountDue, 0, ',', ' ') }}
                                         </td>
                                     @endif
-                                    <td class="px-6 py-3 whitespace-nowrap text-right">
+                                    <td class="px-4 py-3 whitespace-nowrap text-right">
                                         <div class="flex items-center justify-end gap-1">
                                             <a href="{{ route('invoices.show', $invoice) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Voir">
                                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">

@@ -11,9 +11,6 @@
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}" />
     <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}" />
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet" />
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -23,10 +20,10 @@
     <div class="flex min-h-screen">
 
         {{-- Panneau de marque (laboratoire) --}}
-        <div class="relative hidden w-[44%] flex-col justify-between overflow-hidden bg-gradient-to-br from-primary-800 via-primary-700 to-teal-800 p-10 text-white lg:flex xl:p-14">
+        <div class="relative hidden w-[44%] flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 p-10 text-white lg:flex xl:p-14">
 
             {{-- Décor : cercles flous --}}
-            <div class="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-teal-400/20 blur-3xl"></div>
+            <div class="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-brand-400/20 blur-3xl"></div>
             <div class="pointer-events-none absolute bottom-0 right-0 h-96 w-96 rounded-full bg-primary-400/20 blur-3xl"></div>
 
             {{-- Décor : grille de points --}}
@@ -86,30 +83,30 @@
             {{-- Texte de marque --}}
             <div class="relative z-10">
                 <h1 class="text-2xl font-bold leading-snug xl:text-3xl">
-                    La gestion de votre<br>laboratoire, simplifiée.
+                    Centre 4M de Santé<br>du Diagnostic et de l'Expertise
                 </h1>
-                <p class="mt-3 max-w-sm text-sm text-white/70">
-                    Facturation, suivi des analyses et certification électronique réunis dans un seul espace.
+                <p class="mt-3 max-w-sm text-sm text-white/75">
+                    Analyses médicales et contrôle alimentaire — Pointe-Noire, Congo.
                 </p>
                 <ul class="mt-6 space-y-2.5 text-sm text-white/85">
                     <li class="flex items-center gap-2.5">
-                        <svg class="h-4 w-4 shrink-0 text-teal-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-                        Facturation certifiée SFEC
+                        <svg class="h-4 w-4 shrink-0 text-brand-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        Visites, examens et résultats
                     </li>
                     <li class="flex items-center gap-2.5">
-                        <svg class="h-4 w-4 shrink-0 text-teal-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-                        Suivi des prestations, examens et résultats
+                        <svg class="h-4 w-4 shrink-0 text-brand-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        Factures patients, assureurs et entreprises certifiées SFEC
                     </li>
                     <li class="flex items-center gap-2.5">
-                        <svg class="h-4 w-4 shrink-0 text-teal-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-                        Gestion multi-sites, assurances et paiements
+                        <svg class="h-4 w-4 shrink-0 text-brand-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        Qualité certifiée ISO 9001 (Bureau Veritas)
                     </li>
                 </ul>
             </div>
         </div>
 
         {{-- Panneau formulaire --}}
-        <div class="flex flex-1 flex-col items-center justify-center bg-gray-50 px-6 py-12">
+        <div class="flex flex-1 flex-col items-center justify-center bg-ink-25 px-6 py-12">
             <div class="mb-8 flex items-center gap-3 lg:hidden">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-soft">
                     <img src="{{ asset('img/logo.png') }}" alt="CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE" class="h-full w-full object-contain">
@@ -127,7 +124,7 @@
             <div class="mt-6 flex flex-col items-center gap-2">
                 <img src="{{ asset('img/iso 9001.jpg') }}" alt="Certification ISO 9001" class="h-16 w-auto object-contain">
                 <p class="text-center text-xs text-gray-400">
-                    © {{ date('Y') }} CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE — Laboratoire d'analyses médicales
+                    © {{ date('Y') }} Centre 4M de Santé du Diagnostic et de l'Expertise — 86 avenue Charles de Gaulle, Pointe-Noire
                 </p>
                 <x-site-signature class="mt-1" />
             </div>

@@ -10,7 +10,7 @@
                 @include('roles._form')
                 <div class="flex items-center justify-end gap-3">
                     <a href="{{ route('roles.index') }}" class="text-sm text-gray-500 hover:text-gray-700">Annuler</a>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
+                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-6 py-2 rounded-lg">
                         Créer le rôle
                     </button>
                 </div>

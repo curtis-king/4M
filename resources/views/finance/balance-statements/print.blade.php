@@ -9,7 +9,7 @@
         body { margin: 0; color: #172033; font: 10px/1.35 Arial, Helvetica, sans-serif; }
         .sheet { width: 100%; max-width: 190mm; margin: 0 auto; }
         .toolbar { padding: 16px; text-align: center; background: #f3f4f6; }
-        .toolbar button { border: 0; border-radius: 6px; padding: 9px 18px; color: #fff; background: #0f766e; font-weight: bold; cursor: pointer; }
+        .toolbar button { border: 0; border-radius: 6px; padding: 9px 18px; color: #fff; background: #17854F; font-weight: bold; cursor: pointer; }
         .brand { display: grid; grid-template-columns: 125px 1fr 145px 55px; gap: 12px; align-items: center; border-bottom: 2px solid #14532d; padding: 0 0 10px; }
         .logo { max-height: 55px; max-width: 115px; object-fit: contain; }
         .logo-badge { max-height: 48px; max-width: 50px; object-fit: contain; }
@@ -39,6 +39,11 @@
         .footer { display: grid; grid-template-columns: 1fr 170px; gap: 14px; align-items: end; margin-top: 20px; border-top: 1px solid #94a3b8; padding-top: 8px; color: #475569; font-size: 8px; }
         .signature { height: 55px; padding-top: 5px; border-top: 1px solid #94a3b8; text-align: center; }
         @media print { .toolbar { display: none; } .sheet { max-width: none; } }
+    
+        /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
+        .brand { box-shadow: 0 1.5pt 0 #C8102E; }
+        thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
 <body>
@@ -63,7 +68,7 @@
                     @if ($company->rc) · RC : {{ $company->rc }} @endif
                 </div>
             </div>
-            <div class="document-title">BALANCE CLIENT<small>Mouvements de facturation</small></div>
+            <div class="document-title">RELEVÉ DE COMPTE<small>BALANCE CLIENT — mouvements de facturation</small></div>
             <div><img src="{{ asset('img/ROUGE.png') }}" alt="Logo {{ $company->name }}" class="logo-badge"></div>
         </header>
 

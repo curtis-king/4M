@@ -19,13 +19,13 @@
             </h2>
             <div class="flex gap-2">
                 @if ($invoice->status !== 'annulee' && auth()->user()->can('print invoice'))
-                    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="inline-flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0M6.34 18l.229 2.523a1.125 1.125 0 001.12 1.227h8.622a1.125 1.125 0 001.12-1.227L17.66 18M6.34 18H4.75A1.75 1.75 0 013 16.25v-4.875c0-1.036.84-1.875 1.875-1.875h14.25A1.875 1.875 0 0121 11.375v4.875A1.75 1.75 0 0119.25 18H17.66M6.34 18h11.32M6.75 7.5V4.875c0-.621.504-1.125 1.125-1.125h8.25c.621 0 1.125.504 1.125 1.125V7.5"/></svg>
                         Imprimer
                     </a>
                 @endif
                 @if ($invoice->status === 'brouillon' && !$invoice->is_statement && auth()->user()->can('edit invoice'))
-                    <a href="{{ route('invoices.edit', $invoice) }}" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    <a href="{{ route('invoices.edit', $invoice) }}" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
                         Modifier
                     </a>
@@ -36,6 +36,20 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            @if (request()->boolean('imprimer'))
+                @can('print invoice')
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4">
+                        <p class="text-sm text-brand-900">
+                            <strong>Facture {{ $invoice->number }} prête.</strong>
+                            Reste à payer par le patient : {{ \App\Support\Ui::money($invoice->patientRemaining) }} FCFA.
+                        </p>
+                        <a href="{{ route('invoices.print', [$invoice, 'auto' => 1]) }}" target="_blank" rel="noopener" class="btn btn-primary">
+                            Imprimer la facture
+                        </a>
+                    </div>
+                @endcan
+            @endif
             <x-flash />
 
             {{-- Résumé des montants --}}
@@ -47,7 +61,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-4.5-9h18a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-18a1.5 1.5 0 01-1.5-1.5v-9a1.5 1.5 0 011.5-1.5z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">{{ $invoice->is_statement ? 'Net à payer' : 'Total TTC' }}</div>
                 </div>
 
@@ -57,7 +71,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold text-gray-900">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">Déjà payé</div>
                     <div class="mt-1 text-xs text-gray-400">{{ $payments->count() }} paiement(s)</div>
                 </div>
@@ -68,7 +82,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ $invoice->currency }}</span></div>
+                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">Reste à payer</div>
                 </div>
             </div>
@@ -87,9 +101,7 @@
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Statut</dt>
                                 <dd>
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->status_badge }}">
-                                        {{ ucfirst($invoice->status) }}
-                                    </span>
+                                    <x-ui.status :value="$invoice->status" />
                                 </dd>
                             </div>
                             <div class="flex justify-between">
@@ -140,7 +152,7 @@
                                 </dd>
                             </div>
                             <div class="flex justify-between">
-                                <dt class="text-gray-500">Prestations de services</dt>
+                                <dt class="text-gray-500">Visites</dt>
                                 <dd class="text-gray-900">{{ $invoice->items->count() }} line(s)</dd>
                             </div>
                             @endif
@@ -170,9 +182,14 @@
                             </div>
                             @if ($invoice->sfec_certified)
                             <div class="border-t border-gray-200 pt-3">
-                                <div class="flex justify-between">
-                                    <dt class="text-gray-500">N° SFEC</dt>
-                                    <dd class="text-green-700 text-xs">{{ $invoice->sfec_certification_number }}</dd>
+                                <div class="flex items-center justify-between gap-3" x-data="{ copied: false }">
+                                    <dt class="shrink-0 text-gray-500">N° SFEC</dt>
+                                    <dd class="flex min-w-0 items-center gap-2">
+                                        <span class="truncate font-mono text-xs text-green-700" title="{{ $invoice->sfec_certification_number }}">{{ $invoice->sfec_certification_number }}</span>
+                                        <button type="button" class="shrink-0 text-xs font-medium text-gray-500 hover:text-gray-800"
+                                            @click="navigator.clipboard.writeText(@js($invoice->sfec_certification_number)); copied = true; setTimeout(() => copied = false, 1500)"
+                                            x-text="copied ? 'Copié' : 'Copier'">Copier</button>
+                                    </dd>
                                 </div>
                                 <div class="flex justify-between mt-1">
                                     <dt class="text-gray-500">Date certif.</dt>
@@ -190,7 +207,7 @@
                         <dl class="space-y-2 text-sm">
                             @if ($invoice->client)
                                 <div>
-                                    <a href="{{ route('clients.show', $invoice->client) }}" class="text-blue-600 hover:underline font-medium">
+                                    <a href="{{ route('clients.show', $invoice->client) }}" class="text-primary-700 hover:underline font-medium">
                                         {{ $invoice->client->name }}
                                     </a>
                                 </div>
@@ -235,18 +252,26 @@
                         <h3 class="text-sm font-semibold text-gray-700 mb-3">Actions</h3>
                         <div class="space-y-2">
                             @can('edit invoice')
-                            @if ($invoice->status !== 'payee' && $invoice->status !== 'annulee')
-                            <form method="POST" action="{{ route('invoices.status', $invoice) }}">
+                            @php
+                                $statusActions = $invoice->sfec_certified ? [] : match ($invoice->status) {
+                                    'brouillon' => ['envoyee' => 'Marquer comme envoyée', 'annulee' => 'Annuler la facture'],
+                                    'envoyee' => ['brouillon' => 'Repasser en brouillon', 'annulee' => 'Annuler la facture'],
+                                    'partiel' => ['annulee' => 'Annuler la facture'],
+                                    default => [],
+                                };
+                            @endphp
+                            @foreach ($statusActions as $target => $actionLabel)
+                            <form method="POST" action="{{ route('invoices.status', $invoice) }}"
+                                @if ($target === 'annulee') data-confirm="Annuler la facture {{ $invoice->number }} ? Elle ne pourra plus être encaissée." data-confirm-action="Annuler la facture" data-confirm-tone="danger" @endif>
                                 @csrf @method('PATCH')
-                                <div class="flex gap-2">
-                                    <select name="status" class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
-                                        <option value="brouillon">Brouillon</option>
-                                        <option value="envoyee">Envoyée</option>
-                                        <option value="annulee">Annulée</option>
-                                    </select>
-                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
-                                </div>
+                                <input type="hidden" name="status" value="{{ $target }}">
+                                <button type="submit" class="w-full rounded-lg border px-3 py-2 text-sm font-medium transition {{ $target === 'annulee' ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+                                    {{ $actionLabel }}
+                                </button>
                             </form>
+                            @endforeach
+                            @if ($invoice->sfec_certified)
+                                <p class="text-xs text-gray-500">Facture certifiée SFEC : son statut ne peut plus être modifié.</p>
                             @endif
 
                             <form method="POST" action="{{ route('invoices.status', $invoice) }}">
@@ -254,11 +279,11 @@
                                 <label class="block text-xs font-medium text-gray-500 mb-1">Statut de paiement</label>
                                 <div class="flex gap-2">
                                     <select name="payment_status" class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm">
-                                        <option value="a_credit" {{ $invoice->payment_status === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                        <option value="a_credit" {{ $invoice->payment_status === 'a_credit' ? 'selected' : '' }}>À crédit</option>
                                         <option value="acompte" {{ $invoice->payment_status === 'acompte' ? 'selected' : '' }}>Acompte</option>
                                         <option value="payee" {{ $invoice->payment_status === 'payee' ? 'selected' : '' }}>Payée</option>
                                     </select>
-                                    <button type="submit" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded-lg">OK</button>
+                                    <button type="submit" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm px-3 py-1.5 rounded-lg">Mettre à jour</button>
                                 </div>
                             </form>
                             @endcan
@@ -268,8 +293,8 @@
                             @if (!$invoice->sfec_certified && !$certificationBlock && !in_array($invoice->status, ['brouillon', 'annulee']))
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
-                                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                        onclick="return confirm('Certifier cette facture SFEC ?')">
+                                    <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
+                                        data-confirm="La facture sera transmise à la SFEC. Après certification, elle ne pourra plus être modifiée ni changer de statut." data-confirm-action="Certifier" data-confirm-tone="primary" data-confirm-title="Certifier cette facture ?">
                                         Certifier SFEC
                                     </button>
                                 </form>
@@ -288,7 +313,7 @@
                             <form method="POST" action="{{ route('invoices.destroy', $invoice) }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                    onclick="return confirm(@js('Supprimer la facture '.$invoice->number.' ?'))">
+                                    data-confirm="{{ 'Supprimer la facture '.$invoice->number.' ?' }}" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                     Supprimer
                                 </button>
                             </form>
@@ -351,7 +376,7 @@
                                                 {{ $item->description ?: '—' }}
                                             @endif
                                         </td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst($item->type) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($item->type) }}</td>
                                         <td class="px-4 py-2 text-right text-gray-600">{{ $item->quantity }}</td>
                                         @if ($canFin)
                                             <td class="px-4 py-2 text-right text-gray-600">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
@@ -465,7 +490,7 @@
                             @if ($invoice->amountDue > 0 && !in_array($invoice->status, ['brouillon', 'annulee']))
                             @can('manage payments')
                             <button @click="open = !open"
-                                class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
+                                class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
                                 + Enregistrer un paiement
                             </button>
                             @endcan
@@ -528,7 +553,7 @@
                                     </div>
                                 </div>
                                 <div class="flex gap-2">
-                                    <button type="submit" class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-1.5 rounded-lg">Enregistrer</button>
+                                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm px-4 py-1.5 rounded-lg">Enregistrer</button>
                                     <button type="button" @click="open = false" class="text-sm text-gray-600 hover:text-gray-900 px-3 py-1.5">Annuler</button>
                                 </div>
                             </form>
@@ -552,14 +577,14 @@
                                     @foreach ($payments as $payment)
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->payment_date->format('d/m/Y') }}</td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst(str_replace('_', ' ', $payment->method)) }}</td>
-                                        <td class="px-4 py-2 text-gray-600">{{ ucfirst($payment->payer) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->method) }}</td>
+                                        <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->payer) }}</td>
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->reference ?? '—' }}</td>
                                         <td class="px-4 py-2 text-right font-medium text-green-600">{{ number_format($payment->amount, 0, ',', ' ') }} FCFA</td>
                                         <td class="px-4 py-2 text-right">
                                             @can('manage payments')
                                             <form method="POST" action="{{ route('payments.destroy', [$invoice, $payment]) }}" class="inline"
-                                                onsubmit="return confirm('Supprimer ce paiement ?')">
+                                                data-confirm="Supprimer ce paiement ?" data-confirm-action="Supprimer" data-confirm-tone="danger">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="text-red-600 hover:text-red-900 text-xs">Supprimer</button>
                                             </form>
@@ -575,6 +600,8 @@
                         @endif
                     </div>
                     @endif
+
+                    @include('invoices._history')
                 </div>
             </div>
         </div>

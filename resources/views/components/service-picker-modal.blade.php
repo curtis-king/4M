@@ -2,6 +2,7 @@
 <div x-show="serviceEdit" style="display: none"
      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
      @click.self="closeServiceEditor()">
+    <template x-if="serviceEdit">
     <div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
             <div>
@@ -16,17 +17,17 @@
                 <div class="md:col-span-2">
                     <label class="block text-xs font-medium text-gray-500 mb-1">Nom du service *</label>
                     <input type="text" x-model="serviceEdit.name"
-                           class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                           class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Code interne</label>
                     <input type="text" x-model="serviceEdit.code"
-                           class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                           class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Catégorie *</label>
                     <select x-model="serviceEdit.category_id"
-                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                            class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         <template x-for="cat in serviceCategories" :key="cat.id">
                             <option :value="cat.id" x-text="cat.name"></option>
                         </template>
@@ -55,17 +56,18 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
             <button type="button" @click="openServiceTab(serviceEditIndex)"
-                    class="text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+                    class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                 Ouvrir la fiche complète dans un nouvel onglet ↗
             </button>
             <div class="flex items-center gap-3">
                 <button type="button" @click="closeServiceEditor()" class="text-sm text-gray-600 hover:text-gray-900">Annuler</button>
                 <button type="button" @click="saveServiceEditor()" :disabled="serviceSaving"
-                        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                        class="bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg">
                     <span x-text="serviceSaving ? 'Enregistrement…' : 'Enregistrer'">Enregistrer</span>
                 </button>
             </div>
         </div>
     </div>
+    </template>
 </div>
 @endcan

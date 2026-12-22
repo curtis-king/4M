@@ -184,6 +184,25 @@ class Invoice extends Model
             ->withTimestamps();
     }
 
+    /**
+     * Factures assureur / entreprise (nouveau circuit et anciens relevés).
+     */
+    public function scopePeriodic(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('document_type', 'periodic')->orWhere('is_statement', true));
+    }
+
+    /**
+     * Factures émises, échues et pas entièrement réglées.
+     */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['envoyee', 'partiel'])
+            ->whereNotNull('due_date')
+            ->where('due_date', '<', now()->toDateString())
+            ->whereRaw('COALESCE(paid_amount, 0) < total - 0.01');
+    }
+
     public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
     {
         return $query->whereDoesntHave('periodicInclusion');
@@ -510,9 +529,9 @@ class Invoice extends Model
         return match ($this->payment_status) {
             'payee', 'paye' => 'Payée',
             'acompte', 'partiel' => 'Acompte',
-            'a_credit', 'impaye' => 'A crédit',
+            'a_credit', 'impaye' => 'À crédit',
             'annulee' => 'Annulée',
-            default => 'A crédit',
+            default => 'À crédit',
         };
     }
 

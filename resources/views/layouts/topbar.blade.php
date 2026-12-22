@@ -4,7 +4,7 @@
         : 0;
 @endphp
 
-<header class="flex h-16 shrink-0 items-center gap-4 border-b border-gray-100 bg-white px-4 sm:px-6 lg:px-8">
+<header class="print:hidden flex h-16 shrink-0 items-center gap-4 border-b border-gray-100 bg-white px-4 sm:px-6 lg:px-8">
     <button @click="sidebarOpen = true" class="text-gray-500 hover:text-gray-700 lg:hidden">
         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -12,48 +12,36 @@
     </button>
 
     <div class="min-w-0 flex-1">
-        @isset($header)
-            {{ $header }}
-        @endisset
+        <x-ui.breadcrumb />
     </div>
 
-    <div class="hidden items-center md:flex md:w-64 lg:w-80" x-data="topbarSearch()" @click.outside="open = false">
+    <div class="hidden items-center md:flex md:w-64 lg:w-80" x-data="topbarSearch()" @click.outside="open = false"
+        @keydown.window="if ($event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); $refs.searchInput.focus(); }">
         <div class="relative w-full">
             <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
-            <input type="search" x-model="q" @input.debounce.250ms="search()" @focus="if (results && q.trim().length >= 2) open = true"
-                   placeholder="Rechercher un client, une facture..."
-                   class="w-full rounded-xl border-0 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-100" />
+            <input type="search" x-ref="searchInput" aria-label="Recherche globale" x-model="q" @input.debounce.250ms="search()" @focus="if (results && q.trim().length >= 2) open = true"
+                   placeholder="Rechercher un patient, une visite, une facture, un examen…"
+                   class="w-full rounded-xl border-0 bg-gray-50 py-2 pl-9 pr-9 text-sm text-gray-700 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-100" />
+            <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-ink-200 bg-white px-1.5 text-[11px] font-medium text-ink-400" title="Raccourci : touche /">/</kbd>
 
             <div x-show="open" x-cloak x-transition
-                 class="absolute left-0 right-0 z-50 mt-2 max-h-96 overflow-auto rounded-2xl border border-gray-100 bg-white p-2 shadow-card">
+                 class="absolute right-0 z-50 mt-2 max-h-[28rem] w-[min(34rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-gray-100 bg-white p-2 shadow-card">
                 <template x-if="loading">
                     <p class="px-3 py-2 text-sm text-gray-400">Recherche…</p>
                 </template>
-                <template x-if="!loading && results && results.clients.length === 0 && results.invoices.length === 0">
+                <template x-if="!loading && results && results.groups.length === 0">
                     <p class="px-3 py-2 text-sm text-gray-400">Aucun résultat.</p>
                 </template>
 
-                <template x-if="results && results.clients.length > 0">
+                <template x-for="group in (results ? results.groups : [])" :key="group.label">
                     <div>
-                        <p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">Clients</p>
-                        <template x-for="c in results.clients" :key="'c' + c.id">
-                            <a :href="c.url" class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm hover:bg-gray-50">
-                                <span class="truncate text-gray-900" x-text="c.name"></span>
-                                <span class="shrink-0 text-xs text-gray-400" x-text="c.phone"></span>
-                            </a>
-                        </template>
-                    </div>
-                </template>
-
-                <template x-if="results && results.invoices.length > 0">
-                    <div>
-                        <p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">Factures</p>
-                        <template x-for="i in results.invoices" :key="'i' + i.id">
-                            <a :href="i.url" class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm hover:bg-gray-50">
-                                <span class="truncate text-gray-900" x-text="i.number + ' — ' + i.client"></span>
-                                <span class="shrink-0 text-xs text-gray-400" x-show="i.total" x-text="i.total + ' FCFA'"></span>
+                        <p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400" x-text="group.label"></p>
+                        <template x-for="(item, idx) in group.items" :key="group.label + idx">
+                            <a :href="item.url || '#'" class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-gray-50">
+                                <span class="min-w-0 truncate text-gray-900" x-text="item.title"></span>
+                                <span class="max-w-[45%] shrink-0 truncate text-right text-xs text-gray-400" x-text="item.meta"></span>
                             </a>
                         </template>
                     </div>
@@ -154,7 +142,7 @@
                     this.open = true;
                 } catch (e) {
                     if (e.name === 'AbortError') return;
-                    this.results = { clients: [], invoices: [] };
+                    this.results = { groups: [] };
                     this.open = true;
                 } finally {
                     if (this.controller && !this.controller.signal.aborted) {

@@ -34,10 +34,12 @@
 
     <div class="space-y-6 p-4 sm:p-6 lg:p-8">
 
+        @include('dashboard.partials.a-traiter')
+
         {{-- KPI trésorerie --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-2xl bg-white p-6 shadow-card">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6l9.75 6.75L21.75 6M2.25 6v12a1.5 1.5 0 001.5 1.5h16.5a1.5 1.5 0 001.5-1.5V6m-19.5 0a1.5 1.5 0 011.5-1.5h16.5a1.5 1.5 0 011.5 1.5" />
                     </svg>
@@ -52,7 +54,7 @@
             </div>
 
             <div class="rounded-2xl bg-white p-6 shadow-card">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-success-soft text-success">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                     </svg>
@@ -63,7 +65,7 @@
             </div>
 
             <div class="rounded-2xl bg-white p-6 shadow-card">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-soft text-amber-600">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
                     </svg>
@@ -74,7 +76,7 @@
             </div>
 
             <div class="rounded-2xl bg-white p-6 shadow-card">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-100 text-ink-600">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6m-5 0a3 3 0 110 6m9-3a3 3 0 11-3 3m0-3a3 3 0 013-3m-3 3a3 3 0 013 3M6 12a3 3 0 11-3 3m3-3a3 3 0 013 3" />
                     </svg>
@@ -178,9 +180,7 @@
                                     <a href="{{ route('invoices.show', $invoice) }}" class="block truncate text-sm font-medium text-gray-900 hover:text-primary-600">{{ $invoice->number }}</a>
                                     <span class="text-xs text-gray-400">{{ $invoice->recipient_name }} · {{ $invoice->date->format('d/m/Y') }}</span>
                                 </div>
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $invoice->status_badge }}">
-                                    {{ ucfirst($invoice->status) }}
-                                </span>
+                                <x-ui.status :value="$invoice->status" />
                                 <span class="shrink-0 text-sm font-medium text-gray-900">{{ number_format($invoice->total, 0, ',', ' ') }} FCFA</span>
                             </li>
                         @endforeach

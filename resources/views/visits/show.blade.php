@@ -3,10 +3,10 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
-                Prestation du {{ $visit->visit_date->format('d/m/Y') }}
+                Visite du {{ $visit->visit_date->format('d/m/Y') }}
             </h2>
             @if (($visit->status === 'brouillon' || !$visit->isBilled()) && auth()->user()->can('edit visit'))
-                <a href="{{ route('visits.edit', $visit) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                <a href="{{ route('visits.edit', $visit) }}" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Modifier
                 </a>
             @endif
@@ -23,7 +23,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="text-sm font-semibold text-blue-900">Prestation groupée</div>
                         <a href="{{ route('visits.batch.show', $visit->collective_batch_id) }}"
-                            class="text-xs font-medium text-blue-700 hover:text-blue-900 underline">
+                            class="text-xs font-medium text-primary-700 hover:text-primary-900 underline">
                             Voir tout le lot
                         </a>
                     </div>
@@ -173,9 +173,7 @@
                                 @php
                                     $statusColors = ['planifiee' => 'bg-blue-100 text-blue-800', 'realisee' => 'bg-green-100 text-green-800', 'annulee' => 'bg-red-100 text-red-800', 'absent' => 'bg-yellow-100 text-yellow-800'];
                                 @endphp
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$visit->status] ?? '' }}">
-                                    {{ ucfirst($visit->status) }}
-                                </span>
+                                <x-ui.status :value="$visit->status" />
                             </dd>
                         </div>
                         @if ($visit->notes)
@@ -307,7 +305,7 @@
                     <form method="POST" action="{{ route('visits.invoice', $visit) }}">
                         @csrf
                         <button type="submit"
-                            class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                            class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                             Générer la facture de visite
                         </button>
                     </form>
@@ -320,7 +318,7 @@
                     'month' => $visit->visit_date->format('Y-m'),
                     'visit_id' => $visit->id,
                 ])) }}"
-                    class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                    class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                     Inclure dans une facture périodique
                 </a>
             </div>

@@ -5,3 +5,51 @@
 [x-cloak] {
     display: none !important;
 }
+
+/* Système de design 4M — voir Design.md § 5. */
+@layer base {
+    body {
+        @apply bg-ink-25 text-ink-900;
+    }
+}
+
+@layer components {
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 focus-visible:ring-offset-1
+            disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .btn-sm {
+        @apply px-3 py-1.5 text-xs;
+    }
+    .btn-primary {
+        @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+    }
+    .btn-secondary {
+        @apply border border-ink-200 bg-white text-ink-900 hover:bg-ink-25;
+    }
+    .btn-ghost {
+        @apply text-brand-700 hover:bg-brand-50;
+    }
+    .btn-danger {
+        @apply border border-red-200 bg-white text-danger hover:bg-danger-soft;
+    }
+    .btn-danger-solid {
+        @apply bg-danger text-white hover:bg-red-800;
+    }
+    .link {
+        @apply font-medium text-brand-700 hover:text-brand-900 hover:underline;
+    }
+    .badge {
+        @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
+    }
+    .badge-success { @apply bg-success-soft text-success; }
+    .badge-warning { @apply bg-warning-soft text-warning; }
+    .badge-danger { @apply bg-danger-soft text-danger; }
+    .badge-info { @apply bg-info-soft text-info; }
+    .badge-patient { @apply bg-patient-soft text-patient; }
+    .badge-neutral { @apply bg-ink-100 text-ink-600; }
+    .overline {
+        @apply text-[11px] font-semibold uppercase tracking-wider text-ink-400;
+    }
+}

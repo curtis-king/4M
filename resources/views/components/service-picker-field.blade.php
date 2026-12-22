@@ -10,12 +10,12 @@
 
     <div class="relative">
         <input type="text" x-model="{{ $itemVar }}.service_search"
-            placeholder="Rechercher un service..."
+            placeholder="Rechercher un examen (nom ou code)…"
             @focus="{{ $itemVar }}.service_picker_open = true"
             @input="{{ $itemVar }}.service_picker_open = true"
             @keydown.enter.prevent="selectServiceFromSearch({{ $itemIndex }})"
             @keydown.escape="{{ $itemVar }}.service_picker_open = false; {{ $itemVar }}.service_search = ''"
-            class="mb-1 w-full rounded-lg border-gray-300 shadow-sm text-xs focus:border-blue-500 focus:ring-blue-500 pr-8">
+            class="mb-1 w-full rounded-lg border-gray-300 shadow-sm text-xs focus:border-primary-500 focus:ring-primary-500 pr-8">
         <button type="button" x-show="{{ $itemVar }}.service_search"
             @click="{{ $itemVar }}.service_search = ''; {{ $itemVar }}.service_picker_open = true"
             class="absolute right-2 top-1/2 -translate-y-1/2 mb-1 text-xs text-gray-400 hover:text-gray-700"
@@ -32,7 +32,7 @@
         <div class="flex items-center justify-between gap-2">
             <span class="truncate" x-text="serviceLabelFor({{ $itemVar }})"></span>
             <button type="button" @click="clearService({{ $itemIndex }})"
-                class="shrink-0 text-blue-500 hover:text-blue-800" title="Retirer le service">✕</button>
+                class="shrink-0 text-primary-700 hover:text-primary-900" title="Retirer le service">✕</button>
         </div>
         <div class="text-[10px] text-blue-600" x-text="servicePriceLabel(selectedServiceFor({{ $itemVar }})) + ' FCFA'"></div>
     </div>
@@ -65,7 +65,7 @@
     @can('manage services')
     <div class="mt-1 flex items-center gap-2" x-show="{{ $itemVar }}.service_id">
         <button type="button" @click="openServiceEditor({{ $itemIndex }})"
-            class="text-[11px] font-medium text-blue-600 hover:text-blue-800 underline">
+            class="text-[11px] font-medium text-primary-700 hover:text-primary-900 underline">
             <span x-text="String(serviceDoneId) === String({{ $itemVar }}.service_id) ? '✓ Modifié' : '✎ Modifier'">✎ Modifier</span>
         </button>
         <button type="button" @click="openServiceTab({{ $itemIndex }})"

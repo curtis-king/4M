@@ -7,7 +7,7 @@
         @page { size: A4; margin: 11mm; } * { box-sizing: border-box; }
         body { margin: 0; color: #172033; font: 10px/1.35 Arial, Helvetica, sans-serif; }
         .sheet { width: 100%; max-width: 190mm; margin: 0 auto; } .toolbar { padding: 16px; text-align: center; background: #f3f4f6; }
-        .toolbar button { border: 0; border-radius: 6px; padding: 9px 18px; color: #fff; background: #0f766e; font-weight: bold; cursor: pointer; }
+        .toolbar button { border: 0; border-radius: 6px; padding: 9px 18px; color: #fff; background: #17854F; font-weight: bold; cursor: pointer; }
         .brand { display: grid; grid-template-columns: 125px 1fr 145px 55px; gap: 12px; align-items: center; border-bottom: 2px solid #14532d; padding: 0 0 10px; }
         .logo { max-height: 55px; max-width: 115px; object-fit: contain; } .logo-badge { max-height: 48px; max-width: 50px; object-fit: contain; } .iso-9001 { max-height: 68px; max-width: 170px; object-fit: contain; display: block; margin-bottom: 5px; } .company-name { margin: 0 0 3px; color: #14532d; font-size: 16px; letter-spacing: .2px; text-transform: uppercase; }
         .company-details { color: #4b5563; font-size: 8.5px; } .document-title { border: 1px solid #14532d; text-align: center; padding: 8px 6px; color: #14532d; font-size: 14px; font-weight: 800; }
@@ -41,6 +41,11 @@
         .sfec-info { color: #334155; font-size: 9px; line-height: 1.55; }
         .sfec-info .v { font-weight: bold; color: #0f172a; }
         @media print { .toolbar { display: none; } .sheet { max-width: none; } }
+    
+        /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
+        .brand { box-shadow: 0 1.5pt 0 #C8102E; }
+        thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
 <body>
@@ -70,9 +75,11 @@
 
         <div class="document-title">
             @if ($invoice->is_statement)
-                FACTURE PÉRIODIQUE
+                {{ $invoice->client?->type === 'assureur' ? 'FACTURE ASSUREUR' : 'FACTURE ENTREPRISE' }}
             @elseif ($invoice->is_controle_alimentaire)
                 FACTURE — CONTRÔLE ALIMENTAIRE
+            @elseif ($invoice->isVisitInvoice())
+                FACTURE PATIENT
             @else
                 FACTURE
             @endif
@@ -444,7 +451,7 @@
             </tr>
 
             <tr>
-                <td>Ticket modérateur</td>
+                <td>Part patient — Ticket modérateur</td>
                 <td>{{ number_format($invoice->patient_amount, 0, ',', ' ') }}</td>
             </tr>
         @endif
@@ -469,7 +476,7 @@
             </td>
             <td>
                 {{ number_format($invoice->total, 0, ',', ' ') }}
-                {{ $invoice->currency }}
+                {{ \App\Support\Ui::currency($invoice->currency) }}
             </td>
         </tr>
 
@@ -565,5 +572,8 @@
     </footer>
 
 </main>
+@if (request()->boolean('auto'))
+    <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+@endif
 </body>
 </html>

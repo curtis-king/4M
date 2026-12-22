@@ -219,7 +219,7 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->assertTrue($alimService->is_alimentaire);
         $this->assertFalse($medicalService->is_alimentaire);
 
-        $this->actingAs($this->admin())->get(route('services.index'))->assertOk()->assertSee('Catalogue des examens');
+        $this->actingAs($this->admin())->get(route('services.index'))->assertOk()->assertSee("Catalogue d'examens");
         $this->actingAs($this->admin())->get(route('services.index', ['group' => 'medical']))->assertOk();
         $this->actingAs($this->admin())->get(route('services.index', ['group' => 'alimentaire']))
             ->assertOk()

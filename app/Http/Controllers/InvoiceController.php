@@ -24,7 +24,11 @@ class InvoiceController extends Controller
         }
 
         if ($request->boolean('statement')) {
-            $query->where('is_statement', true);
+            $query->periodic();
+        }
+
+        if ($request->boolean('overdue')) {
+            $query->overdue();
         }
 
         if ($request->boolean('controle_alimentaire')) {
@@ -195,7 +199,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'visit.agents', 'visit.agent', 'visit.client', 'periodicInclusion.periodicInvoice.client']);
         $payments = $invoice->payments()->latest('payment_date')->get();
 
         return view('invoices.show', compact('invoice', 'payments'));

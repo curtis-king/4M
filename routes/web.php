@@ -20,8 +20,11 @@ use App\Http\Controllers\VisitController;
 use App\Http\Controllers\VisitInvoiceController;
 use Illuminate\Support\Facades\Route;
 
+// Outil interne : la racine mène à la connexion, ou au tableau du jour si l'on est connecté.
 Route::get('/', function () {
-    return view('welcome');
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
 });
 
 // Alias singuliers : les URL saisies au singulier redirigent vers les routes réelles.
@@ -122,6 +125,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:view invoices')->prefix('invoices')->name('invoices.')->group(function () {
         // Factures mensuelles d'assurance (déclaré avant le wildcard {invoice})
         Route::middleware('permission:create invoice')->group(function () {
+            Route::get('/a-facturer', [StatementController::class, 'toBill'])->name('to-bill');
             Route::get('/statement/create', [StatementController::class, 'create'])->name('statement.create');
             Route::get('/statement/options', [StatementController::class, 'options'])->name('statement.options');
             Route::post('/statement', [StatementController::class, 'store'])->name('statement.store');
@@ -186,6 +190,7 @@ Route::middleware('auth')->group(function () {
     // Suivi des paiements
     Route::middleware('permission:manage payments')->prefix('payments')->name('payments.')->group(function () {
         Route::get('/', [PaymentController::class, 'index'])->name('index');
+        Route::get('/caisse', [PaymentController::class, 'daily'])->name('daily');
     });
 
     // Prestations de services

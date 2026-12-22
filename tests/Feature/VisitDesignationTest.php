@@ -61,9 +61,9 @@ class VisitDesignationTest extends TestCase
         $this->actingAs($this->userWithPermissions())
             ->get(route('visits.create'))
             ->assertOk()
-            ->assertSee('Mode de désignation', false)
-            ->assertSee('Désignation libre', false)
-            ->assertSee('Désignation / numéro de ticket *', false);
+            ->assertSee('Libellé libre / ticket', false)
+            ->assertSee('Libellé ou n° de ticket *', false)
+            ->assertSee("[description]'\"", false);
     }
 
     public function test_free_designation_can_be_stored_without_catalog_service(): void

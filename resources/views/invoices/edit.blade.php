@@ -34,7 +34,7 @@
                                 </label>
                                 <button type="button"
                                     @click="isWalkIn = !isWalkIn; selectedClientId = ''; clientSearch = ''; agents = []; contracts = []; selectedContractId = '';"
-                                    class="text-xs font-medium text-blue-600 hover:text-blue-800">
+                                    class="text-xs font-medium text-primary-700 hover:text-primary-900">
                                     <span x-text="isWalkIn ? '← Client enregistré' : 'Client de passage →'"></span>
                                 </button>
                             </div>
@@ -44,7 +44,7 @@
                                     @focus="open = true"
                                     @input="open = true"
                                     placeholder="Rechercher une société / un assuré..."
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm pr-10">
+                                    class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-10">
                                 <input type="hidden" name="client_id" :value="selectedClientId">
                                 <button type="button" @click="open = !open"
                                     class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
@@ -66,11 +66,11 @@
                             </div>
                             <input type="text" x-show="isWalkIn" x-cloak name="walk_in_name" x-model="walkInName"
                                 placeholder="Nom du client de passage"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-blue-500 focus:ring-blue-500">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
                             <label for="agent_id" class="block text-sm font-medium text-gray-700">Agent / Employé</label>
-                            <select name="agent_id" id="agent_id" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            <select name="agent_id" id="agent_id" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">— Aucun —</option>
                                 @foreach ($selectedClient?->agents ?? [] as $agent)
                                     <option value="{{ $agent->id }}" {{ old('agent_id', $invoice->agent_id) == $agent->id ? 'selected' : '' }}>
@@ -82,7 +82,7 @@
                         <div>
                             <label for="recipient_type" class="block text-sm font-medium text-gray-700">Type destinataire SFEC *</label>
                             <select name="recipient_type" id="recipient_type" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="individual" {{ old('recipient_type', $invoice->recipient_type) === 'individual' ? 'selected' : '' }}>Particulier</option>
                                 <option value="business" {{ old('recipient_type', $invoice->recipient_type) === 'business' ? 'selected' : '' }}>Entreprise</option>
                                 <option value="government" {{ old('recipient_type', $invoice->recipient_type) === 'government' ? 'selected' : '' }}>Gouvernement</option>
@@ -92,17 +92,17 @@
                         <div>
                             <label for="date" class="block text-sm font-medium text-gray-700">Date facture *</label>
                             <input type="date" name="date" id="date" value="{{ old('date', $invoice->date->format('Y-m-d')) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="due_date" class="block text-sm font-medium text-gray-700">Date échéance *</label>
                             <input type="date" name="due_date" id="due_date" value="{{ old('due_date', $invoice->due_date->format('Y-m-d')) }}" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                         </div>
                         <div>
                             <label for="currency" class="block text-sm font-medium text-gray-700">Devise *</label>
                             <select name="currency" id="currency" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="XAF" {{ old('currency', $invoice->currency) === 'XAF' ? 'selected' : '' }}>FCFA (XAF)</option>
                                 <option value="USD" {{ old('currency', $invoice->currency) === 'USD' ? 'selected' : '' }}>USD</option>
                             </select>
@@ -110,9 +110,9 @@
                         <div>
                             <label for="payment_status" class="block text-sm font-medium text-gray-700">Statut de paiement *</label>
                             <select name="payment_status" id="payment_status" required
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 @php $ps = old('payment_status', $invoice->payment_status); @endphp
-                                <option value="a_credit" {{ $ps === 'a_credit' ? 'selected' : '' }}>A crédit</option>
+                                <option value="a_credit" {{ $ps === 'a_credit' ? 'selected' : '' }}>À crédit</option>
                                 <option value="acompte" {{ $ps === 'acompte' ? 'selected' : '' }}>Acompte</option>
                                 <option value="payee" {{ $ps === 'payee' ? 'selected' : '' }}>Payée</option>
                             </select>
@@ -125,13 +125,13 @@
                         <div class="flex flex-wrap gap-6">
                             <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" name="invoice_type" value="standard" x-model="invoiceType"
-                                    class="rounded-full border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    class="rounded-full border-gray-300 text-blue-600 focus:ring-primary-500">
                                 <span class="text-gray-700 font-medium">Analyses médicales</span>
                                 <span class="text-xs text-gray-400">Facture ordinaire</span>
                             </label>
                             <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" name="invoice_type" value="controle_alimentaire" x-model="invoiceType"
-                                    class="rounded-full border-gray-300 text-emerald-600 focus:ring-emerald-500">
+                                    class="rounded-full border-gray-300 text-emerald-600 focus:ring-primary-500">
                                 <span class="text-gray-700 font-medium">Contrôle Alimentaire</span>
                                 <span class="text-xs text-gray-400">Analyses microbiologiques, chimiques, physiques et nutritionnelles</span>
                             </label>
@@ -148,19 +148,19 @@
                                 <label for="subject" class="block text-sm font-medium text-gray-700">Objet</label>
                                 <input type="text" name="subject" id="subject" value="{{ old('subject', $invoice->subject) }}"
                                     placeholder="Ex. Analyse microbiologique"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="sample_nature" class="block text-sm font-medium text-gray-700">Nature des échantillons</label>
                                 <input type="text" name="sample_nature" id="sample_nature" value="{{ old('sample_nature', $invoice->sample_nature) }}"
                                     placeholder="Ex. Eau, aliment, surface..."
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="company_site" class="block text-sm font-medium text-gray-700">Site de l'entreprise</label>
                                 <input type="text" name="company_site" id="company_site" value="{{ old('company_site', $invoice->company_site) }}"
                                     placeholder="Ex. Usine Bonabéri, siège... (facultatif)"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                         </div>
                     </div>
@@ -171,7 +171,7 @@
                             <div>
                                 <label for="insurance_contract_id" class="block text-sm font-medium text-gray-700">Contrat</label>
                                 <select name="insurance_contract_id" id="insurance_contract_id" x-model="selectedContractId"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     <option value="">— Sans assurance —</option>
                                     <template x-for="c in contracts" :key="c.id">
                                         <option :value="c.id" x-text="c.insurer.name + ' — ' + c.coverage_rate + '%'"></option>
@@ -185,7 +185,7 @@
                             <div>
                                 <label for="pec_number" class="block text-sm font-medium text-gray-700">N° PEC</label>
                                 <input type="text" name="pec_number" value="{{ old('pec_number', $invoice->pec_number) }}"
-                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                         </div>
                     </div>
@@ -194,13 +194,13 @@
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-semibold text-gray-800">Lignes de facture</h3>
-                        <button type="button" @click="addItem()" class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
+                        <button type="button" @click="addItem()" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition">
                             + Ajouter une ligne
                         </button>
                     </div>
 
                     <div class="flex flex-wrap gap-2 mb-4">
-                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-blue-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-blue-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-emerald-600 text-white' }]" :key="f.key">
+                        <template x-for="f in [{ key: 'tous', label: 'Toutes', cls: 'bg-primary-600 text-white' }, { key: 'medical', label: 'Analyses médicales', cls: 'bg-primary-600 text-white' }, { key: 'alimentaire', label: 'Contrôle alimentaire', cls: 'bg-primary-600 text-white' }]" :key="f.key">
                             <button type="button" @click="catFilter = f.key"
                                 :class="catFilter === f.key ? f.cls : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                 class="text-xs font-medium px-3 py-1.5 rounded-full transition"
@@ -218,10 +218,10 @@
                                         <label class="block text-xs font-medium text-gray-500 mb-1">Mode de désignation</label>
                                         <div class="flex gap-1 mb-2">
                                             <button type="button" @click="setItemMode(index, 'service')"
-                                                :class="item.designation_mode === 'service' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                :class="item.designation_mode === 'service' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                                 class="rounded-md px-2 py-1 text-xs">Service du catalogue</button>
                                             <button type="button" @click="setItemMode(index, 'libre')"
-                                                :class="item.designation_mode === 'libre' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                                :class="item.designation_mode === 'libre' ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                                                 class="rounded-md px-2 py-1 text-xs">Désignation libre</button>
                                         </div>
                                         <div x-show="item.designation_mode === 'service'">
@@ -333,7 +333,7 @@
 
                 <div class="flex items-center justify-end gap-3">
                     <a href="{{ route('invoices.show', $invoice) }}" class="text-sm text-gray-600 hover:text-gray-900">Annuler</a>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Mettre à jour</button>
+                    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Mettre à jour</button>
                 </div>
             @include('components.service-picker-modal')
             </form>

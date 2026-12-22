@@ -5,10 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Services\PaymentRecorder;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
@@ -145,7 +144,38 @@ class PaymentController extends Controller
         ));
     }
 
-        public function store(Request $request, Invoice $invoice)
+    /**
+     * Caisse du jour : encaissements d'une journée, totaux par mode et par
+     * payeur, imprimable comme clôture de caisse.
+     */
+    public function daily(Request $request)
+    {
+        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $date = Carbon::parse($validated['date'] ?? now()->toDateString())->startOfDay();
+
+        $payments = Payment::with(['invoice.client', 'invoice.visit.agent', 'invoice.visit.agents'])
+            ->whereHas('invoice')
+            ->whereDate('payment_date', $date)
+            ->orderBy('created_at')
+            ->get();
+
+        $byMethod = $payments->groupBy('method')
+            ->map(fn ($group) => ['count' => $group->count(), 'total' => (float) $group->sum('amount')])
+            ->sortByDesc('total');
+
+        $byPayer = $payments->groupBy('payer')->map(fn ($group) => (float) $group->sum('amount'));
+
+        return view('payments.daily', [
+            'date' => $date,
+            'payments' => $payments,
+            'byMethod' => $byMethod,
+            'byPayer' => $byPayer,
+            'total' => (float) $payments->sum('amount'),
+            'printMode' => $request->boolean('imprimer'),
+        ]);
+    }
+
+    public function store(Request $request, Invoice $invoice)
     {
         // Normalisation du montant saisi
         $amount = str_replace(
@@ -170,59 +200,7 @@ class PaymentController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($invoice, $validated) {
-
-            // Verrouiller la facture pour éviter les paiements concurrents
-            $invoice = Invoice::whereKey($invoice->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if (in_array($invoice->status, ['brouillon', 'annulee'])) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Cette facture ne peut pas recevoir de paiement.',
-                ]);
-            }
-
-            $invoice->load('payments');
-
-            // Vérifier le reste dû pour le payeur concerné
-            $remaining = $validated['payer'] === 'assurance'
-                ? (float) $invoice->insuranceRemaining
-                : (float) $invoice->patientRemaining;
-
-            if ($validated['amount'] > $remaining + 0.01) {
-                $label = $validated['payer'] === 'assurance'
-                    ? 'la part assurance'
-                    : 'la part patient';
-
-                throw ValidationException::withMessages([
-                    'amount' => "Le montant dépasse {$label} restant : "
-                        . number_format($remaining, 0, ',', ' ')
-                        . ' FCFA.',
-                ]);
-            }
-
-            // Enregistrer le paiement
-            $invoice->payments()->create($validated);
-
-            // Recalculer le montant total payé
-            $paidAmount = (float) $invoice->payments()->sum('amount');
-
-            $invoice->paid_amount = $paidAmount;
-
-            // Actualiser le statut
-            if ($paidAmount >= (float) $invoice->total - 0.01) {
-                $invoice->status = 'payee';
-                $invoice->payment_status = 'payee';
-            } elseif ($paidAmount > 0) {
-                $invoice->status = 'partiel';
-                $invoice->payment_status = 'acompte';
-            } else {
-                $invoice->payment_status = 'a_credit';
-            }
-
-            $invoice->save();
-        });
+        app(PaymentRecorder::class)->record($invoice, $validated);
 
         return back()->with('success', 'Paiement enregistré avec succès.');
     }

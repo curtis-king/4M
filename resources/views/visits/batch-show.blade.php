@@ -4,7 +4,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-semibold text-xl text-gray-900 leading-tight">
-                    Prestation groupée — {{ $client->name }}
+                    Visite de groupe — {{ $client->name }}
                 </h2>
                 <p class="text-sm text-gray-500 mt-0.5">
                     {{ $visits->count() }} employé{{ $visits->count() > 1 ? 's' : '' }}
@@ -22,7 +22,7 @@
                         <form method="POST" action="{{ route('visits.batch.invoice', $batch) }}">
                             @csrf
                             <button type="submit"
-                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                                class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                                 Facturer toutes les prestations réalisées ({{ $billableCount }})
                             </button>
                         </form>
@@ -105,7 +105,7 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$visit->status] ?? 'bg-gray-100 text-gray-800' }}">
-                                            {{ $statusLabels[$visit->status] ?? ucfirst($visit->status) }}
+                                            {{ $statusLabels[$visit->status] ?? \App\Support\Ui::label($visit->status) }}
                                         </span>
                                     </td>
                                     @if ($canFin)
@@ -121,7 +121,7 @@
                                             @if ($periodicInvoice && $periodicInvoice->status !== 'annulee')
                                                 <div class="mt-1 text-xs text-gray-500">
                                                     Incluse dans la facture périodique
-                                                    <a href="{{ route('invoices.show', $periodicInvoice) }}" class="text-blue-600 hover:underline">{{ $periodicInvoice->number }}</a>
+                                                    <a href="{{ route('invoices.show', $periodicInvoice) }}" class="text-primary-700 hover:underline">{{ $periodicInvoice->number }}</a>
                                                 </div>
                                             @endif
                                         @else
@@ -130,13 +130,13 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm">
                                         @if ($billedInvoice)
-                                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="text-blue-600 hover:text-blue-900 font-medium">{{ $billedInvoice->number }}</a>
+                                            <a href="{{ route('invoices.show', $billedInvoice) }}" class="text-primary-700 hover:text-primary-900 font-medium">{{ $billedInvoice->number }}</a>
                                         @else
                                             <span class="text-gray-400">—</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                                        <a href="{{ route('visits.show', $visit) }}" class="text-blue-600 hover:text-blue-900">Voir</a>
+                                        <a href="{{ route('visits.show', $visit) }}" class="text-primary-700 hover:text-primary-900">Voir</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -161,7 +161,7 @@
                         'end_date' => $periodicEnd,
                         'visit_invoice_ids' => $periodicInvoiceIds,
                     ]) }}"
-                        class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                        class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
                         Créer la facture périodique du lot
                     </a>
                 </div>
