@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\InvoiceNumberGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -85,20 +86,8 @@ class Invoice extends Model
     {
         static::creating(function (Invoice $invoice) {
             if (empty($invoice->number)) {
-                $year = $invoice->date?->year ?? date('Y');
-                // Format historique : F-4M-YYYY-NNNNNN (6 chiffres). Le LIKE à 6
-                // underscores ignore les anciens numéros mensuels F-4M-YYYY-MM-NNNNNN.
-                $last = static::where('number', 'like', "F-4M-{$year}-______")
-                    ->orderByDesc('number')
-                    ->first();
-
-                if ($last) {
-                    $seq = (int) substr($last->number, -6) + 1;
-                } else {
-                    $seq = 1;
-                }
-
-                $invoice->number = sprintf('F-4M-%s-%06d', $year, $seq);
+                $year = (int) ($invoice->date?->year ?? date('Y'));
+                $invoice->number = app(InvoiceNumberGenerator::class)->next($year);
             }
 
             if (empty($invoice->voucher_number)) {

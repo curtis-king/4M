@@ -317,7 +317,7 @@ La facture passe en `partiel`/`payee` **automatiquement** via les hooks du modè
 
 ### 9.2 Numérotation automatique (`Invoice::booted()`)
 
-- Facture : `F-4M-YYYY-NNNNNN`
+- Facture : `F-4M-YYYY-NNNNNN-HHMM-XXXX` (les numéros historiques `F-4M-YYYY-NNNNNN` restent valides)
 - Bon : `BON-YYYY-NNNNNN`
 - Prise en charge (si contrat d'assurance) : `PEC-YYYY-NNNNNN`
 
