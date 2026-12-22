@@ -67,7 +67,21 @@ class SfecService
                 $existing = $this->fetchCertifiedInvoice($baseUrl, $apiKey, $invoice->number);
 
                 if ($existing !== null) {
-                    return $existing;
+                    $mismatch = $this->certificationMismatch($existing, $payload);
+
+                    if ($mismatch !== null) {
+                        Log::warning('Conflit de numéro de facture SFEC : facture distante différente', [
+                            'invoice' => $invoice->number,
+                            'differences' => $mismatch,
+                        ]);
+
+                        throw new SfecException(
+                            "Le numéro de facture {$invoice->number} est déjà utilisé chez SFEC par une autre facture ({$mismatch}). "
+                            .'La facture locale n\'a pas été marquée certifiée : attribuez-lui un nouveau numéro.'
+                        );
+                    }
+
+                    return $this->extractCertification($existing, $invoice->number);
                 }
             }
 
@@ -87,7 +101,9 @@ class SfecService
     }
 
     /**
-     * Récupère une certification déjà existante (reprise après 409).
+     * Récupère la facture certifiée déjà existante (reprise après 409).
+     * Retourne les données brutes SFEC pour pouvoir vérifier qu'elles
+     * correspondent bien à la facture locale avant de reprendre la certification.
      */
     protected function fetchCertifiedInvoice(string $baseUrl, string $apiKey, string $invoiceNumber): ?array
     {
@@ -106,10 +122,18 @@ class SfecService
 
         $data = $response->json();
 
-        if (($data['certification_status'] ?? null) !== 'certified') {
+        if (! is_array($data) || ($data['certification_status'] ?? null) !== 'certified') {
             return null;
         }
 
+        return $data;
+    }
+
+    /**
+     * Transforme la réponse GET SFEC en données de certification locales.
+     */
+    protected function extractCertification(array $data, string $invoiceNumber): array
+    {
         return [
             'certification_number' => $data['certification_signature'] ?? null,
             'signature' => $data['certification_signature'] ?? null,
@@ -119,6 +143,73 @@ class SfecService
             'certification_date' => $data['certification_date'] ?? null,
             'qr_code' => $data['certification_qr_code'] ?? null,
         ];
+    }
+
+    /**
+     * Compare la facture distante SFEC au payload local. Retourne null si
+     * c'est bien la même facture (reprise idempotente), sinon un résumé
+     * des différences.
+     */
+    protected function certificationMismatch(array $remote, array $payload): ?string
+    {
+        $differences = [];
+
+        if (isset($remote['invoice_number'])
+            && (string) $remote['invoice_number'] !== (string) $payload['invoice_id']) {
+            $differences[] = "numéro {$remote['invoice_number']}";
+        }
+
+        $remoteName = $this->normalizeComparable($remote['buyer_name'] ?? null);
+        $localName = $this->normalizeComparable($payload['recipient_name'] ?? null);
+
+        if ($remoteName !== null && $localName !== null && $remoteName !== $localName) {
+            $differences[] = "acheteur {$remote['buyer_name']}";
+        }
+
+        $remoteNiu = $this->normalizeNiu($remote['buyer_niu'] ?? null);
+        $localNiu = $this->normalizeNiu($payload['recipient_niu'] ?? null);
+
+        if ($remoteNiu !== $localNiu) {
+            $differences[] = sprintf(
+                'NIU acheteur %s au lieu de %s',
+                $remoteNiu ?? 'absent',
+                $localNiu ?? 'absent'
+            );
+        }
+
+        if (isset($remote['total_ttc']) && $remote['total_ttc'] !== null) {
+            $remoteTotal = round((float) $remote['total_ttc'], 2);
+            $localTotal = round((float) $payload['total_amount'], 2);
+
+            if (abs($remoteTotal - $localTotal) > 0.01) {
+                $differences[] = sprintf(
+                    'total TTC %s au lieu de %s',
+                    number_format($remoteTotal, 2, '.', ''),
+                    number_format($localTotal, 2, '.', '')
+                );
+            }
+        }
+
+        if (isset($remote['item_count']) && (int) $remote['item_count'] !== count($payload['items'])) {
+            $differences[] = sprintf(
+                '%d ligne(s) au lieu de %d',
+                (int) $remote['item_count'],
+                count($payload['items'])
+            );
+        }
+
+        return $differences ? implode(', ', $differences) : null;
+    }
+
+    protected function normalizeComparable($value): ?string
+    {
+        $value = $this->cleanString($value);
+
+        if ($value === null) {
+            return null;
+        }
+
+        return Str::lower(preg_replace('/\s+/u', ' ', $value));
     }
 
     protected function buildPayload(Invoice $invoice): array

@@ -427,6 +427,21 @@ des restes dus, des statuts et des exports comptables.
   produire un doublon).
 - Les numéros historiques restent inchangés.
 
+**Mise à jour 22/12/2026 — unicité renforcée :**
+
+- Nouveau format : `F-4M-YYYY-NNNNNN-HHMM-XXXX` (séquence, heure/minute de
+  création, 4 caractères aléatoires base 36).
+- La séquence est persistée dans la table `invoice_sequences` (une ligne par
+  année, verrouillée en transaction) : elle ne recule jamais, même après
+  suppression d’une facture ou remise à zéro de la base locale.
+- En cas de collision sur l’index unique, le suffixe aléatoire est retiré et
+  un nouveau numéro est généré.
+- Sur un `409` SFEC, `SfecService::certify()` vérifie que la facture distante
+  correspond à la facture locale (numéro, acheteur/NIU, total TTC, nombre de
+  lignes). Si ce n’est pas le cas, la certification est refusée et la facture
+  locale reste non certifiée (cas de la facture sandbox 33, qui réutilisait un
+  numéro déjà certifié le 25/11/2026).
+
 ### 6.6 Remise de prise en charge par ligne (18/12/2026)
 
 Ajout sur `invoice_items` de `coverage_discount_rate` et
