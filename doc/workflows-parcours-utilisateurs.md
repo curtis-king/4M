@@ -192,9 +192,9 @@ Champs communs : `name`, `email`, `phone`, `address`, `city`, `niu` (normalisé 
 1. **Clients → Nouveau** (`clients.create`).
 2. Choix du type (`particulier`, `entreprise`, `assureur`) — validation `in:assureur,entreprise,particulier`.
 3. Saisie des coordonnées. Le NIU est normalisé et validé par `App\Rules\NiuRule`.
-4. **Liaison optionnelle à la création** (`link_type`) :
-   - `assureur` → crée aussitôt un `InsuranceContract` (`assureur_id`, `coverage_rate`) ;
-   - `entreprise` → crée aussitôt un **agent** dans l'entreprise (le client devient un employé).
+4. **Prise en charge assurance optionnelle à la création** (`link_type`) :
+   - `assureur` → crée dans la même transaction le client et un `InsuranceContract` actif (`assureur_id`, `coverage_rate`), pour un `particulier` ou une `entreprise` uniquement ; un client `assureur` ne peut pas être rattaché à un contrat ;
+   - plus de liaison « à une entreprise » ni de création automatique d'`Agent` depuis la création client (les agents s'ajoutent depuis la fiche client).
 5. Enregistrement → retour à la liste.
 
 ### 6.3 Fiche client (`clients.show`)
