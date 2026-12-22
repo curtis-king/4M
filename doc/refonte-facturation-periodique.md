@@ -1146,3 +1146,33 @@ Changements de **parcours** (aucune règle de calcul modifiée) :
   l'ancien filtre ne voyait que `is_statement`.
 
 Tests : `tests/Feature/UiLotTwoTest.php`, `UiLotThreeTest.php`.
+
+## 16. Champs client requis pour SFEC — alignement API réelle (22/12/2026)
+
+Les appels `POST /api/v1/invoices` réels sur le sandbox SFEC (7 factures de test
+certifiées, 7 rejets de validation) ont montré que l'OpenAPI fournie est en
+retard sur l'API :
+
+| `recipient_type` | Téléphone absent | Email absent | RCCM absent |
+|---|---|---|---|
+| `business` | 400 — requis | 400 — requis | 201 — accepté |
+| `government` | 400 — requis | 400 — requis | 201 — accepté |
+| `foreign` | 400 — requis | 400 — requis | 201 — accepté |
+| `individual` | 201 — accepté | 201 — accepté | 201 — accepté |
+
+Conséquences appliquées :
+
+- `resources/views/clients/create.blade.php` et `edit.blade.php` : le RCCM
+  n'a plus d'étoile ni d'attribut requis ; téléphone et email sont requis
+  uniquement pour `business`, `government` et `foreign` (méthode Alpine
+  `requiresContact()`).
+- `ClientController::store()` et `update()` : `phone` et `email` sont soumis à
+  `required_unless:recipient_type,individual` ; `rccm` reste nullable.
+- Migration `2026_12_22_000001_make_phone_nullable_on_clients_table` : la
+  colonne `clients.phone` devient nullable pour les particuliers sans
+  téléphone.
+- Hors périmètre, conservé en l'état : `quickStore` garde un téléphone requis
+  et un email facultatif ; le NIU de `clients/edit` reste requis pour tout
+  destinataire non particulier.
+
+Tests de non-régression : `tests/Feature/ClientCreateUxTest.php`.

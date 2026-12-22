@@ -51,13 +51,13 @@
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone *</label>
-                            <input type="text" name="phone" value="{{ old('phone', $client->phone) }}" required
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="requiresContact()" class="text-red-400">*</span></label>
+                            <input type="text" name="phone" value="{{ old('phone', $client->phone) }}" :required="requiresContact()"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                            <input type="email" name="email" value="{{ old('email', $client->email) }}"
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email <span x-cloak x-show="requiresContact()" class="text-red-400">*</span></label>
+                            <input type="email" name="email" value="{{ old('email', $client->email) }}" :required="requiresContact()"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
@@ -112,8 +112,8 @@
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">RCCM <span x-show="recipientType === 'business'" class="text-red-400">*</span></label>
-                                <input type="text" name="rccm" value="{{ old('rccm', $client->rccm) }}" :required="recipientType === 'business'"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">RCCM</label>
+                                <input type="text" name="rccm" value="{{ old('rccm', $client->rccm) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
@@ -175,6 +175,10 @@
             return {
                 clientType: '{{ old('type', $client->type) }}',
                 recipientType: '{{ old('recipient_type', $client->recipient_type ?? 'individual') }}',
+
+                requiresContact() {
+                    return ['business', 'government', 'foreign'].includes(this.recipientType);
+                },
             }
         }
     </script>

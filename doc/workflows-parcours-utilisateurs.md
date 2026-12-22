@@ -192,6 +192,10 @@ Champs communs : `name`, `email`, `phone`, `address`, `city`, `niu` (normalisé 
 1. **Clients → Nouveau** (`clients.create`).
 2. Choix du type (`particulier`, `entreprise`, `assureur`) — validation `in:assureur,entreprise,particulier`.
 3. Saisie des coordonnées. Le NIU est normalisé et validé par `App\Rules\NiuRule`.
+   Téléphone et email sont facultatifs pour `recipient_type = individual` et
+   obligatoires pour `business`, `government` et `foreign` (exigences de l'API
+   SFEC réelle, cf. `doc/refonte-facturation-periodique.md` § 16). Le RCCM est
+   facultatif pour tous les types.
 4. **Prise en charge assurance optionnelle à la création** (`link_type`) :
    - `assureur` → crée dans la même transaction le client et un `InsuranceContract` actif (`assureur_id`, `coverage_rate`), pour un `particulier` ou une `entreprise` uniquement ; un client `assureur` ne peut pas être rattaché à un contrat ;
    - plus de liaison « à une entreprise » ni de création automatique d'`Agent` depuis la création client (les agents s'ajoutent depuis la fiche client).
