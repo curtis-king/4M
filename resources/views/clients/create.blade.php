@@ -116,9 +116,9 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span class="text-danger">*</span></label>
+                            <label for="phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="requiresContact()" class="text-danger">*</span></label>
                             <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" inputmode="tel"
-                                pattern="[0-9+ ]{8,20}" required placeholder="+242 06 777 00 11"
+                                pattern="[0-9+ ]{8,20}" :required="requiresContact()" placeholder="+242 06 777 00 11"
                                 aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"
                                 aria-describedby="phone-help @error('phone') phone-error @enderror"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('phone') border-red-400 @enderror">
@@ -128,8 +128,8 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                            <input type="email" id="email" name="email" value="{{ old('email') }}"
+                            <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email <span x-cloak x-show="requiresContact()" class="text-danger">*</span></label>
+                            <input type="email" id="email" name="email" value="{{ old('email') }}" :required="requiresContact()"
                                 placeholder="nom@exemple.com"
                                 aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
                                 @error('email') aria-describedby="email-error" @enderror
@@ -348,11 +348,8 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="rccm" class="block text-sm font-medium text-gray-700 mb-1">
-                                    RCCM <span x-show="recipientType === 'business'" class="text-danger">*</span>
-                                </label>
+                                <label for="rccm" class="block text-sm font-medium text-gray-700 mb-1">RCCM</label>
                                 <input type="text" id="rccm" name="rccm" value="{{ old('rccm') }}"
-                                    :required="recipientType === 'business'"
                                     aria-invalid="{{ $errors->has('rccm') ? 'true' : 'false' }}"
                                     @error('rccm') aria-describedby="rccm-error" @enderror
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('rccm') border-red-400 @enderror">
@@ -416,6 +413,10 @@
                         this.covered = false;
                     }
                     this.recipientType = ['entreprise', 'assureur'].includes(this.clientType) ? 'business' : 'individual';
+                },
+
+                requiresContact() {
+                    return ['business', 'government', 'foreign'].includes(this.recipientType);
                 },
 
                 step(section) {

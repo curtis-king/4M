@@ -96,6 +96,7 @@ class ClientCreateUxTest extends TestCase
                 'recipient_type' => 'business',
                 'name' => 'SOCIETE TEST',
                 'phone' => '+242 05 551 07 78',
+                'email' => 'societe@example.test',
                 'company_name' => 'Enseigne Test',
                 'company_nif' => 'NIF-TEST',
                 'company_rcs' => 'RC-TEST',
@@ -157,6 +158,7 @@ class ClientCreateUxTest extends TestCase
                 'recipient_type' => 'business',
                 'name' => 'NOUVEL ASSUREUR',
                 'phone' => '+242 05 000 0000',
+                'email' => 'assureur@example.test',
                 'link_type' => 'assureur',
                 'assureur_id' => $otherInsurer->id,
                 'coverage_rate' => 50,
@@ -187,5 +189,183 @@ class ClientCreateUxTest extends TestCase
 
         $this->assertDatabaseMissing('clients', ['name' => 'CLIENT SANS CONTRAT COMPLET']);
         $this->assertSame($contractsBefore, InsuranceContract::count());
+    }
+
+    public function test_create_form_renders_sfec_conditional_contact_requirements_and_optional_rccm(): void
+    {
+        $this->seed();
+
+        $response = $this->actingAs($this->admin())
+            ->get(route('clients.create'))
+            ->assertOk()
+            ->assertSee('requiresContact()', false)
+            ->assertDontSee("recipientType === 'business'", false);
+
+        $html = $response->getContent();
+
+        $this->assertGreaterThanOrEqual(2, substr_count($html, ':required="requiresContact()"'));
+        $this->assertStringNotContainsString('pattern="[0-9+ ]{8,20}" required', $html);
+    }
+
+    public function test_edit_form_renders_sfec_conditional_contact_requirements_and_optional_rccm(): void
+    {
+        $this->seed();
+        $client = Client::create([
+            'type' => 'particulier',
+            'recipient_type' => 'individual',
+            'name' => 'CLIENT A MODIFIER',
+            'is_taxable' => false,
+        ]);
+
+        $response = $this->actingAs($this->admin())
+            ->get(route('clients.edit', $client))
+            ->assertOk()
+            ->assertSee('requiresContact()', false)
+            ->assertDontSee("recipientType === 'business'", false);
+
+        $html = $response->getContent();
+
+        $this->assertGreaterThanOrEqual(2, substr_count($html, ':required="requiresContact()"'));
+    }
+
+    public function test_store_individual_does_not_require_phone_email_or_rccm(): void
+    {
+        $this->seed();
+
+        $this->actingAs($this->admin())
+            ->post(route('clients.store'), [
+                'type' => 'particulier',
+                'recipient_type' => 'individual',
+                'name' => 'PARTICULIER SANS CONTACT',
+            ])
+            ->assertRedirect(route('clients.index'))
+            ->assertSessionHasNoErrors();
+
+        $client = Client::where('name', 'PARTICULIER SANS CONTACT')->firstOrFail();
+
+        $this->assertNull($client->phone);
+        $this->assertNull($client->email);
+        $this->assertNull($client->rccm);
+    }
+
+    public function test_store_business_requires_phone_and_email_but_not_rccm(): void
+    {
+        $this->seed();
+
+        $this->actingAs($this->admin())
+            ->from(route('clients.create'))
+            ->post(route('clients.store'), [
+                'type' => 'entreprise',
+                'recipient_type' => 'business',
+                'name' => 'ENTREPRISE SANS CONTACT',
+            ])
+            ->assertRedirect(route('clients.create'))
+            ->assertSessionHasErrors(['phone', 'email'])
+            ->assertSessionDoesntHaveErrors(['rccm']);
+
+        $this->assertDatabaseMissing('clients', ['name' => 'ENTREPRISE SANS CONTACT']);
+
+        $this->actingAs($this->admin())
+            ->post(route('clients.store'), [
+                'type' => 'entreprise',
+                'recipient_type' => 'business',
+                'name' => 'ENTREPRISE SANS RCCM',
+                'phone' => '+242 06 777 00 20',
+                'email' => 'entreprise@example.test',
+            ])
+            ->assertRedirect(route('clients.index'))
+            ->assertSessionHasNoErrors();
+
+        $client = Client::where('name', 'ENTREPRISE SANS RCCM')->firstOrFail();
+
+        $this->assertNull($client->rccm);
+    }
+
+    public function test_store_government_and_foreign_require_phone_and_email(): void
+    {
+        $this->seed();
+
+        foreach (['government', 'foreign'] as $recipientType) {
+            $name = 'DESTINATAIRE '.strtoupper($recipientType);
+
+            $this->actingAs($this->admin())
+                ->from(route('clients.create'))
+                ->post(route('clients.store'), [
+                    'type' => 'entreprise',
+                    'recipient_type' => $recipientType,
+                    'name' => $name,
+                ])
+                ->assertRedirect(route('clients.create'))
+                ->assertSessionHasErrors(['phone', 'email'])
+                ->assertSessionDoesntHaveErrors(['rccm']);
+
+            $this->assertDatabaseMissing('clients', ['name' => $name]);
+        }
+
+        $this->actingAs($this->admin())
+            ->post(route('clients.store'), [
+                'type' => 'entreprise',
+                'recipient_type' => 'government',
+                'name' => 'MINISTERE SANS RCCM',
+                'phone' => '+242 06 777 00 30',
+                'email' => 'ministere@example.test',
+            ])
+            ->assertRedirect(route('clients.index'))
+            ->assertSessionHasNoErrors();
+
+        $client = Client::where('name', 'MINISTERE SANS RCCM')->firstOrFail();
+
+        $this->assertNull($client->rccm);
+    }
+
+    public function test_update_applies_conditional_contact_requirements_and_optional_rccm(): void
+    {
+        $this->seed();
+        $client = Client::create([
+            'type' => 'particulier',
+            'recipient_type' => 'individual',
+            'name' => 'CLIENT MODIFIABLE',
+            'is_taxable' => false,
+        ]);
+
+        $this->actingAs($this->admin())
+            ->put(route('clients.update', $client), [
+                'type' => 'particulier',
+                'recipient_type' => 'individual',
+                'name' => 'CLIENT MODIFIE SANS CONTACT',
+            ])
+            ->assertRedirect(route('clients.show', $client))
+            ->assertSessionHasNoErrors();
+
+        $client->refresh();
+        $this->assertSame('CLIENT MODIFIE SANS CONTACT', $client->name);
+        $this->assertNull($client->phone);
+        $this->assertNull($client->email);
+
+        $this->actingAs($this->admin())
+            ->from(route('clients.edit', $client))
+            ->put(route('clients.update', $client), [
+                'type' => 'entreprise',
+                'recipient_type' => 'business',
+                'name' => 'CLIENT MODIFIE SANS CONTACT',
+            ])
+            ->assertRedirect(route('clients.edit', $client))
+            ->assertSessionHasErrors(['phone', 'email'])
+            ->assertSessionDoesntHaveErrors(['rccm']);
+
+        $this->actingAs($this->admin())
+            ->put(route('clients.update', $client), [
+                'type' => 'entreprise',
+                'recipient_type' => 'business',
+                'name' => 'CLIENT MODIFIE SANS RCCM',
+                'phone' => '+242 06 777 00 40',
+                'email' => 'modifie@example.test',
+            ])
+            ->assertRedirect(route('clients.show', $client))
+            ->assertSessionHasNoErrors();
+
+        $client->refresh();
+        $this->assertSame('CLIENT MODIFIE SANS RCCM', $client->name);
+        $this->assertNull($client->rccm);
     }
 }
