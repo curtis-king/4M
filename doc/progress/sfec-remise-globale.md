@@ -113,6 +113,17 @@ Ligne 1 : `subtotal 36 000`, `amount_after_discount 32 142,86`,
 3. **`amount_due`** : décision appliquée (`= total_amount`). La spec GET parle de
    « restant dû » ; le document officiel affichera désormais le net à payer.
 
+### 2026-12-22 — Unicité de la numérotation des factures
+
+- `app/Services/InvoiceNumberGenerator.php` + table `invoice_sequences` :
+  numéros `F-4M-YYYY-NNNNNN-HHMM-XXXX`, séquence persistante non réutilisée.
+- `app/Services/SfecService.php` : sur `409`, la facture SFEC récupérée est
+  comparée à la facture locale avant reprise idempotente ; un conflit de numéro
+  avec une autre facture lève une `SfecException` sans certifier localement.
+- Tests : `tests/Feature/InvoiceNumberGeneratorTest.php`,
+  `tests/Feature/SfecCertifyConflictTest.php`.
+- Suite complète : `php artisan test` → **219/219**.
+
 ## Fichiers modifiés
 
 - `app/Services/SfecService.php`
