@@ -43,12 +43,11 @@ class ClientController extends Controller
     public function create(Request $request)
     {
         $assureurs = Insurer::orderBy('name')->get();
-        $entreprises = Client::where('type', 'entreprise')->orderBy('name')->get();
         $selectedType = in_array($request->query('type'), ['particulier', 'entreprise', 'assureur'], true)
             ? $request->query('type')
             : null;
 
-        return view('clients.create', compact('assureurs', 'entreprises', 'selectedType'));
+        return view('clients.create', compact('assureurs', 'selectedType'));
     }
 
     public function store(Request $request)
@@ -57,8 +56,8 @@ class ClientController extends Controller
             'type' => 'required|in:assureur,entreprise,particulier',
             'recipient_type' => 'required|in:individual,business,government,foreign',
             'name' => 'required|string|max:255',
-            'email' => 'nullable|email|max:255',
-            'phone' => 'required|string|max:20',
+            'email' => 'required_unless:recipient_type,individual|nullable|email|max:255',
+            'phone' => 'required_unless:recipient_type,individual|nullable|string|max:20',
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
             'company_name' => 'nullable|string|max:255',
@@ -70,29 +69,36 @@ class ClientController extends Controller
             'contact_name' => 'nullable|string|max:255',
             'contact_phone' => 'nullable|string|max:20',
             'notes' => 'nullable|string',
-            'link_type' => 'nullable|in:assureur,entreprise',
+            'link_type' => [
+                'nullable',
+                'in:assureur',
+                Rule::prohibitedIf(fn () => $request->input('type') === 'assureur' && $request->filled('link_type')),
+            ],
             'assureur_id' => ['nullable', 'required_if:link_type,assureur', Rule::exists('clients', 'id')->where('type', 'assureur')],
-            'entreprise_id' => ['nullable', 'required_if:link_type,entreprise', Rule::exists('clients', 'id')->where('type', 'entreprise')],
             'coverage_rate' => 'nullable|required_if:link_type,assureur|numeric|min:0|max:100',
+        ], [
+            'link_type.prohibited' => "Un assureur ne peut pas être rattaché à un contrat d'assurance.",
         ]);
 
         $validated['is_taxable'] = $request->boolean('is_taxable');
 
-        $client = Client::create($validated);
-
-        if ($request->input('link_type') === 'assureur' && $request->filled('assureur_id')) {
-            $client->insuranceContracts()->create([
-                'insurer_id' => $request->input('assureur_id'),
-                'coverage_rate' => $request->input('coverage_rate'),
-                'is_active' => true,
-            ]);
-        } elseif ($request->input('link_type') === 'entreprise' && $request->filled('entreprise_id')) {
-            Agent::create([
-                'client_id' => $request->input('entreprise_id'),
-                'name' => $client->name,
-                'phone' => $client->phone,
-            ]);
+        if ($validated['type'] !== 'entreprise') {
+            $validated['company_name'] = null;
+            $validated['company_nif'] = null;
+            $validated['company_rcs'] = null;
         }
+
+        DB::transaction(function () use ($request, $validated) {
+            $client = Client::create($validated);
+
+            if ($request->input('link_type') === 'assureur' && $request->filled('assureur_id')) {
+                $client->insuranceContracts()->create([
+                    'insurer_id' => $request->input('assureur_id'),
+                    'coverage_rate' => $request->input('coverage_rate'),
+                    'is_active' => true,
+                ]);
+            }
+        });
 
         return redirect()->route('clients.index')->with('success', 'Client créé avec succès.');
     }
@@ -297,8 +303,8 @@ class ClientController extends Controller
             'type' => 'required|in:assureur,entreprise,particulier',
             'recipient_type' => 'required|in:individual,business,government,foreign',
             'name' => 'required|string|max:255',
-            'email' => 'nullable|email|max:255',
-            'phone' => 'required|string|max:20',
+            'email' => 'required_unless:recipient_type,individual|nullable|email|max:255',
+            'phone' => 'required_unless:recipient_type,individual|nullable|string|max:20',
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
             'company_name' => 'nullable|string|max:255',
