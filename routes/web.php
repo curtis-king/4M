@@ -6,6 +6,7 @@ use App\Http\Controllers\CompanySettingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\GuideController;
 use App\Http\Controllers\InsurerController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
@@ -57,6 +58,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('/search', [SearchController::class, 'search'])->name('search');
+
+    // Guide d'utilisation intégré (accessible à tout utilisateur connecté)
+    Route::get('/guide', [GuideController::class, 'index'])->name('guide.index');
 
     // Clients
     Route::middleware('permission:view clients')->prefix('clients')->name('clients.')->group(function () {
