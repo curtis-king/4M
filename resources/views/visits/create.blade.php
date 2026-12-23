@@ -25,8 +25,9 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     @csrf
+                    <x-form-draft-banner class="lg:col-span-2" />
                 <div class="min-w-0 space-y-6">
                     @if ($errors->any())
                         <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
@@ -403,6 +404,54 @@
                     '{{ csrf_token() }}',
                     { collection: 'rows' }
                 ),
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientId: f.str(this.clientId),
+                            clientSearch: f.str(this.clientSearch),
+                            selectedContractId: f.str(this.selectedContractId),
+                            selectedAgentIds: (Array.isArray(this.selectedAgentIds) ? this.selectedAgentIds : []).map(String),
+                            rows: f.clone(this.rows || []),
+                            globalDiscount: f.num(this.globalDiscount, 0),
+                            isAlimentaire: !!this.isAlimentaire,
+                            status: f.str(this.status),
+                            paymentAmount: f.str(this.paymentAmount),
+                            paymentTouched: !!this.paymentTouched,
+                            paymentMethod: f.str(this.paymentMethod),
+                            fields: f.readAll(this.$el, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']),
+                        };
+                    },
+                    async apply(payload) {
+                        const f = window.formDraftFields;
+                        const rowTemplate = { service_id: '', service_search: '', designation_mode: 'service', description: '', quantity: '1', unit_price: '', discount_type: 'pourcentage', discount_value: '0', resultat_valeur: '', unite_mesure: '', valeur_limite: '', est_conforme: '' };
+                        const allowedStatus = ['planifiee', 'realisee', 'annulee', 'absent'];
+                        const allowedMethods = ['especes', 'mobile_money', 'carte', 'virement', 'cheque'];
+                        this.clientId = f.str(payload.clientId);
+                        this.clientSearch = f.str(payload.clientSearch);
+                        const desiredContract = f.str(payload.selectedContractId);
+                        const desiredAgents = Array.isArray(payload.selectedAgentIds) ? payload.selectedAgentIds.map(String) : [];
+                        this.rows = f.normalizeItems(payload.rows, rowTemplate);
+                        if (!this.rows.length) this.rows = [{ ...rowTemplate }];
+                        this.globalDiscount = f.num(payload.globalDiscount, 0);
+                        this.isAlimentaire = !!payload.isAlimentaire;
+                        this.status = allowedStatus.includes(payload.status) ? payload.status : 'realisee';
+                        this.paymentAmount = f.str(payload.paymentAmount);
+                        this.paymentTouched = !!payload.paymentTouched;
+                        this.paymentMethod = allowedMethods.includes(payload.paymentMethod) ? payload.paymentMethod : 'especes';
+                        this.agentSearch = '';
+                        f.writeAll(this.$el, payload.fields || {}, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']);
+                        if (this.clientId) {
+                            try { await this.loadClientData(); } catch (e) {}
+                        } else {
+                            this.contracts = [];
+                            this.agents = [];
+                        }
+                        this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
+                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id));
+                    },
+                }),
 
                 get coverage() {
                     return this.contracts.find(c => String(c.id) === String(this.selectedContractId)) || null;
@@ -564,11 +613,11 @@
                     this.selectedAgentIds = [];
                     this.selectedContractId = '';
                     if (!this.clientId) {
-                        this.coverage = null;
-                        return;
+                        this.coverageRate = 0;
+                        return Promise.resolve();
                     }
                     const requestedId = String(this.clientId);
-                    fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
+                    return fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
                         if (String(this.clientId) !== requestedId) return;
                         this.agents = d.client.agents || [];
                         const serverContracts = (d.client.insurance_contracts || [])
@@ -620,6 +669,7 @@
                             this.loadClientData();
                         }
                     });
+                    this.initAutoDraft();
                 }
             }
         }

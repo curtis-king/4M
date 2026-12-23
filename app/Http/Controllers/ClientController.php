@@ -9,6 +9,7 @@ use App\Models\InsuranceContract;
 use App\Models\Insurer;
 use App\Models\Visit;
 use App\Rules\NiuRule;
+use App\Services\FormDraftService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class ClientController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Client::withCount(['agents', 'invoices', 'insuranceContracts']);
@@ -47,7 +50,10 @@ class ClientController extends Controller
             ? $request->query('type')
             : null;
 
-        return view('clients.create', compact('assureurs', 'selectedType'));
+        $formKey = 'clients.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('clients.create', compact('assureurs', 'selectedType', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -100,7 +106,11 @@ class ClientController extends Controller
             }
         });
 
-        return redirect()->route('clients.index')->with('success', 'Client créé avec succès.');
+        $this->drafts->deleteFor($request->user(), 'clients.create');
+
+        return redirect()->route('clients.index')
+            ->with('success', 'Client créé avec succès.')
+            ->with('draft_cleared', 'clients.create');
     }
 
     /**
@@ -294,7 +304,10 @@ class ClientController extends Controller
 
     public function edit(Client $client)
     {
-        return view('clients.edit', compact('client'));
+        $formKey = 'clients.edit.'.$client->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('clients.edit', compact('client', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Client $client)
@@ -328,7 +341,11 @@ class ClientController extends Controller
 
         $client->update($validated);
 
-        return redirect()->route('clients.show', $client)->with('success', 'Client mis à jour.');
+        $this->drafts->deleteFor($request->user(), 'clients.edit.'.$client->id);
+
+        return redirect()->route('clients.show', $client)
+            ->with('success', 'Client mis à jour.')
+            ->with('draft_cleared', 'clients.edit.'.$client->id);
     }
 
     public function destroy(Client $client)

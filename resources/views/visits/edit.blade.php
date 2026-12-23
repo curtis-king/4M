@@ -30,8 +30,9 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <form method="POST" action="{{ route('visits.update', $visit) }}" x-data="visitForm()" class="p-6 space-y-6">
+                <form method="POST" action="{{ route('visits.update', $visit) }}" x-data="visitForm()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="p-6 space-y-6">
                     @csrf @method('PUT')
+                    <x-form-draft-banner />
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                             <label for="client_id" class="block text-sm font-medium text-gray-700">Patient ou client *</label>
@@ -287,6 +288,44 @@
                     '{{ csrf_token() }}',
                     { collection: 'rows' }
                 ),
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientId: f.str(this.clientId),
+                            clientSearch: f.str(this.clientSearch),
+                            selectedContractId: f.str(this.selectedContractId),
+                            selectedAgentIds: (Array.isArray(this.selectedAgentIds) ? this.selectedAgentIds : []).map(String),
+                            rows: f.clone(this.rows || []),
+                            globalDiscount: f.num(this.globalDiscount, 0),
+                            isAlimentaire: !!this.isAlimentaire,
+                            fields: f.readAll(this.$el, ['beneficiary_name', 'objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']),
+                        };
+                    },
+                    async apply(payload) {
+                        const f = window.formDraftFields;
+                        const rowTemplate = { service_id: '', service_search: '', designation_mode: 'service', description: '', quantity: '1', unit_price: '', discount_type: 'pourcentage', discount_value: '0', resultat_valeur: '', unite_mesure: '', valeur_limite: '', est_conforme: '' };
+                        this.clientId = f.str(payload.clientId);
+                        this.clientSearch = f.str(payload.clientSearch);
+                        const desiredContract = f.str(payload.selectedContractId);
+                        const desiredAgents = Array.isArray(payload.selectedAgentIds) ? payload.selectedAgentIds.map(String) : [];
+                        this.rows = f.normalizeItems(payload.rows, rowTemplate);
+                        if (!this.rows.length) this.rows = [{ ...rowTemplate }];
+                        this.globalDiscount = f.num(payload.globalDiscount, 0);
+                        this.isAlimentaire = !!payload.isAlimentaire;
+                        this.agentSearch = '';
+                        f.writeAll(this.$el, payload.fields || {}, ['beneficiary_name', 'objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']);
+                        if (this.clientId) {
+                            try { await this.loadClientData(); } catch (e) {}
+                        } else {
+                            this.contracts = [];
+                            this.agents = [];
+                        }
+                        this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
+                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id));
+                    },
+                }),
 
                 get coverage() {
                     return this.contracts.find(c => String(c.id) === String(this.selectedContractId)) || null;
@@ -414,9 +453,11 @@
                     this.selectedAgentIds = [];
                     if (!this.clientId) {
                         this.coverageRate = 0;
-                        return;
+                        return Promise.resolve();
                     }
-                    fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
+                    const requestedId = String(this.clientId);
+                    return fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
+                        if (String(this.clientId) !== requestedId) return;
                         this.agents = d.client.agents || [];
                         const activeContracts = (d.client.insurance_contracts || []).filter(c => c.is_active);
                         this.contracts = activeContracts.map(c => ({
@@ -450,6 +491,7 @@
                             this.loadClientData();
                         }
                     });
+                    this.initAutoDraft();
                 }
             }
         }

@@ -53,8 +53,9 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <form method="POST" action="{{ route('visits.grouped.store') }}" x-data="groupedVisitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" class="p-6 space-y-6">
+                <form method="POST" action="{{ route('visits.grouped.store') }}" x-data="groupedVisitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="p-6 space-y-6">
                     @csrf
+                    <x-form-draft-banner />
 
                     @if ($errors->any())
                         <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3">
@@ -588,6 +589,93 @@
                 serviceOptions: serviceOptions,
                 clientsApiUrl: clientsApiUrl,
                 agentsApiUrl: agentsApiUrl,
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientId: f.str(this.clientId),
+                            clientSearch: f.str(this.clientSearch),
+                            selectedContractId: f.str(this.selectedContractId),
+                            defaultDate: f.str(this.defaultDate),
+                            entries: (Array.isArray(this.entries) ? this.entries : []).map(entry => ({
+                                agentMode: f.str(entry.agentMode),
+                                beneficiary_name: f.str(entry.beneficiary_name),
+                                visit_date: f.str(entry.visit_date),
+                                status: f.str(entry.status),
+                                objet: f.str(entry.objet),
+                                notes: f.str(entry.notes),
+                                discount_value: f.str(entry.discount_value),
+                                patient_paid: f.str(entry.patient_paid),
+                                is_alimentaire: !!entry.is_alimentaire,
+                                produit_alimentaire: f.str(entry.produit_alimentaire),
+                                numero_lot: f.str(entry.numero_lot),
+                                origine_produit: f.str(entry.origine_produit),
+                                date_prelevement: f.str(entry.date_prelevement),
+                                type_controle: f.str(entry.type_controle),
+                                statut_resultat: f.str(entry.statut_resultat),
+                                exam_items: (Array.isArray(entry.exam_items) ? entry.exam_items : []).map(row => ({
+                                    service_id: f.str(row.service_id),
+                                    service_search: f.str(row.service_search),
+                                    designation_mode: f.str(row.designation_mode || 'service'),
+                                    description: f.str(row.description),
+                                    quantity: f.str(row.quantity ?? '1'),
+                                    unit_price: f.str(row.unit_price),
+                                    discount_type: f.str(row.discount_type || 'pourcentage'),
+                                    discount_value: f.str(row.discount_value ?? '0'),
+                                })),
+                            })),
+                        };
+                    },
+                    async apply(payload) {
+                        const f = window.formDraftFields;
+                        const rowTemplate = { service_id: '', service_search: '', designation_mode: 'service', description: '', quantity: '1', unit_price: '', discount_type: 'pourcentage', discount_value: '0' };
+                        const allowedStatus = ['realisee', 'planifiee', 'annulee', 'absent'];
+                        this.clientId = f.str(payload.clientId);
+                        const clientOption = this.clients.find(c => String(c.id) === String(this.clientId));
+                        this.clientSearch = f.str(payload.clientSearch) || (clientOption ? clientOption.name : '');
+                        this.selectedContractId = f.str(payload.selectedContractId);
+                        this.defaultDate = f.str(payload.defaultDate) || defaultDate;
+                        const rawEntries = Array.isArray(payload.entries) ? payload.entries : [];
+                        const mapped = rawEntries.filter(f.isPlainObject).map(entry => {
+                            const raw = {
+                                agent_id: entry.agentMode === 'free' ? '' : f.str(entry.agentMode),
+                                beneficiary_name: f.str(entry.beneficiary_name),
+                                visit_date: f.str(entry.visit_date) || this.defaultDate,
+                                status: allowedStatus.includes(entry.status) ? entry.status : 'realisee',
+                                objet: f.str(entry.objet),
+                                notes: f.str(entry.notes),
+                                discount_value: f.str(entry.discount_value ?? '0'),
+                                patient_paid: f.str(entry.patient_paid ?? '0'),
+                                produit_alimentaire: f.str(entry.produit_alimentaire),
+                                numero_lot: f.str(entry.numero_lot),
+                                origine_produit: f.str(entry.origine_produit),
+                                date_prelevement: f.str(entry.date_prelevement),
+                                type_controle: f.str(entry.type_controle),
+                                statut_resultat: f.str(entry.statut_resultat),
+                                exam_items: f.normalizeItems(entry.exam_items, rowTemplate),
+                            };
+                            const normalized = normalizeEntry(raw);
+                            if (entry.agentMode === 'free') normalized.agentMode = 'free';
+                            if (typeof entry.is_alimentaire === 'boolean') normalized.is_alimentaire = entry.is_alimentaire;
+                            return normalized;
+                        });
+                        this.entries = mapped.length ? mapped : [this.makeEntry()];
+                        if (this.clientId) {
+                            try { await this.loadClientData(); } catch (e) {}
+                        } else {
+                            this.contracts = [];
+                            this.companyAgents = [];
+                        }
+                        const desiredContract = f.str(payload.selectedContractId);
+                        this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
+                        this.entries.forEach(entry => {
+                            if (entry.agentMode && entry.agentMode !== 'free' && !this.companyAgents.some(a => String(a.id) === String(entry.agentMode))) {
+                                entry.agentMode = '';
+                            }
+                        });
+                    },
+                }),
 
                 get filteredClients() {
                     const q = (this.clientSearch || '').toLowerCase().trim();
@@ -868,10 +956,10 @@
                     if (!requestedId) {
                         this.contracts = [];
                         this.companyAgents = [];
-                        return;
+                        return Promise.resolve();
                     }
                     const url = this.clientsApiUrl.replace('__ID__', encodeURIComponent(requestedId));
-                    fetch(url, { headers: { Accept: 'application/json' } })
+                    return fetch(url, { headers: { Accept: 'application/json' } })
                         .then(r => {
                             if (!r.ok) throw new Error('load');
                             return r.json();
@@ -917,6 +1005,7 @@
                             this.entries = [this.makeEntry()];
                         }
                     });
+                    this.initAutoDraft();
                 },
             };
         }

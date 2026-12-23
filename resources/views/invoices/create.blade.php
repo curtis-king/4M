@@ -26,8 +26,9 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('invoices.store') }}" x-data="invoiceForm()" class="space-y-6">
+            <form method="POST" action="{{ route('invoices.store') }}" x-data="invoiceForm()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-6">
                 @csrf
+                <x-form-draft-banner />
 
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <div class="flex items-center justify-between mb-4">
@@ -408,6 +409,61 @@
                 discount_type: '{{ old('discount_type', 'aucun') }}',
                 discount_value: {{ old('discount_value', 0) }},
                 tax_rate: {{ old('tax_rate', 18) }},
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            selectedClientId: f.str(this.selectedClientId),
+                            clientSearch: f.str(this.clientSearch),
+                            isWalkIn: !!this.isWalkIn,
+                            walkInName: f.str(this.walkInName),
+                            invoiceType: f.str(this.invoiceType),
+                            selectedContractId: f.str(this.selectedContractId),
+                            catFilter: f.str(this.catFilter),
+                            items: f.clone(this.items || []),
+                            discount_type: f.str(this.discount_type),
+                            discount_value: f.num(this.discount_value, 0),
+                            tax_rate: f.num(this.tax_rate, 0),
+                            fields: f.readAll(this.$el, ['agent_id', 'recipient_type', 'date', 'due_date', 'currency', 'payment_status', 'subject', 'sample_nature', 'company_site', 'pec_number', 'notes']),
+                        };
+                    },
+                    async apply(payload) {
+                        const f = window.formDraftFields;
+                        const itemTemplate = { service_id: '', service_search: '', designation_mode: 'service', item_type: 'service', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0, source_visit_id: undefined };
+                        this.selectedClientId = f.str(payload.selectedClientId);
+                        const client = this.clients.find(c => String(c.id) === String(this.selectedClientId));
+                        this.clientSearch = f.str(payload.clientSearch) || (client ? client.name : '');
+                        this.isWalkIn = !!payload.isWalkIn;
+                        this.walkInName = f.str(payload.walkInName);
+                        this.invoiceType = ['standard', 'controle_alimentaire'].includes(payload.invoiceType) ? payload.invoiceType : 'standard';
+                        this.catFilter = ['tous', 'medical', 'alimentaire'].includes(payload.catFilter) ? payload.catFilter : 'tous';
+                        this.items = f.normalizeItems(payload.items, itemTemplate);
+                        if (!this.items.length) this.items = [{ ...itemTemplate, source_visit_id: undefined }];
+                        this.items.forEach((item, index) => {
+                            if (!['analyse', 'consultation', 'prelevement', 'frais'].includes(item.type)) item.type = 'analyse';
+                            if (!['aucun', 'pourcentage', 'montant'].includes(item.discount_type)) item.discount_type = 'aucun';
+                            if (!['service', 'libre'].includes(item.designation_mode)) item.designation_mode = item.service_id ? 'service' : 'libre';
+                            this.calcLine(index);
+                        });
+                        this.discount_type = ['aucun', 'pourcentage', 'montant'].includes(payload.discount_type) ? payload.discount_type : 'aucun';
+                        this.discount_value = f.num(payload.discount_value, 0);
+                        this.tax_rate = f.num(payload.tax_rate, 18);
+                        const fieldsData = payload.fields || {};
+                        f.writeAll(this.$el, fieldsData, ['recipient_type', 'date', 'due_date', 'currency', 'payment_status', 'subject', 'sample_nature', 'company_site', 'pec_number', 'notes']);
+                        const desiredContract = f.str(payload.selectedContractId);
+                        if (this.selectedClientId) {
+                            try { await this.loadClientData(); } catch (e) {}
+                        } else {
+                            this.agents = [];
+                            this.contracts = [];
+                        }
+                        this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
+                        await this.$nextTick();
+                        const desiredAgent = f.str(fieldsData.agent_id);
+                        f.write(this.$el, 'agent_id', desiredAgent && f.hasOption(this.$el, 'agent_id', desiredAgent) ? desiredAgent : '');
+                    },
+                }),
 
                 get selectedContract() {
                     return this.contracts.find(c => c.id == this.selectedContractId) || null;
@@ -509,15 +565,18 @@
                     item.net_amount = lineTotal - discount;
                 },
                 loadClientData() {
-                    if (!this.selectedClientId) { this.agents = []; this.contracts = []; this.selectedContractId = ''; return; }
-                    fetch(`/invoices/api/client/${this.selectedClientId}`)
+                    if (!this.selectedClientId) { this.agents = []; this.contracts = []; this.selectedContractId = ''; return Promise.resolve(); }
+                    const requestedId = String(this.selectedClientId);
+                    return fetch(`/invoices/api/client/${this.selectedClientId}`)
                         .then(r => { if (!r.ok) throw new Error('Client introuvable'); return r.json(); })
                         .then(data => {
+                            if (String(this.selectedClientId) !== requestedId) return;
                             this.agents = data.client.agents || [];
                             this.contracts = data.client.insurance_contracts || [];
-                            this.selectedContractId = data.active_contract ? data.active_contract.id : '';
+                            this.selectedContractId = data.active_contract ? String(data.active_contract.id) : '';
                         })
                         .catch(() => {
+                            if (String(this.selectedClientId) !== requestedId) return;
                             this.selectedClientId = '';
                             this.clientSearch = '';
                             this.agents = [];
@@ -537,6 +596,7 @@
                     }));
                     this.initServicePicker();
                     if (this.selectedClientId) this.loadClientData();
+                    this.initAutoDraft();
                 }
             }
         }

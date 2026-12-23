@@ -18,8 +18,9 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('clients.update', $client) }}" x-data="clientForm()" class="space-y-5">
+            <form method="POST" action="{{ route('clients.update', $client) }}" x-data="clientForm()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-5">
                 @csrf @method('PUT')
+                <x-form-draft-banner />
                 <input type="hidden" name="type" x-model="clientType">
 
                 <div class="bg-white shadow-card rounded-2xl p-6">
@@ -175,6 +176,29 @@
             return {
                 clientType: '{{ old('type', $client->type) }}',
                 recipientType: '{{ old('recipient_type', $client->recipient_type ?? 'individual') }}',
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientType: f.str(this.clientType),
+                            recipientType: f.str(this.recipientType),
+                            fields: f.readAll(this.$el, ['name', 'phone', 'email', 'city', 'address', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'contact_name', 'contact_phone', 'notes']),
+                        };
+                    },
+                    apply(payload) {
+                        const f = window.formDraftFields;
+                        const types = ['particulier', 'entreprise', 'assureur'];
+                        const recipients = ['individual', 'business', 'government', 'foreign'];
+                        this.clientType = types.includes(payload.clientType) ? payload.clientType : 'particulier';
+                        this.recipientType = recipients.includes(payload.recipientType) ? payload.recipientType : 'individual';
+                        f.writeAll(this.$el, payload.fields || {}, ['name', 'phone', 'email', 'city', 'address', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'contact_name', 'contact_phone', 'notes']);
+                    },
+                }),
+
+                init() {
+                    this.initAutoDraft();
+                },
 
                 requiresContact() {
                     return ['business', 'government', 'foreign'].includes(this.recipientType);
