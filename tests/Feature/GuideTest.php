@@ -32,7 +32,11 @@ class GuideTest extends TestCase
             ->assertSee('id="sfec"', false)
             ->assertSee('id="administration"', false)
             ->assertSee('img/guide/02-tableau-de-bord.png')
-            ->assertSee('img/guide/24-facture-periodique.png');
+            ->assertSee('img/guide/24-facture-periodique.png')
+            ->assertSee('guide-signature-top', false)
+            ->assertSee('guide-signature-end', false)
+            ->assertSee('https://topinfocongo.com/', false)
+            ->assertSee('TOP INFO');
 
         $this->actingAs($user)
             ->get(route('dashboard'))
