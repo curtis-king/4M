@@ -65,6 +65,9 @@
         .guide-mini { border: 1px solid var(--g-border); border-radius: .75rem; padding: .9rem 1rem; background: #FCFDFC; }
         .guide-mini h5 { margin: 0 0 .3rem; font-size: .84rem; font-weight: 700; color: var(--g-ink); }
         .guide-mini p { margin: 0; font-size: .8rem; }
+        .guide-signature { display: flex; }
+        .guide-signature-top { justify-content: flex-end; margin-bottom: .75rem; }
+        .guide-signature-end { justify-content: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--g-border); }
         @media print {
             .guide-toc, .guide-print-hide { display: none !important; }
             .guide-shell { display: block; }
@@ -75,6 +78,9 @@
 
     <div class="py-6 guide-page">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <div class="guide-signature guide-signature-top">
+                <x-site-signature />
+            </div>
             <div class="guide-intro">
                 <h3>Bienvenue dans votre espace 4M Santé</h3>
                 <p>
@@ -650,6 +656,10 @@
                         </div>
                     </section>
                 </div>
+            </div>
+
+            <div class="guide-signature guide-signature-end">
+                <x-site-signature />
             </div>
         </div>
     </div>
