@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Services\FormDraftService;
 use App\Services\SfecException;
 use App\Services\SfecService;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Invoice::with(['client', 'agent', 'insuranceContract.insurer']);
@@ -119,7 +122,10 @@ class InvoiceController extends Controller
             $selectedClient = Client::with(['insuranceContracts.insurer', 'agents', 'sites'])->find($request->client_id);
         }
 
-        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'selectedVisit', 'prefillItems'));
+        $formKey = 'invoices.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'selectedVisit', 'prefillItems', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -194,7 +200,11 @@ class InvoiceController extends Controller
 
         $invoice->recalculate();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', 'Facture créée avec succès.');
+        $this->drafts->deleteFor($request->user(), 'invoices.create');
+
+        return redirect()->route('invoices.show', $invoice)
+            ->with('success', 'Facture créée avec succès.')
+            ->with('draft_cleared', 'invoices.create');
     }
 
     public function show(Invoice $invoice)
@@ -224,7 +234,10 @@ class InvoiceController extends Controller
         $serviceOptions = $this->servicePayload($services);
         $selectedClient = $invoice->client?->load(['insuranceContracts.insurer', 'agents', 'sites']);
 
-        return view('invoices.edit', compact('invoice', 'clients', 'services', 'serviceOptions', 'selectedClient'));
+        $formKey = 'invoices.edit.'.$invoice->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('invoices.edit', compact('invoice', 'clients', 'services', 'serviceOptions', 'selectedClient', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Invoice $invoice)
@@ -310,7 +323,11 @@ class InvoiceController extends Controller
 
         $invoice->recalculate();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', 'Facture mise à jour.');
+        $this->drafts->deleteFor($request->user(), 'invoices.edit.'.$invoice->id);
+
+        return redirect()->route('invoices.show', $invoice)
+            ->with('success', 'Facture mise à jour.')
+            ->with('draft_cleared', 'invoices.edit.'.$invoice->id);
     }
 
     public function destroy(Invoice $invoice)

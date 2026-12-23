@@ -6,6 +6,7 @@ use App\Http\Controllers\CompanySettingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\FormDraftController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\InsurerController;
 use App\Http\Controllers\InvoiceController;
@@ -61,6 +62,16 @@ Route::middleware('auth')->group(function () {
 
     // Guide d'utilisation intégré (accessible à tout utilisateur connecté)
     Route::get('/guide', [GuideController::class, 'index'])->name('guide.index');
+
+    // Brouillons de formulaires (saisie en cours, conservée 7 jours)
+    Route::middleware('throttle:120,1')->prefix('form-drafts')->name('form-drafts.')->group(function () {
+        Route::get('/{formKey}', [FormDraftController::class, 'show'])
+            ->where('formKey', '[A-Za-z0-9._-]+')->name('show');
+        Route::put('/{formKey}', [FormDraftController::class, 'update'])
+            ->where('formKey', '[A-Za-z0-9._-]+')->name('update');
+        Route::delete('/{formKey}', [FormDraftController::class, 'destroy'])
+            ->where('formKey', '[A-Za-z0-9._-]+')->name('destroy');
+    });
 
     // Clients
     Route::middleware('permission:view clients')->prefix('clients')->name('clients.')->group(function () {

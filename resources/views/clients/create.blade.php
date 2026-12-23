@@ -43,8 +43,9 @@
             @endif
 
             <form method="POST" action="{{ route('clients.store') }}" x-data="clientForm()"
-                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true" class="space-y-5">
+                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-5">
                 @csrf
+                <x-form-draft-banner />
 
                 {{-- 1. Type de client --}}
                 <section class="bg-white shadow-card rounded-2xl p-6">
@@ -407,6 +408,35 @@
                 showFiscal: @js($showFiscalByDefault),
                 focusedType: '',
                 submitting: false,
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientType: f.str(this.clientType),
+                            recipientType: f.str(this.recipientType),
+                            covered: !!this.covered,
+                            showFiscal: !!this.showFiscal,
+                            fields: f.readAll(this.$el, ['name', 'phone', 'email', 'city', 'address', 'contact_name', 'contact_phone', 'assureur_id', 'coverage_rate', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'notes']),
+                        };
+                    },
+                    apply(payload) {
+                        const f = window.formDraftFields;
+                        const types = ['particulier', 'entreprise', 'assureur'];
+                        const recipients = ['individual', 'business', 'government', 'foreign'];
+                        this.clientType = types.includes(payload.clientType) ? payload.clientType : 'particulier';
+                        this.recipientType = recipients.includes(payload.recipientType)
+                            ? payload.recipientType
+                            : (['entreprise', 'assureur'].includes(this.clientType) ? 'business' : 'individual');
+                        this.covered = !!payload.covered;
+                        this.showFiscal = !!payload.showFiscal;
+                        f.writeAll(this.$el, payload.fields || {}, ['name', 'phone', 'email', 'city', 'address', 'contact_name', 'contact_phone', 'assureur_id', 'coverage_rate', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'notes']);
+                    },
+                }),
+
+                init() {
+                    this.initAutoDraft();
+                },
 
                 onTypeChange() {
                     if (this.clientType === 'assureur') {

@@ -1,0 +1,5 @@
+data-draft-key="{{ $formKey }}"
+data-draft-user="{{ auth()->id() }}"
+data-draft-server="{{ $draftMeta ? '1' : '0' }}"
+data-draft-saved-at="{{ $draftMeta['saved_at'] ?? '' }}"
+data-draft-suppress="{{ $errors->any() ? '1' : '0' }}"
