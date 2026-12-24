@@ -253,6 +253,7 @@ class Navigation
             'visits.grouped.create' => 'Nouvelle visite de groupe',
             'visits.batch.show' => 'Visite de groupe',
             'invoices.statement.create' => 'Facture assureur / entreprise',
+            'invoices.report.index' => 'Relevé détaillé',
             'assureurs.assures' => 'Fiche assureur',
             'assureurs.index' => 'Assureurs',
             'settings.appearance.edit' => 'Apparence et menu',

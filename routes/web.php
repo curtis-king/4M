@@ -22,6 +22,7 @@ use App\Http\Controllers\StatementController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VisitController;
 use App\Http\Controllers\VisitInvoiceController;
+use App\Http\Controllers\VisitReportController;
 use Illuminate\Support\Facades\Route;
 
 // Outil interne : la racine mène à la connexion, ou au tableau du jour si l'on est connecté.
@@ -149,6 +150,12 @@ Route::middleware('auth')->group(function () {
             Route::get('/statement/create', [StatementController::class, 'create'])->name('statement.create');
             Route::get('/statement/options', [StatementController::class, 'options'])->name('statement.options');
             Route::post('/statement', [StatementController::class, 'store'])->name('statement.store');
+        });
+
+        // Relevé détaillé des visites (déclaré avant le wildcard {invoice})
+        Route::middleware('permission:print invoice')->group(function () {
+            Route::get('/releve', [VisitReportController::class, 'index'])->name('report.index');
+            Route::get('/releve/print', [VisitReportController::class, 'print'])->name('report.print');
         });
 
         Route::get('/', [InvoiceController::class, 'index'])->name('index');

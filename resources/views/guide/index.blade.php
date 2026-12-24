@@ -349,8 +349,15 @@
                             <li>Si des visites réalisées n'ont pas encore de facture de visite, le bandeau vous le signale : facturez-les d'abord.</li>
                             <li>Sur la ligne du destinataire, cliquez sur <strong>Préparer la facture</strong>.</li>
                             <li>Vérifiez le destinataire et la période (Du / Au), cochez les factures de visite à inclure, ajustez la remise éventuelle et les informations de mission.</li>
+                            <li>Pour ne facturer qu'une partie des visites, choisissez des entreprises, des assurés ou des employés dans les filtres. Seules les visites <strong>affichées et cochées</strong> sont facturées.</li>
+                            <li>Choisissez le regroupement : une seule facture, ou une par entreprise ou par assuré. Toutes restent adressées au même destinataire.</li>
                             <li>Validez : la facture périodique est créée en brouillon, numérotée et imprimable.</li>
                         </ol>
+                        <p>
+                            <strong>Relevé détaillé</strong> (bouton de la page Factures ou d'une fiche client) : imprime les visites d'un destinataire,
+                            <strong>déjà facturées ou non</strong>, par entreprise, assuré ou employé et période. C'est un document d'information :
+                            il n'est pas une facture et ne change aucun solde.
+                        </p>
                         <div class="guide-note guide-note-warn">
                             <strong>Règles à respecter :</strong> une facture de visite ne peut être incluse que dans <strong>une seule facture périodique active</strong>.
                             Les factures périodiques ne se modifient pas manuellement : supprimez-les ou annulez-les pour libérer les factures de visite.

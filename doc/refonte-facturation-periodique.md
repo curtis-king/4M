@@ -1207,3 +1207,20 @@ Remplace les « Conséquences appliquées » ci-dessus. Règles détaillées :
 - La création rapide suit le même réglage : le téléphone d'un particulier n'est
   plus exigé, l'e-mail d'une entreprise ou d'un assureur l'est.
 - L'import n'enregistre plus « - » à la place d'un téléphone vide.
+
+## 17. Facturation flexible et relevé détaillé (24/12/2026)
+
+Règles détaillées : `doc/facturation-flexible.md`. Les calculs du § 14 sont inchangés.
+
+- L'assistant filtre les factures de visite par entreprise et par assuré ou employé.
+  Seules les factures cochées **et affichées** sont facturées.
+- `StatementService::createPeriodicBatch()` crée une seule facture (par défaut), ou
+  une par entreprise ou par assuré, toutes adressées au même destinataire. Tout ou
+  rien : si une facture échoue, aucune n'est créée.
+- Une facture de visite annulée n'est plus éligible à une facture périodique.
+- Une facture périodique annulée ne peut pas être rétablie si une de ses visites a
+  été reprise dans une autre facture périodique active.
+- Le **relevé détaillé** (`VisitReportService`) imprime les visites facturées ou non.
+  Il est en lecture seule et n'a aucune valeur de facture.
+
+Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.

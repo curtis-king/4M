@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Insurer;
+use App\Models\Invoice;
 use App\Models\Visit;
 use App\Services\StatementService;
 use Carbon\Carbon;
@@ -11,9 +12,7 @@ use Illuminate\Http\Request;
 
 class StatementController extends Controller
 {
-    public function __construct(private StatementService $service)
-    {
-    }
+    public function __construct(private StatementService $service) {}
 
     /**
      * Écran « À facturer » : ce qui reste à facturer aux assureurs et aux
@@ -81,7 +80,7 @@ class StatementController extends Controller
                 'statementItems',
             ])->find($request->integer('visit_id'));
 
-            if (!$visit) {
+            if (! $visit) {
                 return redirect()->route('visits.index')
                     ->with('error', 'Prestation introuvable.');
             }
@@ -98,7 +97,7 @@ class StatementController extends Controller
                     ->with('error', 'Cette facture de visite est déjà incluse dans une facture périodique active.');
             }
 
-            if (!$visitInvoice && $visit->billingItems()->exists()) {
+            if (! $visitInvoice && $visit->billingItems()->exists()) {
                 return redirect()->route('visits.show', $visit)
                     ->with('error', 'Cette prestation est déjà facturée dans un document historique.');
             }
@@ -127,7 +126,14 @@ class StatementController extends Controller
 
         $entrepriseSites = Client::with('sites')->where('type', 'entreprise')->has('sites')->orderBy('name')->get(['id', 'name']);
 
+        // Factures créées à l'instant par une génération séparée.
+        $generatedInvoices = Invoice::with('periodicItems.visitInvoice.client', 'items')
+            ->whereKey((array) session('generated_invoice_ids', []))
+            ->orderBy('id')
+            ->get();
+
         return view('invoices.statement-create', compact(
+            'generatedInvoices',
             'clients',
             'insurers',
             'insurerDiscounts',
@@ -154,10 +160,10 @@ class StatementController extends Controller
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
 
-        if (!empty($validated['recipient_id'])) {
+        if (! empty($validated['recipient_id'])) {
             $recipient = Client::findOrFail($validated['recipient_id']);
 
-            if (!empty($validated['start_date']) && !empty($validated['end_date'])) {
+            if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
                 $start = $validated['start_date'];
                 $end = $validated['end_date'];
             } else {
@@ -173,7 +179,7 @@ class StatementController extends Controller
 
         $companyId = $validated['company_id'] ?? null;
         if ($companyId !== null && $companyId !== 'all') {
-            if (!is_numeric($companyId) || !Client::whereKey((int) $companyId)->exists()) {
+            if (! is_numeric($companyId) || ! Client::whereKey((int) $companyId)->exists()) {
                 return response()->json(['message' => 'Société invalide.'], 422);
             }
             $companyId = (int) $companyId;
@@ -198,6 +204,7 @@ class StatementController extends Controller
             'visit_invoice_ids.*' => 'integer',
             'discount_value' => 'nullable|numeric|min:0',
             'period_type' => 'nullable|string|max:20',
+            'group_by' => 'nullable|in:none,company,beneficiary',
             'subject' => 'nullable|string|max:255',
             'sample_nature' => 'nullable|string|max:255',
             'company_site' => 'nullable|string|max:255',
@@ -216,33 +223,45 @@ class StatementController extends Controller
         ];
 
         try {
-            if (!empty($validated['recipient_id'])) {
+            if (! empty($validated['recipient_id'])) {
                 $recipient = Client::findOrFail($validated['recipient_id']);
-                $invoice = $this->service->createPeriodic(
+                $invoices = $this->service->createPeriodicBatch(
                     $recipient,
                     $validated['visit_invoice_ids'] ?? [],
                     $validated['start_date'],
                     $validated['end_date'],
                     $discountValue,
                     $mission,
-                    $validated['period_type'] ?? null
+                    $validated['period_type'] ?? null,
+                    $validated['group_by'] ?? 'none'
                 );
             } else {
                 $insurer = Insurer::findOrFail($validated['insurer_id']);
-                $invoice = $this->service->create(
+                $invoices = [$this->service->create(
                     $insurer,
                     $validated['visit_ids'] ?? [],
                     $validated['month'] ?? null,
                     $discountValue,
                     $mission
-                );
+                )];
             }
         } catch (\InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }
 
+        if (count($invoices) > 1) {
+            return redirect()
+                ->route('invoices.statement.create', [
+                    'recipient_id' => $validated['recipient_id'],
+                    'start_date' => $validated['start_date'],
+                    'end_date' => $validated['end_date'],
+                ])
+                ->with('success', count($invoices).' factures périodiques générées avec succès.')
+                ->with('generated_invoice_ids', array_map(fn (Invoice $invoice) => $invoice->id, $invoices));
+        }
+
         return redirect()
-            ->route('invoices.show', $invoice)
+            ->route('invoices.show', $invoices[0])
             ->with('success', 'Facture périodique générée avec succès.');
     }
 }

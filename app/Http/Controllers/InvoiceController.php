@@ -50,9 +50,9 @@ class InvoiceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('number', 'like', "%{$search}%")
-                  ->orWhere('voucher_number', 'like', "%{$search}%")
-                  ->orWhere('pec_number', 'like', "%{$search}%")
-                  ->orWhereHas('client', fn($cq) => $cq->where('name', 'like', "%{$search}%"));
+                    ->orWhere('voucher_number', 'like', "%{$search}%")
+                    ->orWhere('pec_number', 'like', "%{$search}%")
+                    ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -336,7 +336,7 @@ class InvoiceController extends Controller
             return redirect()->route('invoices.index')->with('error', 'Une facture certifiée SFEC ne peut pas être supprimée.');
         }
 
-        if (!in_array($invoice->status, ['brouillon', 'annulee'])) {
+        if (! in_array($invoice->status, ['brouillon', 'annulee'])) {
             return redirect()->route('invoices.index')->with('error', 'Facture non supprimable.');
         }
 
@@ -356,7 +356,7 @@ class InvoiceController extends Controller
             'payment_status' => 'nullable|in:a_credit,acompte,payee',
         ]);
 
-        if (!$request->filled('status') && !$request->filled('payment_status')) {
+        if (! $request->filled('status') && ! $request->filled('payment_status')) {
             return back()->with('error', 'Aucun statut à mettre à jour.');
         }
 
@@ -376,8 +376,15 @@ class InvoiceController extends Controller
                 default => [],
             };
 
-            if (!in_array($request->status, $allowed, true)) {
+            if (! in_array($request->status, $allowed, true)) {
                 return back()->with('error', 'Transition de statut non autorisée.');
+            }
+
+            // Une facture périodique annulée a libéré ses visites : la rétablir
+            // après leur refacturation les compterait deux fois.
+            if ($invoice->status === 'annulee' && $request->status !== 'annulee'
+                && $invoice->includedVisitInvoices()->whereHas('periodicInclusion')->exists()) {
+                return back()->with('error', 'Impossible de rétablir cette facture : certaines de ses visites ont été reprises dans une autre facture périodique.');
             }
 
             $updates['status'] = $request->status;
@@ -391,6 +398,7 @@ class InvoiceController extends Controller
 
         return back()->with('success', 'Statut mis à jour.');
     }
+
     public function print(Request $request, Invoice $invoice)
     {
         $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
@@ -468,7 +476,7 @@ class InvoiceController extends Controller
             return;
         }
 
-        if (!$clientId) {
+        if (! $clientId) {
             throw ValidationException::withMessages([
                 'items' => 'Une facture sans client ne peut pas être liée à une prestation.',
             ]);
