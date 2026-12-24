@@ -131,7 +131,7 @@
                                             </div>
                                             <label class="flex items-start gap-2 text-sm text-ink-600" x-show="pages[item.route].conditional">
                                                 <input type="checkbox" x-model="item.always" class="rounded border-gray-300 text-brand-600">
-                                                <span>Toujours afficher. Sinon, cette entrée est réservée aux utilisateurs qui n'ont pas accès à « Patients &amp; clients », où les assureurs sont déjà un onglet.</span>
+                                                <span>Toujours afficher. Sinon, cette entrée est réservée aux administrateurs et aux utilisateurs qui n'ont pas accès à « Patients &amp; clients », où les assureurs sont déjà un onglet.</span>
                                             </label>
                                         </div>
                                     </li>
