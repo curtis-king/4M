@@ -108,13 +108,14 @@
                         <li><a href="#visites"><span>4</span> Visites et prestations</a></li>
                         <li><a href="#factures"><span>5</span> Factures</a></li>
                         <li><a href="#periodiques"><span>6</span> Factures périodiques</a></li>
-                        <li><a href="#sfec"><span>7</span> Certification SFEC</a></li>
-                        <li><a href="#encaissements"><span>8</span> Encaissements &amp; caisse</a></li>
-                        <li><a href="#devis"><span>9</span> Devis</a></li>
-                        <li><a href="#laboratoire"><span>10</span> Catalogue &amp; réactifs</a></li>
-                        <li><a href="#comptabilite"><span>11</span> Comptabilité</a></li>
-                        <li><a href="#administration"><span>12</span> Administration</a></li>
-                        <li><a href="#memo"><span>13</span> Aide-mémoire</a></li>
+                        <li><a href="#comprendre-sfec"><span>7</span> Comprendre la facturation SFEC</a></li>
+                        <li><a href="#sfec"><span>8</span> Certifier une facture</a></li>
+                        <li><a href="#encaissements"><span>9</span> Encaissements &amp; caisse</a></li>
+                        <li><a href="#devis"><span>10</span> Devis</a></li>
+                        <li><a href="#laboratoire"><span>11</span> Catalogue &amp; réactifs</a></li>
+                        <li><a href="#comptabilite"><span>12</span> Comptabilité</a></li>
+                        <li><a href="#administration"><span>13</span> Administration</a></li>
+                        <li><a href="#memo"><span>14</span> Aide-mémoire</a></li>
                     </ol>
                 </aside>
 
@@ -131,7 +132,7 @@
                         </ol>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/01-connexion.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/01-connexion.png') }}" alt="Écran de connexion à l'application 4M Santé" loading="lazy">
+                                <img src="{{ asset('img/guide/01-connexion.png') }}" alt="Écran de connexion à l'application 4M Santé" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Écran de connexion.</strong> Saisissez votre e-mail et votre mot de passe pour accéder à votre tableau de bord.</figcaption>
                         </figure>
@@ -151,9 +152,13 @@
                             <li><strong>Menu utilisateur :</strong> accède à <strong>Mon profil</strong> et à <strong>Se déconnecter</strong>.</li>
                             <li><strong>Replier le menu :</strong> le bouton en bas du menu réduit la barre latérale aux icônes pour gagner de la place.</li>
                         </ul>
+                        <div class="guide-note guide-note-info">
+                            <strong>Saisie interrompue ?</strong> Les formulaires de client, de visite, de devis et de facture gardent votre saisie
+                            pendant <strong>7 jours</strong>. Rouvrez le formulaire et cliquez sur <strong>Reprendre ma saisie</strong>.
+                        </div>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/02-tableau-de-bord.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/02-tableau-de-bord.png') }}" alt="Tableau de bord administrateur avec indicateurs et graphiques" loading="lazy">
+                                <img src="{{ asset('img/guide/02-tableau-de-bord.png') }}" alt="Tableau de bord administrateur avec indicateurs et graphiques" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Tableau de bord Administrateur / Direction.</strong> Vue d'ensemble du chiffre d'affaires, des factures, des clients, des devis et des alertes de stock.</figcaption>
                         </figure>
@@ -170,11 +175,12 @@
                         <p>
                             Le menu <strong>Patients &amp; clients</strong> rassemble les particuliers, les entreprises et les assureurs.
                             Utilisez les onglets <strong>Tous / Particuliers / Entreprises / Assureurs</strong> et la recherche
-                            (nom, téléphone, e-mail) pour retrouver une fiche en quelques secondes.
+                            (nom, téléphone, e-mail) pour retrouver une fiche en quelques secondes. L'onglet
+                            <strong>Incomplets pour la facturation SFEC</strong> liste les fiches à compléter avant de pouvoir certifier.
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/03-clients.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/03-clients.png') }}" alt="Liste des patients et clients avec onglets par type" loading="lazy">
+                                <img src="{{ asset('img/guide/03-clients.png') }}" alt="Liste des patients et clients avec onglets par type" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Liste des patients &amp; clients.</strong> Filtres par type, recherche rapide et actions Modifier / Supprimer.</figcaption>
                         </figure>
@@ -183,14 +189,14 @@
                         <ol class="guide-steps">
                             <li>Cliquez sur <strong>+ Nouveau client</strong>.</li>
                             <li>Choisissez le <strong>type</strong> : <em>Particulier</em>, <em>Entreprise</em> (société, ONG, administration) ou <em>Assureur</em>.</li>
-                            <li>Renseignez l'<strong>identité</strong> et les <strong>coordonnées</strong>. Le téléphone et l'e-mail sont obligatoires pour une entreprise ou un assureur, facultatifs pour un particulier.</li>
-                            <li>Pour une entreprise ou un assureur, complétez la <strong>personne de contact</strong> et les informations fiscales (NIU, RCCM, TVA). Le NIU est vérifié et normalisé automatiquement.</li>
+                            <li>Renseignez l'<strong>identité</strong> et les <strong>coordonnées</strong>. Les champs obligatoires portent un astérisque : votre administrateur les choisit (voir § 13). Au départ, le téléphone et l'e-mail sont obligatoires pour une entreprise ou un assureur, facultatifs pour un particulier.</li>
+                            <li>Pour une entreprise ou un assureur, complétez la <strong>personne de contact</strong> et les informations fiscales (NIU, RCCM, TVA). Le NIU est vérifié automatiquement ; sans lui, leurs factures ne peuvent pas être certifiées.</li>
                             <li>Pour un particulier ou une entreprise, vous pouvez ajouter une <strong>prise en charge assurance</strong> dès la création.</li>
                             <li>Enregistrez : la fiche client s'ouvre.</li>
                         </ol>
                         <div class="guide-note guide-note-info">
                             <strong>Création rapide :</strong> depuis une visite, un devis ou une facture, le bouton <strong>+ Nouveau client</strong>
-                            ouvre le même formulaire sans quitter votre saisie.
+                            ouvre un formulaire court, avec les mêmes champs obligatoires, sans quitter votre saisie.
                         </div>
 
                         <h4>Utiliser la fiche client</h4>
@@ -202,7 +208,7 @@
                         </ul>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/04-fiche-client.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/04-fiche-client.png') }}" alt="Fiche client avec coordonnées, identification fiscale et onglets" loading="lazy">
+                                <img src="{{ asset('img/guide/04-fiche-client.png') }}" alt="Fiche client avec coordonnées, identification fiscale et onglets" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Fiche client.</strong> Toutes les informations du client, ses visites, ses factures, ses agents, ses sites et ses contrats au même endroit.</figcaption>
                         </figure>
@@ -236,7 +242,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/05-visites.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/05-visites.png') }}" alt="Liste des visites avec filtres, statuts et bouton Facturer" loading="lazy">
+                                <img src="{{ asset('img/guide/05-visites.png') }}" alt="Liste des visites avec filtres, statuts et bouton Facturer" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Liste des visites.</strong> Filtrez par recherche, statut, facturation ou période. La mention <em>Facturée</em> affiche le numéro de facture ; <em>À facturer</em> propose le bouton vert <strong>Facturer</strong>.</figcaption>
                         </figure>
@@ -256,7 +262,7 @@
                         </ol>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/22-nouvelle-visite.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/22-nouvelle-visite.png') }}" alt="Formulaire de création d'une nouvelle visite" loading="lazy">
+                                <img src="{{ asset('img/guide/22-nouvelle-visite.png') }}" alt="Formulaire de création d'une nouvelle visite" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Nouvelle visite.</strong> Un formulaire unique en trois temps : patient, examens, validation et encaissement.</figcaption>
                         </figure>
@@ -270,7 +276,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/06-fiche-visite.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/06-fiche-visite.png') }}" alt="Fiche détaillée d'une visite avec montants et prestations" loading="lazy">
+                                <img src="{{ asset('img/guide/06-fiche-visite.png') }}" alt="Fiche détaillée d'une visite avec montants et prestations" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Fiche visite.</strong> Montants calculés automatiquement selon le contrat d'assurance et accès direct à la facture de visite ou à la facture périodique.</figcaption>
                         </figure>
@@ -286,9 +292,9 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/07-factures.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/07-factures.png') }}" alt="Liste des factures avec onglets, filtres et indicateurs" loading="lazy">
+                                <img src="{{ asset('img/guide/07-factures.png') }}" alt="Liste des factures avec onglets, filtres et indicateurs" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong> et <strong>Export Sage</strong>.</figcaption>
+                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong>, <strong>Relevé détaillé</strong> et <strong>Export Sage</strong>.</figcaption>
                         </figure>
 
                         <h4>Les différents documents</h4>
@@ -300,6 +306,7 @@
                                 <tbody>
                                     <tr><td><strong>Facture de visite</strong></td><td>Ticket remis au patient. La remise de prise en charge porte la part assureur ; le net correspond à la part patient.</td><td>Générée depuis une visite réalisée (« Facturer »).</td></tr>
                                     <tr><td><strong>Facture périodique</strong></td><td>Regroupe plusieurs factures de visite pour un destinataire (assureur, entreprise, particulier) sur une période libre.</td><td>Écran <strong>À facturer</strong> ou depuis une visite / un lot.</td></tr>
+                                    <tr><td><strong>Relevé détaillé</strong></td><td>Liste imprimable des visites, facturées ou non. Ce n'est pas une facture.</td><td>Pour informer un assureur, une entreprise ou un patient (voir § 6).</td></tr>
                                     <tr><td><strong>Facture manuelle</strong></td><td>Vente directe sans visite : client de passage, produit, prestation, contrôle alimentaire ou conversion d'un devis.</td><td>Bouton <strong>+ Nouvelle facture</strong>.</td></tr>
                                 </tbody>
                             </table>
@@ -316,7 +323,7 @@
                         </ol>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/09-nouvelle-facture.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/09-nouvelle-facture.png') }}" alt="Formulaire de création d'une nouvelle facture" loading="lazy">
+                                <img src="{{ asset('img/guide/09-nouvelle-facture.png') }}" alt="Formulaire de création d'une nouvelle facture" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Nouvelle facture.</strong> Renseignez le client, les dates, les lignes et les remises ; les totaux se calculent automatiquement.</figcaption>
                         </figure>
@@ -326,12 +333,12 @@
                             <li><strong>En-tête :</strong> numéro, statut et badge de paiement, mention <strong>✓ Certifiée SFEC</strong> le cas échéant, boutons <strong>Imprimer</strong> et <strong>Modifier</strong> (brouillon non périodique).</li>
                             <li><strong>Montants :</strong> total TTC, déjà payé, reste à payer. Les montants ne s'affichent que si votre rôle y est autorisé.</li>
                             <li><strong>Actions :</strong> changer le statut (<em>Marquer comme envoyée</em>, <em>Repasser en brouillon</em>, <em>Annuler</em>), mettre à jour le statut de paiement, <strong>Certifier SFEC</strong> et <strong>Supprimer</strong> (brouillon ou annulée).</li>
-                            <li><strong>Paiements :</strong> section dédiée pour encaisser la part patient ou assurance (voir § 8).</li>
+                            <li><strong>Paiements :</strong> section dédiée pour encaisser la part patient ou assurance (voir § 9).</li>
                             <li><strong>Cycle de vie :</strong> Brouillon → Envoyée → Payée en partie → Payée. Le statut <em>Payée en partie</em> et <em>Payée</em> est mis à jour automatiquement selon les paiements enregistrés.</li>
                         </ul>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/08-fiche-facture.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/08-fiche-facture.png') }}" alt="Fiche facture avec statut, montants, lignes et historique" loading="lazy">
+                                <img src="{{ asset('img/guide/08-fiche-facture.png') }}" alt="Fiche facture avec statut, montants, lignes et historique" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Fiche facture.</strong> Détail complet des lignes, remises de prise en charge, paiements et certifications SFEC.</figcaption>
                         </figure>
@@ -348,7 +355,7 @@
                             <li>Ouvrez <strong>Factures → À facturer</strong> et choisissez le mois ou la période.</li>
                             <li>Si des visites réalisées n'ont pas encore de facture de visite, le bandeau vous le signale : facturez-les d'abord.</li>
                             <li>Sur la ligne du destinataire, cliquez sur <strong>Préparer la facture</strong>.</li>
-                            <li>Vérifiez le destinataire et la période (Du / Au), cochez les factures de visite à inclure, ajustez la remise éventuelle et les informations de mission.</li>
+                            <li>Vérifiez le destinataire et la période (Du / Au, ou un raccourci comme <em>Ce mois</em>), cochez les factures de visite à inclure, ajustez la remise éventuelle et les informations de mission.</li>
                             <li>Pour ne facturer qu'une partie des visites, choisissez des entreprises, des assurés ou des employés dans les filtres. Seules les visites <strong>affichées et cochées</strong> sont facturées.</li>
                             <li>Choisissez le regroupement : une seule facture, ou une par entreprise ou par assuré. Toutes restent adressées au même destinataire.</li>
                             <li>Validez : la facture périodique est créée en brouillon, numérotée et imprimable.</li>
@@ -358,54 +365,67 @@
                             <strong>déjà facturées ou non</strong>, par entreprise, assuré ou employé et période. C'est un document d'information :
                             il n'est pas une facture et ne change aucun solde.
                         </p>
+                        <figure class="guide-figure">
+                            <a href="{{ asset('img/guide/27-releve.png') }}" target="_blank" rel="noopener">
+                                <img src="{{ asset('img/guide/27-releve.png') }}" alt="Écran Relevé détaillé avec filtres et visites facturées ou non" width="1440" height="960" loading="lazy">
+                            </a>
+                            <figcaption><strong>Relevé détaillé.</strong> Choisissez le destinataire, la période et les personnes, puis imprimez. La mention <em>Non facturée</em> signale les visites restant à facturer.</figcaption>
+                        </figure>
                         <div class="guide-note guide-note-warn">
                             <strong>Règles à respecter :</strong> une facture de visite ne peut être incluse que dans <strong>une seule facture périodique active</strong>.
                             Les factures périodiques ne se modifient pas manuellement : supprimez-les ou annulez-les pour libérer les factures de visite.
                         </div>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/10-a-facturer.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/10-a-facturer.png') }}" alt="Écran À facturer listant les destinataires et montants à regrouper" loading="lazy">
+                                <img src="{{ asset('img/guide/10-a-facturer.png') }}" alt="Écran À facturer listant les destinataires et montants à regrouper" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Écran À facturer.</strong> Les destinataires sont regroupés par assureur et par entreprise non assurée, avec le nombre de visites et le montant à facturer.</figcaption>
                         </figure>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/24-facture-periodique.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/24-facture-periodique.png') }}" alt="Assistant de préparation d'une facture périodique" loading="lazy">
+                                <img src="{{ asset('img/guide/24-facture-periodique.png') }}" alt="Assistant de préparation d'une facture périodique" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Préparer une facture périodique.</strong> Choisissez la période, cochez les factures de visite éligibles et générez le document de regroupement.</figcaption>
+                            <figcaption><strong>Préparer une facture périodique.</strong> Choisissez la période, filtrez par entreprise ou par assuré, cochez les factures de visite et générez la facture.</figcaption>
                         </figure>
                     </section>
 
-                    {{-- 7. SFEC --}}
+                    {{-- 7. Comprendre la facturation SFEC --}}
+                    @include('guide._sfec')
+
+                    {{-- 8. SFEC --}}
                     <section id="sfec" class="guide-card">
-                        <h3><span class="guide-num">7</span> Certification SFEC</h3>
+                        <h3><span class="guide-num">8</span> Certifier une facture</h3>
                         <p>
-                            La certification <strong>SFEC</strong> transmet la facture à la plateforme fiscale et enregistre sur la facture
-                            le numéro de certification, la date, les signatures et le QR code.
+                            La certification envoie la facture au système officiel, qui renvoie le numéro de certification, la date, les signatures
+                            et le QR code. L'application les ajoute à la facture imprimée. Pour savoir pourquoi c'est obligatoire, lisez
+                            <a class="link" href="#comprendre-sfec">Comprendre la facturation SFEC</a>.
                         </p>
                         <h4>Certifier une facture</h4>
                         <ol class="guide-steps">
                             <li>Ouvrez la fiche facture : elle ne doit être ni <em>brouillon</em>, ni <em>annulée</em>, ni déjà certifiée.</li>
-                            <li>Vérifiez le destinataire et son <strong>NIU</strong> (obligatoire pour un destinataire de type Entreprise).</li>
+                            <li>Vérifiez le destinataire. Une entreprise ou un assureur doit avoir un <strong>NIU</strong>, un <strong>téléphone</strong> et un <strong>e-mail</strong> valides. S'il en manque un, l'application le dit et propose de <strong>compléter la fiche client</strong>.</li>
                             <li>Cliquez sur <strong>Certifier SFEC</strong> puis confirmez. En l'absence de paiement, la facture est certifiée avec son net à payer.</li>
                             <li>Une fois certifiée, la facture ne peut plus être modifiée ni changer de statut.</li>
                         </ol>
+                        <div class="guide-note guide-note-warn">
+                            <strong>Relisez avant de confirmer :</strong> une facture certifiée ne peut plus être corrigée dans l'application.
+                        </div>
                         <h4>Cas particuliers à connaître</h4>
                         <ul>
                             <li><strong>Facture de visite d'un patient assuré :</strong> certifiable ; elle porte la part patient. La facture périodique de l'assureur est certifiable également et porte la part assureur.</li>
                             <li><strong>Facture de visite d'un client rattaché à une entreprise sans assurance :</strong> la certification se fait uniquement sur la <strong>facture périodique</strong> de l'entreprise.</li>
                             <li><strong>Facture périodique d'un particulier non assuré :</strong> non certifiable ; les factures de visite ont déjà été certifiées directement.</li>
-                            <li><strong>Conflit 409 :</strong> si SFEC signale qu'un numéro existe déjà avec un contenu différent, la certification est refusée et un message explicite s'affiche : vérifiez la facture avant de réessayer.</li>
+                            <li><strong>Numéro déjà utilisé :</strong> si la plateforme signale qu'un numéro existe déjà avec un contenu différent, la certification est refusée et un message explicite s'affiche : vérifiez la facture avant de réessayer.</li>
                         </ul>
                         <div class="guide-note guide-note-info">
-                            <strong>Environnement SFEC :</strong> le mode <em>production</em> ou <em>sandbox</em> et les clés API se règlent dans
+                            <strong>Environnement SFEC :</strong> le mode <em>production</em> ou <em>sandbox</em> (essai, sans valeur fiscale) et les clés API se règlent dans
                             <strong>Paramètres du centre</strong>. En cas de doute, demandez à votre administrateur.
                         </div>
                     </section>
 
-                    {{-- 8. Encaissements --}}
+                    {{-- 9. Encaissements --}}
                     <section id="encaissements" class="guide-card">
-                        <h3><span class="guide-num">8</span> Encaissements &amp; caisse</h3>
+                        <h3><span class="guide-num">9</span> Encaissements &amp; caisse</h3>
                         <h4>Enregistrer un paiement sur une facture</h4>
                         <ol class="guide-steps">
                             <li>Dans la fiche facture, cliquez sur <strong>+ Enregistrer un paiement</strong>.</li>
@@ -424,7 +444,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/11-encaissements.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/11-encaissements.png') }}" alt="Écran Encaissements avec indicateurs, filtres et tableaux" loading="lazy">
+                                <img src="{{ asset('img/guide/11-encaissements.png') }}" alt="Écran Encaissements avec indicateurs, filtres et tableaux" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Encaissements.</strong> Indicateurs, graphique d'évolution et répartition par moyen ; le tableau des impayés aide à relancer les clients.</figcaption>
                         </figure>
@@ -437,21 +457,21 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/12-caisse-du-jour.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/12-caisse-du-jour.png') }}" alt="Écran Caisse du jour avec totaux et détail des encaissements" loading="lazy">
+                                <img src="{{ asset('img/guide/12-caisse-du-jour.png') }}" alt="Écran Caisse du jour avec totaux et détail des encaissements" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Caisse du jour.</strong> Total encaissé, détail par mode et par payeur, et bouton d'impression de la clôture.</figcaption>
                         </figure>
                     </section>
 
-                    {{-- 9. Devis --}}
+                    {{-- 10. Devis --}}
                     <section id="devis" class="guide-card">
-                        <h3><span class="guide-num">9</span> Devis</h3>
+                        <h3><span class="guide-num">10</span> Devis</h3>
                         <p>
                             Le module <strong>Devis</strong> prépare un chiffrage avant facture. Il ne gère ni paiement ni certification SFEC.
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/13-devis.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/13-devis.png') }}" alt="Liste des devis avec indicateurs et filtres par statut" loading="lazy">
+                                <img src="{{ asset('img/guide/13-devis.png') }}" alt="Liste des devis avec indicateurs et filtres par statut" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Liste des devis.</strong> Indicateurs par statut, filtres et alertes d'expiration ; actions Voir, Modifier, Convertir et Imprimer.</figcaption>
                         </figure>
@@ -469,15 +489,15 @@
                         </ul>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/23-fiche-devis.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/23-fiche-devis.png') }}" alt="Fiche devis avec ligne, statut et actions" loading="lazy">
+                                <img src="{{ asset('img/guide/23-fiche-devis.png') }}" alt="Fiche devis avec ligne, statut et actions" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Fiche devis.</strong> Changez le statut, imprimez le devis ou convertissez-le en facture en un clic.</figcaption>
                         </figure>
                     </section>
 
-                    {{-- 10. Laboratoire --}}
+                    {{-- 11. Laboratoire --}}
                     <section id="laboratoire" class="guide-card">
-                        <h3><span class="guide-num">10</span> Catalogue &amp; réactifs</h3>
+                        <h3><span class="guide-num">11</span> Catalogue &amp; réactifs</h3>
                         <h4>Catalogue d'examens</h4>
                         <p>
                             Le <strong>Catalogue d'examens</strong> regroupe les prestations par catégories, avec deux familles :
@@ -487,7 +507,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/14-catalogue-examens.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/14-catalogue-examens.png') }}" alt="Catalogue d'examens avec catégories et badges" loading="lazy">
+                                <img src="{{ asset('img/guide/14-catalogue-examens.png') }}" alt="Catalogue d'examens avec catégories et badges" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Catalogue d'examens.</strong> Onglets par groupe, catégories repliables et bouton <strong>+ Nouvel examen</strong>.</figcaption>
                         </figure>
@@ -500,15 +520,15 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/15-stock-reactifs.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/15-stock-reactifs.png') }}" alt="Écran Stock et réactifs avec alerte de stock bas" loading="lazy">
+                                <img src="{{ asset('img/guide/15-stock-reactifs.png') }}" alt="Écran Stock et réactifs avec alerte de stock bas" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Stock &amp; réactifs.</strong> Bandeau d'alerte, filtre « Stock bas uniquement » et actions Modifier / Supprimer.</figcaption>
                         </figure>
                     </section>
 
-                    {{-- 11. Comptabilité --}}
+                    {{-- 12. Comptabilité --}}
                     <section id="comptabilite" class="guide-card">
-                        <h3><span class="guide-num">11</span> Comptabilité</h3>
+                        <h3><span class="guide-num">12</span> Comptabilité</h3>
                         <h4>Balance clients</h4>
                         <p>
                             Choisissez un client et une période (Du / Au) pour obtenir le solde reporté, les mouvements du compte
@@ -517,7 +537,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/16-balance-clients.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/16-balance-clients.png') }}" alt="Écran Balance client avec filtres et relevé" loading="lazy">
+                                <img src="{{ asset('img/guide/16-balance-clients.png') }}" alt="Écran Balance client avec filtres et relevé" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Balance client.</strong> Filtrez par client et par période ; consultez les mouvements et imprimez le relevé.</figcaption>
                         </figure>
@@ -531,7 +551,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/17-exports-sage.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/17-exports-sage.png') }}" alt="Écran Exports Sage avec journaux des ventes et des encaissements" loading="lazy">
+                                <img src="{{ asset('img/guide/17-exports-sage.png') }}" alt="Écran Exports Sage avec journaux des ventes et des encaissements" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Exports Sage.</strong> Deux journaux au format CSV : ventes et encaissements, filtrables par période.</figcaption>
                         </figure>
@@ -543,15 +563,15 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/18-imports-excel.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/18-imports-excel.png') }}" alt="Écran Imports Excel avec modèles et dépôt de fichiers" loading="lazy">
+                                <img src="{{ asset('img/guide/18-imports-excel.png') }}" alt="Écran Imports Excel avec modèles et dépôt de fichiers" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Imports Excel.</strong> Téléchargez un modèle, remplissez-le, puis importez le fichier ; les erreurs sont détaillées par ligne.</figcaption>
                         </figure>
                     </section>
 
-                    {{-- 12. Administration --}}
+                    {{-- 13. Administration --}}
                     <section id="administration" class="guide-card">
-                        <h3><span class="guide-num">12</span> Administration</h3>
+                        <h3><span class="guide-num">13</span> Administration</h3>
                         <div class="guide-note guide-note-info">
                             Cette rubrique n'est visible que par les rôles disposant des permissions correspondantes
                             (généralement l'<strong>Administrateur / Directeur général</strong>).
@@ -565,7 +585,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/19-parametres.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/19-parametres.png') }}" alt="Écran Paramètres du centre" loading="lazy">
+                                <img src="{{ asset('img/guide/19-parametres.png') }}" alt="Écran Paramètres du centre" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Paramètres du centre.</strong> Informations du laboratoire, coordonnées bancaires, configuration SFEC et codes comptables.</figcaption>
                         </figure>
@@ -577,6 +597,12 @@
                             ne donne pas accès à cette page. <strong>Rétablir le menu d'origine</strong> annule toutes les
                             personnalisations du menu. Ce guide utilise les noms d'origine.
                         </p>
+                        <figure class="guide-figure">
+                            <a href="{{ asset('img/guide/25-apparence.png') }}" target="_blank" rel="noopener">
+                                <img src="{{ asset('img/guide/25-apparence.png') }}" alt="Écran Apparence et menu" width="1440" height="960" loading="lazy">
+                            </a>
+                            <figcaption><strong>Apparence et menu.</strong> Changez le logo et le nom, puis organisez le menu. Pensez à enregistrer chaque partie.</figcaption>
+                        </figure>
                         <h4>Champs des clients</h4>
                         <p>
                             Depuis <strong>Paramètres du centre</strong>, cliquez sur <strong>Régler</strong> pour choisir les champs
@@ -585,6 +611,12 @@
                             enregistré, mais il porte la mention <strong>« Incomplet pour la facturation SFEC »</strong> et ses factures ne sont pas
                             certifiables tant que sa fiche n'est pas complétée. Un filtre de la liste des clients permet de les retrouver.
                         </p>
+                        <figure class="guide-figure">
+                            <a href="{{ asset('img/guide/26-champs-clients.png') }}" target="_blank" rel="noopener">
+                                <img src="{{ asset('img/guide/26-champs-clients.png') }}" alt="Écran Champs des clients avec cases à cocher par type" width="1440" height="960" loading="lazy">
+                            </a>
+                            <figcaption><strong>Champs des clients.</strong> Une case cochée rend le champ obligatoire ; <em>Appliquer les exigences SFEC</em> coche tout ce qui est nécessaire pour certifier.</figcaption>
+                        </figure>
                         <h4>Utilisateurs</h4>
                         <p>
                             Créez un utilisateur, attribuez-lui un ou plusieurs rôles, modifiez ses informations ou supprimez-le
@@ -592,7 +624,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/20-utilisateurs.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/20-utilisateurs.png') }}" alt="Écran Utilisateurs" loading="lazy">
+                                <img src="{{ asset('img/guide/20-utilisateurs.png') }}" alt="Écran Utilisateurs" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Utilisateurs.</strong> Recherchez un utilisateur, vérifiez son rôle et cliquez sur Modifier ou Supprimer.</figcaption>
                         </figure>
@@ -606,7 +638,7 @@
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/21-roles.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/21-roles.png') }}" alt="Écran Rôles et permissions" loading="lazy">
+                                <img src="{{ asset('img/guide/21-roles.png') }}" alt="Écran Rôles et permissions" width="1440" height="960" loading="lazy">
                             </a>
                             <figcaption><strong>Rôles &amp; permissions.</strong> Visualisez les accès par rôle et créez des profils adaptés à votre organisation.</figcaption>
                         </figure>
@@ -618,9 +650,9 @@
                         </p>
                     </section>
 
-                    {{-- 13. Aide-mémoire --}}
+                    {{-- 14. Aide-mémoire --}}
                     <section id="memo" class="guide-card">
-                        <h3><span class="guide-num">13</span> Aide-mémoire</h3>
+                        <h3><span class="guide-num">14</span> Aide-mémoire</h3>
                         <h4>Statuts et libellés</h4>
                         <div class="guide-table-wrap">
                             <table class="guide-table">
@@ -666,7 +698,7 @@
                             </div>
                             <div class="guide-mini">
                                 <h5>Avant de certifier SFEC</h5>
-                                <p>La facture doit être envoyée (pas brouillon) et non annulée. Après certification, elle est figée.</p>
+                                <p>La facture doit être envoyée (pas brouillon) et non annulée. Relisez-la : après certification, elle est figée.</p>
                             </div>
                             <div class="guide-mini">
                                 <h5>En fin de journée</h5>

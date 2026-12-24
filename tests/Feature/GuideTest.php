@@ -43,4 +43,35 @@ class GuideTest extends TestCase
             ->assertOk()
             ->assertSee('Guide d\'utilisation');
     }
+
+    public function test_guide_explains_the_certified_invoicing_obligation(): void
+    {
+        $html = $this->actingAs(User::factory()->create())->get(route('guide.index'))->assertOk()
+            ->assertSee('id="comprendre-sfec"', false)
+            ->assertSee('50&nbsp;000&nbsp;000&nbsp;FCFA', false)
+            ->assertSee('31 octobre 2026')
+            ->assertSee('Exigez votre facture électronique certifiée')
+            ->assertSee('https://sfec.gouv.cg/faq', false)
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/\b(la|une) SFEC\b/iu', strip_tags($html));
+    }
+
+    public function test_guide_summary_numbering_and_images_are_consistent(): void
+    {
+        $html = $this->actingAs(User::factory()->create())->get(route('guide.index'))->getContent();
+
+        preg_match_all('/<a href="#([a-z-]+)"><span>(\d+)<\/span>/', $html, $toc, PREG_SET_ORDER);
+        preg_match_all('/<section id="([a-z-]+)".*?guide-num">(\d+)</s', $html, $sections, PREG_SET_ORDER);
+        $pairs = fn (array $matches): array => array_map(fn (array $m): array => [$m[1], (int) $m[2]], $matches);
+
+        $this->assertCount(14, $toc);
+        $this->assertSame($pairs($sections), $pairs($toc));
+        $this->assertSame(range(1, 14), array_column($pairs($toc), 1));
+
+        preg_match_all('/img\/guide\/([\w-]+\.png)/', $html, $images);
+        foreach (array_unique($images[1]) as $image) {
+            $this->assertFileExists(public_path('img/guide/'.$image));
+        }
+    }
 }
