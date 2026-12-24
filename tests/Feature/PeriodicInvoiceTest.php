@@ -535,7 +535,10 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(10000, $visit80Payload['items'][0]['unit_price']);
         $this->assertEquals(8000, $visit80Payload['items'][0]['discount_amount']);
         $this->assertEquals(2000, $visit80Payload['items'][0]['subtotal']);
+        $this->assertEquals(10000, $visit80Payload['subtotal']);
+        $this->assertEquals(8000, $visit80Payload['total_line_discount_amount']);
         $this->assertEquals(2000, $visit80Payload['total_amount']);
+        $this->assertEquals(2000, $visit80Payload['amount_due']);
 
         $visit70Payload = $requests[1];
         $this->assertEquals(7000, $visit70Payload['items'][0]['discount_amount']);
@@ -549,7 +552,10 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(10000, $periodicPayload['items'][1]['unit_price']);
         $this->assertEquals(3000, $periodicPayload['items'][1]['discount_amount']);
         $this->assertEquals(7000, $periodicPayload['items'][1]['subtotal']);
+        $this->assertEquals(20000, $periodicPayload['subtotal']);
+        $this->assertEquals(5000, $periodicPayload['total_line_discount_amount']);
         $this->assertEquals(15000, $periodicPayload['total_amount']);
+        $this->assertEquals(15000, $periodicPayload['amount_due']);
     }
 
     public function test_periodic_invoice_view_renders_free_period_wizard(): void

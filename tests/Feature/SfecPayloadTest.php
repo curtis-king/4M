@@ -138,7 +138,8 @@ class SfecPayloadTest extends TestCase
 
         $payload = $this->payloadFor($this->recalculate($invoice));
 
-        $this->assertMoney(3000, $payload['subtotal']);
+        // Total avant remise 13 000 − remises de ligne 10 000 = 3 000 HT.
+        $this->assertMoney(13000, $payload['subtotal']);
         $this->assertMoney(10000, $payload['total_line_discount_amount']);
         $this->assertMoney(540, $payload['total_tax_amount']);
         $this->assertMoney(3540, $payload['total_amount']);
@@ -230,7 +231,8 @@ class SfecPayloadTest extends TestCase
 
         $payload = $this->payloadFor($this->recalculate($invoice));
 
-        $this->assertMoney(26400, $payload['subtotal']);
+        // 33 000 − 6 600 (prise en charge) − 3 960 (remise négociée) = 22 440.
+        $this->assertMoney(33000, $payload['subtotal']);
         $this->assertMoney(3960, $payload['discount_amount']);
         $this->assertMoney(0, $payload['total_tax_amount']);
         $this->assertMoney(22440, $payload['total_amount']);
@@ -329,12 +331,14 @@ class SfecPayloadTest extends TestCase
         $payload = [
             'subtotal' => 1000,
             'discount_amount' => 100,
+            'total_line_discount_amount' => 0,
             'total_tax_amount' => 162,
             'additional_cent_tax' => 0,
             'electronic_stamp_duty' => 0,
             'total_amount' => 1062,
             'items' => [[
                 'subtotal' => 1000,
+                'discount_amount' => 0,
                 'amount_after_discount' => 900,
                 'tax_amount' => 162,
                 'net_amount' => 1262, // incohérent : devrait être 1062
@@ -343,6 +347,7 @@ class SfecPayloadTest extends TestCase
         ];
 
         $this->expectException(SfecException::class);
+        $this->expectExceptionMessage('somme des nets de ligne');
         $method->invoke($service, $payload);
     }
 
