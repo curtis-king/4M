@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompanySettingController;
@@ -271,6 +272,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [CompanySettingController::class, 'edit'])->name('edit');
         Route::put('/', [CompanySettingController::class, 'update'])->name('update');
         Route::post('/repair-access', [CompanySettingController::class, 'repairAccess'])->name('repair-access');
+
+        Route::get('/apparence', [AppearanceController::class, 'edit'])->name('appearance.edit');
+        Route::put('/apparence/identite', [AppearanceController::class, 'updateIdentity'])->name('appearance.identity');
+        Route::put('/apparence/menu', [AppearanceController::class, 'updateMenu'])->name('appearance.menu');
+        Route::delete('/apparence/menu', [AppearanceController::class, 'resetMenu'])->name('appearance.menu.reset');
     });
 
     // Utilisateurs (directeur uniquement)

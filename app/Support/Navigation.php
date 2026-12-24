@@ -2,15 +2,19 @@
 
 namespace App\Support;
 
+use App\Models\CompanySetting;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /**
  * Menu de l'application et fil d'Ariane (Design.md § 4.2).
  *
  * Une seule définition sert au menu latéral et au fil d'Ariane, pour qu'ils
- * restent alignés. Une entrée est visible si l'utilisateur possède au moins
- * une des permissions listées ; un groupe sans entrée visible est masqué.
+ * restent alignés. Les pages viennent de PageCatalog ; leur organisation peut être
+ * personnalisée dans Paramètres › Apparence et menu. Une entrée est visible si
+ * l'utilisateur possède toutes les permissions de la page ; un groupe sans entrée
+ * visible est masqué.
  */
 class Navigation
 {
@@ -37,72 +41,98 @@ class Navigation
     ];
 
     /**
-     * @return array<int, array{label: string, items: array<int, array<string, mixed>>}>
+     * Menu complet, avant filtrage par permission : organisation enregistrée par
+     * l'administrateur, ou menu d'origine à défaut.
+     *
+     * Les entrées masquées sont conservées avec `hidden` = true.
+     *
+     * @return array<int, array{key: string, label: string, items: array<int, array<string, mixed>>}>
      */
     public static function groups(): array
     {
-        return [
-            ['label' => "Aujourd'hui", 'items' => [
-                ['label' => 'Tableau du jour', 'route' => 'dashboard', 'active' => ['dashboard', 'dashboard.*'], 'icon' => 'home', 'can' => []],
-            ]],
-            ['label' => 'Accueil', 'items' => [
-                ['label' => 'Visites', 'route' => 'visits.index', 'active' => ['visits.*'], 'icon' => 'visits', 'can' => ['view visits', 'create visit']],
-                ['label' => 'Patients & clients', 'route' => 'clients.index', 'active' => ['clients.*', 'assureurs.*'], 'icon' => 'clients', 'can' => ['view clients', 'create client']],
-                // Annuaire unique : les assureurs sont un onglet de « Patients & clients » ;
-                // l'entrée séparée ne reste que pour qui n'a pas accès à l'annuaire.
-                ['label' => 'Assureurs', 'route' => 'assureurs.index', 'active' => ['assureurs.*'], 'icon' => 'insurers', 'can' => ['manage insurers'], 'unless' => ['view clients', 'create client']],
-            ]],
-            ['label' => 'Facturation', 'items' => [
-                ['label' => 'Factures', 'route' => 'invoices.index', 'active' => ['invoices.*'], 'except' => ['invoices.to-bill', 'invoices.statement.*'], 'icon' => 'invoices', 'can' => ['view invoices', 'create invoice']],
-                ['label' => 'À facturer', 'route' => 'invoices.to-bill', 'active' => ['invoices.to-bill', 'invoices.statement.*'], 'icon' => 'tobill', 'can' => ['create invoice']],
-                ['label' => 'Encaissements', 'route' => 'payments.index', 'active' => ['payments.*'], 'except' => ['payments.daily'], 'icon' => 'payments', 'can' => ['manage payments']],
-                ['label' => 'Caisse du jour', 'route' => 'payments.daily', 'active' => ['payments.daily'], 'icon' => 'cash', 'can' => ['manage payments']],
-                ['label' => 'Devis', 'route' => 'devis.index', 'active' => ['devis.*'], 'icon' => 'devis', 'can' => ['view devis', 'create devis']],
-            ]],
-            ['label' => 'Laboratoire', 'items' => [
-                ['label' => "Catalogue d'examens", 'route' => 'services.index', 'active' => ['services.*'], 'icon' => 'services', 'can' => ['manage services']],
-                ['label' => 'Stock & réactifs', 'route' => 'reagents.index', 'active' => ['reagents.*'], 'icon' => 'reagents', 'can' => ['manage reagents']],
-            ]],
-            ['label' => 'Comptabilité', 'items' => [
-                ['label' => 'Balance clients', 'route' => 'finance.balance.index', 'active' => ['finance.balance*'], 'icon' => 'balance', 'can' => ['view financial data']],
-                ['label' => 'Exports Sage', 'route' => 'finance.exports', 'active' => ['finance.exports*'], 'icon' => 'exports', 'can' => ['export financial data']],
-                ['label' => 'Imports Excel', 'route' => 'finance.imports', 'active' => ['finance.import*'], 'icon' => 'imports', 'can' => ['import financial data']],
-            ]],
-            ['label' => 'Administration', 'items' => [
-                ['label' => 'Utilisateurs', 'route' => 'users.index', 'active' => ['users.*'], 'icon' => 'users', 'can' => ['manage users']],
-                ['label' => 'Rôles & permissions', 'route' => 'roles.index', 'active' => ['roles.*'], 'icon' => 'roles', 'can' => ['manage roles']],
-                ['label' => 'Paramètres du centre', 'route' => 'settings.edit', 'active' => ['settings.*'], 'icon' => 'settings', 'can' => ['manage settings']],
-            ]],
-            ['label' => 'Aide', 'items' => [
-                ['label' => "Guide d'utilisation", 'route' => 'guide.index', 'active' => ['guide.*'], 'icon' => 'guide', 'can' => []],
-            ]],
-        ];
+        return self::build(self::savedGroups());
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $savedGroups  organisation enregistrée ; vide : menu d'origine
+     * @return array<int, array{key: string, label: string, items: array<int, array<string, mixed>>}>
+     */
+    private static function build(array $savedGroups): array
+    {
+        $pages = PageCatalog::pages();
+        $groups = [];
+        $placed = [];
+
+        foreach ($savedGroups as $saved) {
+            $items = [];
+
+            foreach ($saved['items'] ?? [] as $entry) {
+                $route = $entry['route'] ?? null;
+
+                // Page retirée de l'application depuis l'enregistrement, ou doublon.
+                if (! is_string($route) || ! isset($pages[$route]) || isset($placed[$route])) {
+                    continue;
+                }
+
+                $placed[$route] = true;
+                $items[] = self::customize($pages[$route], $entry);
+            }
+
+            $groups[$saved['key']] = [
+                'key' => $saved['key'],
+                'label' => ($saved['label'] ?? null) ?: (PageCatalog::GROUPS[$saved['key']] ?? 'Menu'),
+                'items' => $items,
+            ];
+        }
+
+        // Pages du menu d'origine absentes de la configuration : menu jamais
+        // personnalisé, ou page apportée par une nouvelle version.
+        foreach ($pages as $route => $page) {
+            if (! $page['default'] || isset($placed[$route])) {
+                continue;
+            }
+
+            $groups[$page['group']] ??= ['key' => $page['group'], 'label' => PageCatalog::GROUPS[$page['group']], 'items' => []];
+            $groups[$page['group']]['items'][] = self::customize($page, []);
+        }
+
+        return array_values($groups);
     }
 
     /**
      * Groupes et entrées visibles pour l'utilisateur courant.
      *
-     * @return array<int, array{label: string, items: array<int, array<string, mixed>>}>
+     * @return array<int, array{key: string, label: string, items: array<int, array<string, mixed>>}>
      */
     public static function visibleGroups(): array
     {
         $groups = [];
 
         foreach (self::groups() as $group) {
-            $items = array_values(array_filter($group['items'], fn (array $item) => self::allowed($item)));
+            $items = array_values(array_filter(
+                $group['items'],
+                fn (array $item) => ! $item['hidden'] && self::allowed($item)
+            ));
 
             if ($items !== []) {
-                $groups[] = ['label' => $group['label'], 'items' => $items];
+                $groups[] = ['items' => $items] + $group;
             }
         }
 
         return $groups;
     }
 
-    public static function isActive(array $item): bool
+    /**
+     * Route de l'entrée à mettre en évidence pour la page courante.
+     *
+     * Une seule entrée est active : celle de la page elle-même si elle est au
+     * menu (« Nouvelle visite »), sinon celle de sa rubrique (« Visites »).
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     */
+    public static function activeRoute(array $groups): ?string
     {
-        return request()->routeIs(...$item['active'])
-            && ! (isset($item['except']) && request()->routeIs(...$item['except']));
+        return self::match($groups)['item']['route'] ?? null;
     }
 
     /**
@@ -114,28 +144,106 @@ class Navigation
     {
         $routeName = (string) Route::currentRouteName();
 
-        foreach (self::groups() as $group) {
+        // Une page dont l'entrée n'est pas affichée garde ses noms d'origine.
+        $match = self::match(self::visibleGroups()) ?? self::match(self::build([]));
+
+        if ($match === null) {
+            return [];
+        }
+
+        $item = $match['item'];
+        $isIndex = $routeName === $item['route'];
+        $crumbs = [
+            ['label' => $match['group']['label'], 'url' => null],
+            ['label' => $item['label'], 'url' => $isIndex ? null : route($item['route'])],
+        ];
+
+        if (! $isIndex && ($page = self::pageLabel($routeName)) !== null) {
+            $crumbs[] = ['label' => $page, 'url' => null];
+        }
+
+        return $crumbs;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $groups
+     * @return array{group: array<string, mixed>, item: array<string, mixed>}|null
+     */
+    private static function match(array $groups): ?array
+    {
+        $routeName = (string) Route::currentRouteName();
+        $section = strtok($routeName, '.');
+        $best = null;
+        $bestScore = 0;
+
+        foreach ($groups as $group) {
             foreach ($group['items'] as $item) {
-                if (! self::isActive($item)) {
-                    continue;
+                $score = match (true) {
+                    $item['route'] === $routeName => 3,
+                    ! self::covers($item) => 0,
+                    strtok($item['route'], '.') === $section => 2,
+                    default => 1,
+                };
+
+                if ($score > $bestScore) {
+                    $best = ['group' => $group, 'item' => $item];
+                    $bestScore = $score;
                 }
-
-                $crumbs = [['label' => $group['label'], 'url' => null]];
-                $isIndex = $routeName === $item['route'];
-                $crumbs[] = ['label' => $item['label'], 'url' => $isIndex ? null : route($item['route'])];
-
-                if (! $isIndex && ($page = self::pageLabel($routeName)) !== null) {
-                    $crumbs[] = ['label' => $page, 'url' => null];
-                }
-
-                return $crumbs;
             }
         }
 
-        return match (true) {
-            str_starts_with($routeName, 'profile.') => [['label' => 'Mon profil', 'url' => null]],
-            default => [],
-        };
+        return $best;
+    }
+
+    private static function covers(array $item): bool
+    {
+        return request()->routeIs(...$item['active'])
+            && ! (isset($item['except']) && request()->routeIs(...$item['except']));
+    }
+
+    /** Applique à une page du catalogue les choix enregistrés par l'administrateur. */
+    private static function customize(array $page, array $entry): array
+    {
+        $icon = $entry['icon'] ?? null;
+
+        return [
+            'label' => ($entry['label'] ?? null) ?: $page['label'],
+            'icon' => is_string($icon) && isset(self::ICONS[$icon]) ? $icon : $page['icon'],
+            'hidden' => ($entry['hidden'] ?? false) === true && $page['route'] !== PageCatalog::PROTECTED_ROUTE,
+            'always' => ($entry['always'] ?? false) === true,
+        ] + $page;
+    }
+
+    /**
+     * Organisation enregistrée. Une configuration illisible ne doit jamais
+     * bloquer l'application : le menu d'origine est alors affiché.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function savedGroups(): array
+    {
+        $settings = CompanySetting::current();
+
+        if ($settings->getRawOriginal('navigation') === null) {
+            return [];
+        }
+
+        $groups = is_array($settings->navigation) ? ($settings->navigation['groups'] ?? null) : null;
+        $valid = is_array($groups) && collect($groups)->every(
+            fn ($group) => is_array($group)
+                && is_string($group['key'] ?? null)
+                && is_string($group['label'] ?? '')
+                && is_array($group['items'] ?? null)
+                && collect($group['items'])->every(fn ($item) => is_array($item) && is_string($item['label'] ?? ''))
+        );
+
+        if (! $valid) {
+            Log::warning("Configuration du menu illisible : le menu d'origine est affiché.");
+
+            return [];
+        }
+
+        return $groups;
     }
 
     private static function pageLabel(string $routeName): ?string
@@ -147,6 +255,7 @@ class Navigation
             'invoices.statement.create' => 'Facture assureur / entreprise',
             'assureurs.assures' => 'Fiche assureur',
             'assureurs.index' => 'Assureurs',
+            'settings.appearance.edit' => 'Apparence et menu',
         ];
 
         if (isset($specific[$routeName])) {
@@ -163,14 +272,11 @@ class Navigation
 
     private static function allowed(array $item): bool
     {
-        if (isset($item['unless']) && Gate::any($item['unless'])) {
+        if (isset($item['unless']) && ! $item['always'] && Gate::any($item['unless'])) {
             return false;
         }
 
-        if ($item['can'] === []) {
-            return auth()->check();
-        }
-
-        return Gate::any($item['can']);
+        // Mêmes permissions que la route : un lien visible ne mène jamais à un 403.
+        return auth()->check() && Gate::check($item['can']);
     }
 }

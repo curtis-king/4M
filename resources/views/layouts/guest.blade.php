@@ -1,3 +1,8 @@
+@php
+    $identity = \App\Models\CompanySetting::current();
+    $centerName = $identity->name ?: \App\Models\CompanySetting::DEFAULT_NAME;
+    $isDefaultName = $centerName === \App\Models\CompanySetting::DEFAULT_NAME;
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -6,10 +11,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    <title>{{ $identity->app_name ?: config('app.name', '4M') }}</title>
 
-    <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}" />
-    <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}" />
+    <link rel="icon" href="{{ $identity->logoUrl() }}" />
+    <link rel="apple-touch-icon" href="{{ $identity->logoUrl() }}" />
 
 
     <!-- Scripts -->
@@ -39,9 +44,9 @@
             {{-- Logo --}}
             <div class="relative z-10 flex items-center gap-3">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-soft">
-                    <img src="{{ asset('img/logo.png') }}" alt="CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE" class="h-full w-full object-contain">
+                    <img src="{{ $identity->logoUrl() }}" alt="{{ $centerName }}" class="h-full w-full object-contain">
                 </div>
-                <span class="text-sm font-semibold leading-tight tracking-tight sm:text-base">CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE</span>
+                <span class="text-sm font-semibold leading-tight tracking-tight sm:text-base">{{ $centerName }}</span>
                 <div class="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-soft">
                     <img src="{{ asset('img/ROUGE.png') }}" alt="Logo 4M" class="h-full w-full object-contain">
                 </div>
@@ -83,7 +88,7 @@
             {{-- Texte de marque --}}
             <div class="relative z-10">
                 <h1 class="text-2xl font-bold leading-snug xl:text-3xl">
-                    Centre 4M de Santé<br>du Diagnostic et de l'Expertise
+                    @if ($isDefaultName) Centre 4M de Santé<br>du Diagnostic et de l'Expertise @else {{ $centerName }} @endif
                 </h1>
                 <p class="mt-3 max-w-sm text-sm text-white/75">
                     Analyses médicales et contrôle alimentaire — Pointe-Noire, Congo.
@@ -109,9 +114,9 @@
         <div class="flex flex-1 flex-col items-center justify-center bg-ink-25 px-6 py-12">
             <div class="mb-8 flex items-center gap-3 lg:hidden">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-soft">
-                    <img src="{{ asset('img/logo.png') }}" alt="CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE" class="h-full w-full object-contain">
+                    <img src="{{ $identity->logoUrl() }}" alt="{{ $centerName }}" class="h-full w-full object-contain">
                 </div>
-                <span class="text-xs font-semibold uppercase leading-tight tracking-tight text-gray-900">CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE</span>
+                <span class="text-xs font-semibold uppercase leading-tight tracking-tight text-gray-900">{{ $centerName }}</span>
                 <div class="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-soft">
                     <img src="{{ asset('img/ROUGE.png') }}" alt="Logo 4M" class="h-full w-full object-contain">
                 </div>
@@ -124,7 +129,7 @@
             <div class="mt-6 flex flex-col items-center gap-2">
                 <img src="{{ asset('img/iso 9001.jpg') }}" alt="Certification ISO 9001" class="h-16 w-auto object-contain">
                 <p class="text-center text-xs text-gray-400">
-                    © {{ date('Y') }} Centre 4M de Santé du Diagnostic et de l'Expertise — 86 avenue Charles de Gaulle, Pointe-Noire
+                    © {{ date('Y') }} {{ $isDefaultName ? "Centre 4M de Santé du Diagnostic et de l'Expertise" : $centerName }} — 86 avenue Charles de Gaulle, Pointe-Noire
                 </p>
                 <x-site-signature class="mt-1" />
             </div>

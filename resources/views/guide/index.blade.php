@@ -553,7 +553,7 @@
                         <p>
                             Renseignez l'identité du laboratoire (nom, adresse, téléphone, e-mail), les identifiants fiscaux
                             (NIU, NIF, RC, Patente, CNSS), les informations bancaires, la configuration <strong>SFEC</strong>
-                            (environnement production ou sandbox, logo, clés API) et les <strong>codes comptables</strong> utilisés
+                            (environnement production ou sandbox, clés API) et les <strong>codes comptables</strong> utilisés
                             dans les exports Sage. Ces informations alimentent les documents imprimés et la certification.
                         </p>
                         <figure class="guide-figure">
@@ -562,6 +562,14 @@
                             </a>
                             <figcaption><strong>Paramètres du centre.</strong> Informations du laboratoire, coordonnées bancaires, configuration SFEC et codes comptables.</figcaption>
                         </figure>
+                        <h4>Apparence et menu</h4>
+                        <p>
+                            Depuis <strong>Paramètres du centre</strong>, cliquez sur <strong>Personnaliser</strong> pour changer le logo
+                            et le nom affichés, puis renommer, réordonner, masquer ou ajouter des entrées du menu. Le menu est commun à
+                            tous les utilisateurs, mais chacun ne voit que les pages autorisées par son rôle : ajouter une page au menu
+                            ne donne pas accès à cette page. <strong>Rétablir le menu d'origine</strong> annule toutes les
+                            personnalisations du menu. Ce guide utilise les noms d'origine.
+                        </p>
                         <h4>Utilisateurs</h4>
                         <p>
                             Créez un utilisateur, attribuez-lui un ou plusieurs rôles, modifiez ses informations ou supprimez-le

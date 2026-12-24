@@ -7,6 +7,14 @@
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
             <x-flash class="mb-4" />
 
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-6 shadow-card">
+                <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-gray-800">Apparence et menu</h3>
+                    <p class="text-sm text-ink-600">Logo, nom affiché et organisation du menu.</p>
+                </div>
+                <x-ui.button variant="secondary" :href="route('settings.appearance.edit')">Personnaliser</x-ui.button>
+            </div>
+
             <form method="POST" action="{{ route('settings.update') }}" class="space-y-6">
                 @csrf @method('PUT')
 
@@ -89,11 +97,6 @@
                                 <option value="sandbox" {{ old('sfec_environment', $settings->sfec_environment) === 'sandbox' ? 'selected' : '' }}>Sandbox (test)</option>
                                 <option value="production" {{ old('sfec_environment', $settings->sfec_environment) === 'production' ? 'selected' : '' }}>Production</option>
                             </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">Logo (URL)</label>
-                            <input type="text" name="logo" value="{{ old('logo', $settings->logo) }}"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm text-sm">
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700">Clé API SFEC (production)</label>
