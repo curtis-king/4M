@@ -3,6 +3,7 @@
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ClientFieldsController;
 use App\Http\Controllers\CompanySettingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DevisController;
@@ -280,6 +281,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/apparence/identite', [AppearanceController::class, 'updateIdentity'])->name('appearance.identity');
         Route::put('/apparence/menu', [AppearanceController::class, 'updateMenu'])->name('appearance.menu');
         Route::delete('/apparence/menu', [AppearanceController::class, 'resetMenu'])->name('appearance.menu.reset');
+
+        Route::get('/champs-clients', [ClientFieldsController::class, 'edit'])->name('client-fields.edit');
+        Route::put('/champs-clients', [ClientFieldsController::class, 'update'])->name('client-fields.update');
+        Route::delete('/champs-clients', [ClientFieldsController::class, 'reset'])->name('client-fields.reset');
     });
 
     // Utilisateurs (directeur uniquement)

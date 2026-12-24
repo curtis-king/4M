@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\Invoice;
+use App\Support\SfecRecipient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,14 @@ class SfecService
     {
         if ($reason = $invoice->sfecCertificationBlockReason()) {
             throw new SfecException($reason);
+        }
+
+        if ($issues = SfecRecipient::invoiceIssues($invoice)) {
+            throw new SfecException(sprintf(
+                'Certification impossible : %s pour « %s ». Complétez sa fiche client puis réessayez.',
+                implode(', ', $issues),
+                $invoice->client?->name ?? $invoice->walk_in_name ?? 'le destinataire'
+            ));
         }
 
         $company = CompanySetting::instance();
@@ -365,11 +374,7 @@ class SfecService
             : $this->cleanString($invoice->walk_in_name);
         $recipientName = $this->limit($recipientName ?: 'Client de passage', 100);
 
-        $recipientEmail = $client ? $this->cleanString($client->email) : null;
-        if ($recipientEmail !== null
-            && (mb_strlen($recipientEmail) > 50 || filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false)) {
-            $recipientEmail = null;
-        }
+        $recipientEmail = $client ? SfecRecipient::usable('email', $client->email) : null;
 
         $currency = strtoupper((string) ($invoice->currency ?: 'XAF'));
 
@@ -528,20 +533,12 @@ class SfecService
 
     protected function normalizeNiu($value): ?string
     {
-        $niu = $this->cleanString($value);
-
-        if (! $niu) {
-            return null;
-        }
-
-        $niu = strtoupper($niu);
-
-        return preg_match('/^[MP][A-Z0-9]{15,16}$/', $niu) === 1 ? $niu : null;
+        return SfecRecipient::usable('niu', $value);
     }
 
     protected function normalizePhone($value): ?string
     {
-        $phone = $this->cleanString($value);
+        $phone = SfecRecipient::usable('phone', $value);
 
         if (! $phone) {
             return null;

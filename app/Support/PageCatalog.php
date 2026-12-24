@@ -100,6 +100,7 @@ class PageCatalog
             'roles.create' => ['group' => 'administration', 'label' => 'Nouveau rôle', 'description' => 'Créer un rôle et choisir ses droits.', 'keywords' => ['ajouter', 'accès', 'droits'], 'icon' => 'roles', 'can' => ['manage roles']],
             'settings.edit' => ['group' => 'administration', 'label' => 'Paramètres du centre', 'description' => 'Coordonnées, banque, SFEC et codes comptables.', 'keywords' => ['configuration', 'réglages'], 'icon' => 'settings', 'can' => ['manage settings'], 'active' => ['settings.*'], 'default' => true],
             'settings.appearance.edit' => ['group' => 'administration', 'label' => 'Apparence et menu', 'description' => 'Logo, nom affiché et organisation du menu.', 'keywords' => ['personnaliser', 'identité', 'navigation'], 'icon' => 'settings', 'can' => ['manage settings']],
+            'settings.client-fields.edit' => ['group' => 'administration', 'label' => 'Champs des clients', 'description' => 'Champs obligatoires ou facultatifs des clients, avec les exigences SFEC.', 'keywords' => ['obligatoire', 'facultatif', 'formulaire', 'patient'], 'icon' => 'clients', 'can' => ['manage settings']],
 
             // Aide
             'guide.index' => ['group' => 'help', 'label' => "Guide d'utilisation", 'description' => "Mode d'emploi de l'application.", 'keywords' => ['aide', 'manuel', 'documentation'], 'icon' => 'guide', 'active' => ['guide.*'], 'default' => true],

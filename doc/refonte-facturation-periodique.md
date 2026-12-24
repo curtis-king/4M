@@ -1191,3 +1191,19 @@ Conséquences appliquées :
   destinataire non particulier.
 
 Tests de non-régression : `tests/Feature/ClientCreateUxTest.php`.
+
+### 16.1 Champs obligatoires configurables (24/12/2026)
+
+Remplace les « Conséquences appliquées » ci-dessus. Règles détaillées :
+`doc/champs-clients-configurables.md`.
+
+- Les champs obligatoires d'un client se règlent par type de client dans
+  **Paramètres du centre → Champs des clients** (`App\Support\ClientFields`).
+  Réglage d'origine : téléphone et e-mail pour les entreprises et les assureurs.
+- Les exigences de la SFEC (`App\Support\SfecRecipient`) déclenchent des
+  avertissements, jamais un blocage à la saisie. Le NIU est exigé pour `business`.
+- `SfecService::certify()` refuse une facture dont le client est incomplet avant
+  tout appel à l'API.
+- La création rapide suit le même réglage : le téléphone d'un particulier n'est
+  plus exigé, l'e-mail d'une entreprise ou d'un assureur l'est.
+- L'import n'enregistre plus « - » à la place d'un téléphone vide.
