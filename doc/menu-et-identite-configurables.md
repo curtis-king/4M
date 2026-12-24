@@ -189,7 +189,7 @@ versionnée) :
 |---|---|---|
 | `app_name` | `string(40)`, nullable | Nom court. Vide : « 4M Santé ». |
 | `app_tagline` | `string(60)`, nullable | Sous-titre. Vide : « Diagnostic & expertise ». |
-| `logo_path` | `string`, nullable | Fichier envoyé, sur le disque `public`. |
+| `logo_path` | `string`, nullable | Fichier envoyé, sur le disque privé (`storage/app/private/identity`). |
 | `navigation` | `json`, nullable | Organisation du menu. Vide : menu par défaut. |
 
 La colonne `logo` existante (adresse web) est conservée. Ordre de priorité du
@@ -262,6 +262,11 @@ Dans le groupe `settings` existant, protégé par `manage settings` :
 | PUT | `/settings/apparence/menu` | `settings.appearance.menu` | Enregistrer le menu |
 | DELETE | `/settings/apparence/menu` | `settings.appearance.menu.reset` | Rétablir le menu par défaut |
 
+Une route publique, `GET /identite/logo/{file}` (`identity.logo`), sert le logo
+envoyé, y compris sur la page de connexion. Elle ne donne accès à aucun autre
+fichier. Le dossier `storage` n'est pas accessible au serveur web de
+l'hébergement (`~/repositories` est privé) : le lien `storage` y répond 403.
+
 Un lien depuis « Paramètres du centre » mène à cet écran.
 
 ### 6.2 Écran
@@ -333,7 +338,7 @@ Le caducée rouge et le logo ISO 9001 des documents imprimés ne changent pas.
 | `app/Support/Navigation.php` | Menu construit depuis le catalogue et la configuration |
 | `app/Models/CompanySetting.php` | Nouvelles colonnes, `logoUrl()`, nom et sous-titre avec valeurs par défaut |
 | `app/Http/Controllers/AppearanceController.php` | **Nouveau** |
-| `routes/web.php` | 4 routes (§ 6.1) |
+| `routes/web.php` | 5 routes (§ 6.1) |
 | `resources/views/settings/appearance.blade.php` | **Nouveau** |
 | `resources/views/settings/edit.blade.php` | Lien vers l'écran ; champ « logo » (adresse web) retiré du formulaire |
 | `resources/views/layouts/navigation.blade.php`, `app.blade.php`, `guest.blade.php` | Logo et nom configurables |
@@ -400,8 +405,8 @@ doivent rester au vert.
 2. La migration ajoute des colonnes vides : le logo et le nom restent identiques
    avant la première personnalisation (le champ `logo` actuel est vide sur le
    sandbox et en production, vérifié le 24/12/2026).
-3. Le lien `storage` existe déjà dans les deux dossiers web. En local, lancer
-   `php artisan storage:link`.
+3. Le lien `storage` n'est pas utilisé : aucun droit à modifier sur le serveur
+   (§ 6.1).
 4. Le logo envoyé est stocké hors de Git : l'inclure dans les sauvegardes.
 5. Le sandbox et la production ont chacun leur configuration : le menu validé
    en recette sera à ressaisir en production.

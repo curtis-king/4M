@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -63,7 +64,7 @@ class AppearanceController extends Controller
         $uploaded = null;
 
         if ($request->hasFile('logo')) {
-            $uploaded = $request->file('logo')->store('identity', 'public');
+            $uploaded = $request->file('logo')->store('identity', CompanySetting::LOGO_DISK);
 
             if ($uploaded === false) {
                 return back()->withInput()->with('error', "Le logo n'a pas pu être enregistré sur le serveur.");
@@ -79,7 +80,7 @@ class AppearanceController extends Controller
             $settings->update($attributes);
         } catch (Throwable $e) {
             if ($uploaded) {
-                Storage::disk('public')->delete($uploaded);
+                Storage::disk(CompanySetting::LOGO_DISK)->delete($uploaded);
             }
 
             throw $e;
@@ -87,10 +88,29 @@ class AppearanceController extends Controller
 
         // L'ancien fichier n'est supprimé qu'une fois le changement enregistré.
         if ($previous && $previous !== $settings->logo_path) {
-            Storage::disk('public')->delete($previous);
+            Storage::disk(CompanySetting::LOGO_DISK)->delete($previous);
         }
 
         return redirect()->route('settings.appearance.edit')->with('success', 'Identité mise à jour.');
+    }
+
+    /**
+     * Logo envoyé par l'administrateur, visible sans connexion (page de connexion).
+     *
+     * Le dossier storage n'est pas accessible au serveur web de production : le
+     * fichier passe par l'application, et seul le logo en cours est servi. Son nom
+     * change à chaque envoi, il peut donc rester en cache dans le navigateur.
+     */
+    public function logo(string $file): StreamedResponse
+    {
+        $settings = CompanySetting::current();
+
+        abort_unless($settings->uploadedLogoExists() && basename($settings->logo_path) === $file, 404);
+
+        return Storage::disk(CompanySetting::LOGO_DISK)->response($settings->logo_path, null, [
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function updateMenu(Request $request): RedirectResponse

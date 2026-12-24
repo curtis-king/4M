@@ -13,6 +13,9 @@ class CompanySetting extends Model
 
     public const DEFAULT_NAME = "CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE";
 
+    /** Disque privé : le logo est servi par la route identity.logo. */
+    public const LOGO_DISK = 'local';
+
     private const CURRENT = 'company-settings.current';
 
     protected $fillable = [
@@ -103,14 +106,14 @@ class CompanySetting extends Model
     public function logoUrl(): string
     {
         if ($this->uploadedLogoExists()) {
-            return asset('storage/'.$this->logo_path);
+            return route('identity.logo', ['file' => basename($this->logo_path)]);
         }
 
         return $this->logo ?: asset('img/logo.png');
     }
 
-    private function uploadedLogoExists(): bool
+    public function uploadedLogoExists(): bool
     {
-        return $this->logo_path && Storage::disk('public')->exists($this->logo_path);
+        return $this->logo_path && Storage::disk(self::LOGO_DISK)->exists($this->logo_path);
     }
 }
