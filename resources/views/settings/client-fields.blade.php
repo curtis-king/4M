@@ -68,7 +68,7 @@
                 <div role="status" aria-live="polite" class="mt-4">
                     <template x-if="warnings().length">
                         <div class="rounded-lg border border-amber-200 bg-warning-soft px-4 py-3 text-sm text-warning">
-                            <p class="font-medium">Conséquences pour la SFEC</p>
+                            <p class="font-medium">Conséquences pour la facturation SFEC</p>
                             <ul class="mt-1 list-inside list-disc space-y-1">
                                 <template x-for="warning in warnings()" :key="warning"><li x-text="warning"></li></template>
                             </ul>
@@ -79,7 +79,7 @@
 
                 <p class="mt-4 text-xs text-ink-600">
                     Un particulier facturé comme entreprise, administration ou destinataire étranger est lui aussi soumis aux exigences
-                    de la SFEC : l'avertissement s'affiche à la saisie. Les fiches existantes restent modifiables même si elles sont incomplètes.
+                    de la facturation SFEC : l'avertissement s'affiche à la saisie. Les fiches existantes restent modifiables même si elles sont incomplètes.
                 </p>
 
                 <div class="mt-6 flex flex-wrap items-center justify-between gap-3">

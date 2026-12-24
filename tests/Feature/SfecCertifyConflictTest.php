@@ -116,7 +116,7 @@ class SfecCertifyConflictTest extends TestCase
             app(SfecService::class)->certify($invoice);
             $this->fail('Une SfecException était attendue pour un conflit de numéro.');
         } catch (SfecException $e) {
-            $this->assertStringContainsString('déjà utilisé chez SFEC par une autre facture', $e->getMessage());
+            $this->assertStringContainsString('déjà utilisé dans la facturation SFEC par une autre facture', $e->getMessage());
             $this->assertStringContainsString('Bolongo Sarah', $e->getMessage());
         }
 

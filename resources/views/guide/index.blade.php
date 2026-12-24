@@ -575,7 +575,7 @@
                             Depuis <strong>Paramètres du centre</strong>, cliquez sur <strong>Régler</strong> pour choisir les champs
                             obligatoires des particuliers, des entreprises et des assureurs. La mention <strong>SFEC</strong> signale les
                             informations exigées pour certifier une facture. Si vous rendez l'une d'elles facultative, le client peut être
-                            enregistré, mais il porte la mention <strong>« Incomplet pour la SFEC »</strong> et ses factures ne sont pas
+                            enregistré, mais il porte la mention <strong>« Incomplet pour la facturation SFEC »</strong> et ses factures ne sont pas
                             certifiables tant que sa fiche n'est pas complétée. Un filtre de la liste des clients permet de les retrouver.
                         </p>
                         <h4>Utilisateurs</h4>

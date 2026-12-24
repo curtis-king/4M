@@ -193,7 +193,7 @@ class ClientFieldsTest extends TestCase
 
         $this->put(route('clients.update', $client), $this->payload('entreprise', ['phone' => '-', 'address' => 'Après']))
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Fiche incomplète pour la SFEC : téléphone manquant, e-mail manquant, NIU manquant.'));
+            ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Fiche incomplète pour la facturation SFEC : téléphone manquant, e-mail manquant, NIU manquant.'));
         $this->assertSame('Après', $client->fresh()->address);
 
         $client->update(['email' => 'contact@exemple.test']);
@@ -226,7 +226,7 @@ class ClientFieldsTest extends TestCase
         $this->assertSame([$incomplete->id], SfecRecipient::incompleteClientIds());
         $this->get(route('clients.index', ['sfec' => 'incomplet']))->assertOk()
             ->assertSee('Entreprise incomplète')->assertDontSee('Entreprise complète')->assertDontSee('Particulier simple');
-        $this->get(route('clients.show', $incomplete))->assertOk()->assertSee('Incomplet pour la SFEC');
+        $this->get(route('clients.show', $incomplete))->assertOk()->assertSee('Incomplet pour la facturation SFEC');
     }
 
     public function test_import_keeps_incomplete_rows_and_reports_them(): void
@@ -244,10 +244,10 @@ class ClientFieldsTest extends TestCase
         $this->assertNull(Client::firstWhere('name', 'Entreprise fautive')->email);
 
         $this->assertSame([
-            [2, '« Entreprise vide » : fiche incomplète pour la SFEC — téléphone manquant, e-mail manquant, NIU manquant.'],
+            [2, '« Entreprise vide » : fiche incomplète pour la facturation SFEC — téléphone manquant, e-mail manquant, NIU manquant.'],
             [3, 'E-mail « pas-un-email » mal formé, non enregistré.'],
             [3, 'NIU « M123 » invalide (16 ou 17 caractères commençant par M ou P), non enregistré.'],
-            [3, '« Entreprise fautive » : fiche incomplète pour la SFEC — e-mail manquant, NIU manquant.'],
+            [3, '« Entreprise fautive » : fiche incomplète pour la facturation SFEC — e-mail manquant, NIU manquant.'],
             [4, '« Particulier sans adresse » : champ(s) obligatoire(s) à compléter — adresse.'],
         ], array_map(fn (array $warning) => [$warning['line'], $warning['message']], $result->warnings));
     }

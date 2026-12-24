@@ -306,7 +306,7 @@
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
                                     <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                        data-confirm="La facture sera transmise à la SFEC. Après certification, elle ne pourra plus être modifiée ni changer de statut." data-confirm-action="Certifier" data-confirm-tone="primary" data-confirm-title="Certifier cette facture ?">
+                                        data-confirm="La facture sera transmise pour la facturation SFEC. Après certification, elle ne pourra plus être modifiée ni changer de statut." data-confirm-action="Certifier" data-confirm-tone="primary" data-confirm-title="Certifier cette facture ?">
                                         Certifier SFEC
                                     </button>
                                 </form>

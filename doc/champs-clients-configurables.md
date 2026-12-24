@@ -5,7 +5,7 @@
 > Périmètre : création, modification, création rapide et import des clients de
 > l'application 4M (Laravel 13 / PHP 8.3)
 > Objet : permettre à un administrateur de choisir les champs obligatoires ou
-> facultatifs d'un client, en l'avertissant des conséquences pour la SFEC.
+> facultatifs d'un client, en l'avertissant des conséquences pour la facturation SFEC.
 > S'appuie sur : `doc/refonte-facturation-periodique.md` (§ 16) et
 > `doc/menu-et-identite-configurables.md` (écran de paramètres).
 
@@ -16,7 +16,7 @@
 Les champs obligatoires d'un client sont écrits dans le code, et ils diffèrent
 d'un écran à l'autre. Le centre ne peut pas les adapter à sa façon de travailler.
 
-De son côté, la SFEC refuse de certifier une facture si certaines informations du
+De son côté, la facturation SFEC refuse de certifier une facture si certaines informations du
 client manquent. Aujourd'hui, l'utilisateur ne l'apprend souvent qu'au moment de
 certifier.
 
@@ -29,7 +29,7 @@ L'objectif est double :
 
 - Ce n'est **pas** un éditeur de formulaire : aucun champ n'est créé, supprimé ou
   renommé.
-- Ce n'est **pas** un contournement de la SFEC : une facture dont le client est
+- Ce n'est **pas** un contournement de la facturation SFEC : une facture dont le client est
   incomplet reste impossible à certifier.
 - **Aucune règle de calcul** (prise en charge, remises, totaux) n'est touchée.
 
@@ -41,7 +41,7 @@ L'objectif est double :
 
 | Sujet | Décision |
 |---|---|
-| Champ exigé par la SFEC | L'administrateur **peut le rendre facultatif** ; il est averti des conséquences. |
+| Champ exigé par la facturation SFEC | L'administrateur **peut le rendre facultatif** ; il est averti des conséquences. |
 | Ancienne fiche incomplète | Sa modification **n'est pas bloquée** : un avertissement suffit. |
 
 ### 2.2 Choix proposés
@@ -57,7 +57,7 @@ L'objectif est double :
 
 ---
 
-## 3. Exigences réelles de la SFEC
+## 3. Exigences réelles de la facturation SFEC
 
 ### 3.1 Méthode
 
@@ -120,9 +120,9 @@ Un champ facultatif mais **mal rempli** est refusé, même pour un particulier.
 Trois défauts en découlent, à corriger avec ce chantier :
 
 1. Une entreprise peut être créée sans NIU, sans que rien ne le signale.
-2. La création rapide exige le téléphone d'un particulier, que la SFEC ne demande
+2. La création rapide exige le téléphone d'un particulier, que la facturation SFEC ne demande
    pas, mais pas l'e-mail d'une entreprise, qu'elle exige.
-3. L'import enregistre « - » comme téléphone, ce que la SFEC refuse même pour un
+3. L'import enregistre « - » comme téléphone, ce que la facturation SFEC refuse même pour un
    particulier.
 
 ---
@@ -187,7 +187,7 @@ NIU                      [ ] obligatoire    [x] obligatoire    [x] obligatoire
                                             SFEC               SFEC
 ──────────────────────────────────────────────────────────────────────────────
 ⚠ E-mail facultatif pour les entreprises : sans e-mail, leurs factures seront
-  refusées par la SFEC. La fiche devra être complétée avant la certification.
+  refusées par la facturation SFEC. La fiche devra être complétée avant la certification.
 
 [Rétablir le réglage d'origine]                                 [Enregistrer]
 ```
@@ -207,7 +207,7 @@ NIU                      [ ] obligatoire    [x] obligatoire    [x] obligatoire
   de client.
 - Un encadré **non bloquant** se met à jour pendant la saisie :
 
-> **Fiche incomplète pour la SFEC**
+> **Fiche incomplète pour la facturation SFEC**
 > E-mail manquant, NIU manquant. Vous pouvez enregistrer ce client, mais ses factures ne
 > pourront pas être certifiées avant d'avoir complété sa fiche.
 
@@ -230,13 +230,13 @@ NIU                      [ ] obligatoire    [x] obligatoire    [x] obligatoire
 
 ### 6.4 Liste et fiche client
 
-- Badge **« Incomplet pour la SFEC »** dans la liste et sur la fiche.
-- Filtre rapide « Incomplets pour la SFEC » dans la liste.
+- Badge **« Incomplet pour la facturation SFEC »** dans la liste et sur la fiche.
+- Filtre rapide « Incomplets pour la facturation SFEC » dans la liste.
 - La fiche détaille ce qui manque, avec un lien « Compléter ».
 
 ### 6.5 Certification d'une facture
 
-Avant l'envoi à la SFEC, la facture d'un client incomplet affiche un message en
+Avant l'envoi à la facturation SFEC, la facture d'un client incomplet affiche un message en
 français avec un lien vers la fiche : « Certification SFEC impossible : e-mail
 manquant, NIU manquant. » Auparavant, seul le NIU manquant était contrôlé ; les
 autres erreurs revenaient de l'API en anglais. Le même contrôle est refait dans
@@ -281,7 +281,7 @@ au réglage d'origine, avec un avertissement dans le journal.
 | `App\Support\SfecRecipient` | Exigences SFEC par type de destinataire (§ 3) et liste de ce qui manque pour un client |
 
 Aucun autre fichier ne contient d'exigence : les contrôleurs, les vues, l'import et
-`SfecService` utilisent ces deux classes. Si la SFEC change ses règles, un seul
+`SfecService` utilisent ces deux classes. Si la facturation SFEC change ses règles, un seul
 endroit est à modifier.
 
 ### 7.3 Routes
@@ -362,7 +362,7 @@ Les tests automatiques n'appellent **jamais** l'API SFEC.
 - [ ] Il rend l'e-mail facultatif pour les entreprises et voit l'avertissement
       SFEC avant d'enregistrer.
 - [ ] L'accueil crée une entreprise sans NIU et voit ce qui manque.
-- [ ] Cette entreprise porte le badge « Incomplet pour la SFEC ».
+- [ ] Cette entreprise porte le badge « Incomplet pour la facturation SFEC ».
 - [ ] La certification de sa facture est refusée avec un message clair et un lien
       vers sa fiche.
 - [ ] Une fois la fiche complétée, la facture est certifiée.
@@ -388,7 +388,7 @@ Les tests automatiques n'appellent **jamais** l'API SFEC.
 | Risque ou limite | Réponse |
 |---|---|
 | L'API de production pourrait différer du sandbox | Exigences réunies dans une seule classe ; le refus de l'API reste affiché. |
-| La SFEC change ses règles | Reprendre la méthode du § 3.1, puis modifier `SfecRecipient`. |
+| La facturation SFEC change ses règles | Reprendre la méthode du § 3.1, puis modifier `SfecRecipient`. |
 | Beaucoup de fiches incomplètes si un champ exigé devient facultatif | Avertissement au réglage, badge et filtre pour les retrouver. |
 | Le format exact des téléphones acceptés n'est pas documenté | Seule l'absence de chiffres est signalée d'office ; le reste est contrôlé par l'API. |
 | Un brouillon enregistré avant un changement de réglage | Les règles en vigueur à l'enregistrement s'appliquent. |

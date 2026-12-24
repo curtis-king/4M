@@ -1200,7 +1200,7 @@ Remplace les « Conséquences appliquées » ci-dessus. Règles détaillées :
 - Les champs obligatoires d'un client se règlent par type de client dans
   **Paramètres du centre → Champs des clients** (`App\Support\ClientFields`).
   Réglage d'origine : téléphone et e-mail pour les entreprises et les assureurs.
-- Les exigences de la SFEC (`App\Support\SfecRecipient`) déclenchent des
+- Les exigences de la facturation SFEC (`App\Support\SfecRecipient`) déclenchent des
   avertissements, jamais un blocage à la saisie. Le NIU est exigé pour `business`.
 - `SfecService::certify()` refuse une facture dont le client est incomplet avant
   tout appel à l'API.
