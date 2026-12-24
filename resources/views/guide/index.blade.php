@@ -68,7 +68,22 @@
         .guide-signature { display: flex; }
         .guide-signature-top { justify-content: flex-end; margin-bottom: .75rem; }
         .guide-signature-end { justify-content: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--g-border); }
+        .guide-toc a[aria-current] { background: var(--g-brand-soft); color: var(--g-brand-dark); font-weight: 600; }
+        .guide-book-ready { position: relative; perspective: 2200px; perspective-origin: 50% 40vh; }
+        .guide-book-ready .guide-card { margin-top: 0; min-height: calc(100vh - 13rem); border-left: 3px solid #D6EFE0; }
+        .guide-book-ready .guide-card[hidden] { display: none; }
+        .guide-book-ready .guide-card[hidden="until-found"] { display: block; content-visibility: hidden; height: 0; min-height: 0; padding: 0; border: 0; box-shadow: none; }
+        .guide-book-ready h3:focus { outline: none; }
+        .guide-leaf { position: absolute; inset: 0 0 auto 0; z-index: 5; overflow: hidden; transform-origin: left center; backface-visibility: hidden; border-radius: 1rem; background: #fff; box-shadow: 0 10px 40px -8px rgba(16,24,40,.25); }
+        .guide-pager { position: sticky; bottom: .75rem; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .6rem .75rem; background: #fff; border: 1px solid var(--g-border); border-radius: 1rem; box-shadow: 0 4px 24px -4px rgba(16,24,40,.16); }
+        .guide-pager[hidden] { display: none; }
+        .guide-pager p { min-width: 0; margin: 0; text-align: center; font-size: .75rem; color: var(--g-muted); }
+        .guide-pager strong { display: block; font-size: .85rem; color: var(--g-ink); }
+        @media (max-width: 480px) { .guide-pager-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
         @media print {
+            .guide-pager, .guide-leaf { display: none !important; }
+            .guide-book .guide-card[hidden] { display: block !important; content-visibility: visible !important; height: auto !important; padding: 1.5rem !important; margin-top: 1.25rem !important; }
+            .guide-book .guide-card { min-height: 0 !important; }
             .guide-toc, .guide-print-hide { display: none !important; }
             .guide-shell { display: block; }
             .guide-card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid-page; }
@@ -87,7 +102,8 @@
                     Ce guide présente, écran par écran, les gestes quotidiens du laboratoire :
                     accueillir un patient, créer une visite, facturer, encaisser, suivre les devis,
                     gérer le catalogue et les réactifs, exporter vers la comptabilité et administrer
-                    votre espace. Cliquez sur une capture pour l'agrandir.
+                    votre espace. Tournez les feuilles avec les boutons, les flèches du clavier ← → ou en
+                    glissant le doigt. Cliquez sur une capture pour l'agrandir.
                 </p>
                 <div class="guide-chip-row">
                     <span class="guide-chip">Secrétariat</span>
@@ -120,6 +136,7 @@
                 </aside>
 
                 <div class="min-w-0">
+                    <div id="guide-book" class="guide-book">
                     {{-- 1. Démarrer --}}
                     <section id="demarrer" class="guide-card">
                         <h3><span class="guide-num">1</span> Démarrer et se repérer</h3>
@@ -710,6 +727,8 @@
                             Pour une question d'accès ou de paramétrage, contactez votre administrateur.
                         </div>
                     </section>
+                    </div>
+                    @include('guide._book')
                 </div>
             </div>
 

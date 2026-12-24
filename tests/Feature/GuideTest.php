@@ -74,4 +74,17 @@ class GuideTest extends TestCase
             $this->assertFileExists(public_path('img/guide/'.$image));
         }
     }
+
+    public function test_guide_is_a_book_with_one_sheet_per_section(): void
+    {
+        $html = $this->actingAs(User::factory()->create())->get(route('guide.index'))->assertOk()
+            ->assertSee('aria-label="Feuilleter le guide"', false)
+            ->getContent();
+
+        $book = substr($html, strpos($html, 'id="guide-book"'), strpos($html, 'id="guide-pager"') - strpos($html, 'id="guide-book"'));
+
+        $this->assertSame(14, substr_count($book, 'class="guide-card"'));
+        // Sans JavaScript, aucune feuille ne doit être masquée.
+        $this->assertStringNotContainsString(' hidden', $book);
+    }
 }
