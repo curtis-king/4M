@@ -318,6 +318,7 @@
                                     {{ $certificationBlock }}
                                 </p>
                             @endif
+                            <p class="text-center text-xs"><a href="{{ route('guide.index') }}#comprendre-sfec" class="link">Comprendre la facturation SFEC</a></p>
                             @endcan
 
                             @can('delete invoice')
