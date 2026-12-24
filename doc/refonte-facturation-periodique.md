@@ -1118,6 +1118,7 @@ les vues et tests.
   remise de prise en charge), le net (`subtotal`, `amount_after_discount`,
   `net_amount`, `total_amount`). La remise négociée au niveau facture est
   répartie sur les lignes comme auparavant.
+- Le `subtotal` de la **facture** est le total avant toute remise (voir § 18).
 - `assertPayloadConsistency()` est actif : toute incohérence entre somme des
   lignes et totaux de facture lève `SfecException` avant l'appel HTTP.
 - Aucun champ `third_party_coverage` ni `is_third_party_share` n'est émis.
@@ -1224,3 +1225,26 @@ Règles détaillées : `doc/facturation-flexible.md`. Les calculs du § 14 sont 
   Il est en lecture seule et n'a aucune valeur de facture.
 
 Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
+
+## 18. Total avant remise dans la requête SFEC (24/12/2026)
+
+Constat de la recette : la page de vérification officielle affichait un « Total HT »
+déjà net des remises (219 000), suivi de « Total Remises » 73 500 et d'un net à payer
+de 219 000. L'addition ne se lisait pas.
+
+| Champ de la facture | Valeur transmise | Exemple |
+|---|---|---|
+| `subtotal` (« Total HT ») | total **avant** toute remise | 292 500 |
+| `total_line_discount_amount` (« Total Remises ») | remises de ligne, prise en charge comprise | 73 500 |
+| `discount_amount` (« Escompte ») | remise négociée | 0 |
+| `total_amount` (« Total TTC ») et `amount_due` (« Net à payer ») | après remises, TVA comprise | 219 000 |
+
+`subtotal − total_line_discount_amount − discount_amount + TVA = amount_due`
+
+- Seul le `subtotal` de l'en-tête change. Celui des lignes reste « remise déjà
+  déduite », comme le demande la spécification. La TVA et le montant exonéré restent
+  calculés après remise.
+- L'exemple de la spécification donne un `subtotal` d'en-tête déjà net des remises de
+  ligne ; l'API du sandbox accepte aussi le total brut (vérifié le 24/12/2026).
+  Ce point complète `doc/inspection/audit-sfec-remise-globale.md`.
+- Les factures déjà certifiées ne changent pas.

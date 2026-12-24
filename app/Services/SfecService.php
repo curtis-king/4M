@@ -396,7 +396,10 @@ class SfecService
             'is_recipient_taxable' => (bool) ($client->is_taxable ?? false),
             'invoice_due_date' => optional($invoice->due_date)->toIso8601String(),
             'notes' => $this->limit($this->cleanString($invoice->notes), 500),
-            'subtotal' => $subtotal,
+            // Total avant toute remise : la facture certifiée doit se lire
+            // « total − remises = net à payer ». Les lignes, elles, portent
+            // un sous-total remise déduite, comme l'exige la spécification.
+            'subtotal' => round($subtotal + $totalLineDiscount, 2),
             'total_tax_t_amount' => $taxT,
             'total_tax_r_amount' => $taxR,
             'total_exempt_amount' => $exempt,
@@ -430,18 +433,24 @@ class SfecService
     {
         $sum = fn (string $key): float => round(array_sum(array_column($payload['items'], $key)), 2);
 
+        $afterLineDiscounts = round($payload['subtotal'] - $payload['total_line_discount_amount'], 2);
+
         $checks = [
-            'somme des sous-totaux ≠ sous-total facture' => [$sum('subtotal'), $payload['subtotal']],
-            'somme des montants après remise ≠ sous-total − remise globale' => [
+            'somme des remises de ligne ≠ total des remises de ligne' => [
+                $sum('discount_amount'),
+                $payload['total_line_discount_amount'],
+            ],
+            'somme des sous-totaux ≠ sous-total facture − remises de ligne' => [$sum('subtotal'), $afterLineDiscounts],
+            'somme des montants après remise ≠ sous-total − remises' => [
                 $sum('amount_after_discount'),
-                round($payload['subtotal'] - $payload['discount_amount'], 2),
+                round($afterLineDiscounts - $payload['discount_amount'], 2),
             ],
             'somme des TVA de ligne ≠ TVA totale' => [$sum('tax_amount'), $payload['total_tax_amount']],
             'somme des nets de ligne ≠ total facture' => [$sum('net_amount'), $payload['total_amount']],
-            'total ≠ sous-total − remise + taxes + centimes + timbre' => [
+            'total ≠ sous-total − remises + taxes + centimes + timbre' => [
                 $payload['total_amount'],
                 round(
-                    $payload['subtotal'] - $payload['discount_amount']
+                    $afterLineDiscounts - $payload['discount_amount']
                     + $payload['total_tax_amount']
                     + $payload['additional_cent_tax']
                     + $payload['electronic_stamp_duty'],
