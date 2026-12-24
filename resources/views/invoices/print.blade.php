@@ -56,7 +56,7 @@
 
     <header class="brand">
         <div>
-            <img src="{{ $company->logo ?: asset('img/logo.png') }}"
+            <img src="{{ $company->logoUrl() }}"
                  alt="Logo {{ $company->name }}" class="logo">
         </div>
 

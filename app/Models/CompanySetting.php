@@ -3,9 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class CompanySetting extends Model
 {
+    public const DEFAULT_APP_NAME = '4M Santé';
+
+    public const DEFAULT_APP_TAGLINE = 'Diagnostic & expertise';
+
+    public const DEFAULT_NAME = "CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE";
+
+    private const CURRENT = 'company-settings.current';
+
     protected $fillable = [
         'name',
         'niu',
@@ -28,7 +37,20 @@ class CompanySetting extends Model
         'accounting_caisse',
         'accounting_banque',
         'accounting_assurance',
+        'app_name',
+        'app_tagline',
+        'logo_path',
+        'navigation',
     ];
+
+    protected $casts = [
+        'navigation' => 'array',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app()->forgetInstance(self::CURRENT));
+    }
 
     public function setNiuAttribute($value): void
     {
@@ -38,7 +60,7 @@ class CompanySetting extends Model
     public static function instance(): static
     {
         return static::firstOrCreate([], [
-            'name' => "CENTRE 4M DE SANTE DU DIAGNOSTIC ET DE L'EXPERTISE",
+            'name' => self::DEFAULT_NAME,
             'niu' => '',
             'address' => '',
             'phone' => '',
@@ -46,5 +68,49 @@ class CompanySetting extends Model
             'nif' => '',
             'rc' => '',
         ]);
+    }
+
+    /**
+     * Paramètres en lecture seule pour l'affichage (menu, logo, nom) : lus une
+     * seule fois par requête, sans créer la ligne si elle n'existe pas encore.
+     */
+    public static function current(): static
+    {
+        if (! app()->bound(self::CURRENT)) {
+            app()->instance(self::CURRENT, static::query()->first() ?? new static);
+        }
+
+        return app(self::CURRENT);
+    }
+
+    public function displayName(): string
+    {
+        return $this->app_name ?: self::DEFAULT_APP_NAME;
+    }
+
+    public function displayTagline(): string
+    {
+        return $this->app_tagline ?: self::DEFAULT_APP_TAGLINE;
+    }
+
+    /** Un logo personnalisé (fichier envoyé ou ancienne adresse web) est-il utilisé ? */
+    public function hasCustomLogo(): bool
+    {
+        return $this->uploadedLogoExists() || (bool) $this->logo;
+    }
+
+    /** Logo envoyé, sinon ancienne adresse web, sinon logo d'origine. */
+    public function logoUrl(): string
+    {
+        if ($this->uploadedLogoExists()) {
+            return asset('storage/'.$this->logo_path);
+        }
+
+        return $this->logo ?: asset('img/logo.png');
+    }
+
+    private function uploadedLogoExists(): bool
+    {
+        return $this->logo_path && Storage::disk('public')->exists($this->logo_path);
     }
 }

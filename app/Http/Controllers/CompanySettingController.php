@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CompanySetting;
 use App\Rules\NiuRule;
+use App\Services\PermissionSyncService;
 use Illuminate\Http\Request;
 
 class CompanySettingController extends Controller
@@ -20,7 +21,6 @@ class CompanySettingController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'niu' => ['required', 'string', new NiuRule],
-            'logo' => 'nullable|string|max:500',
             'address' => 'required|string',
             'phone' => 'required|string|max:50',
             'email' => 'required|email|max:255',
@@ -51,7 +51,7 @@ class CompanySettingController extends Controller
      * Recrée les permissions manquantes et vide le cache Spatie
      * (débloque un utilisateur qui obtient 403 malgré ses permissions accordées).
      */
-    public function repairAccess(\App\Services\PermissionSyncService $sync)
+    public function repairAccess(PermissionSyncService $sync)
     {
         $result = $sync->sync();
 

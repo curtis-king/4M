@@ -1,7 +1,9 @@
 @php
     use App\Support\Navigation;
 
+    $identity = \App\Models\CompanySetting::current();
     $navGroups = Navigation::visibleGroups();
+    $activeRoute = Navigation::activeRoute($navGroups);
     $initials = collect(explode(' ', Auth::user()->name))
         ->filter()
         ->map(fn ($n) => mb_strtoupper(mb_substr($n, 0, 1)))
@@ -20,10 +22,10 @@
 
     {{-- Identité --}}
     <div class="flex h-16 shrink-0 items-center gap-3 border-b border-ink-100 px-4" :class="collapsed && 'lg:justify-center lg:px-0'">
-        <img src="{{ asset('img/logo.png') }}" alt="" class="h-9 w-9 shrink-0 rounded-lg object-contain" />
+        <img src="{{ $identity->logoUrl() }}" alt="" class="h-9 w-9 shrink-0 rounded-lg object-contain" />
         <div class="min-w-0 flex-1 leading-tight" :class="collapsed && 'lg:hidden'">
-            <p class="text-sm font-semibold text-ink-900">4M Santé</p>
-            <p class="truncate text-xs text-ink-600">Diagnostic &amp; expertise</p>
+            <p class="truncate text-sm font-semibold text-ink-900">{{ $identity->displayName() }}</p>
+            <p class="truncate text-xs text-ink-600">{{ $identity->displayTagline() }}</p>
         </div>
         <button type="button" @click="sidebarOpen = false" class="rounded-lg p-1.5 text-ink-400 hover:bg-ink-25 hover:text-ink-900 lg:hidden" aria-label="Fermer le menu">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -37,7 +39,7 @@
                 <p class="overline mb-1 px-3" :class="collapsed && 'lg:sr-only'">{{ $group['label'] }}</p>
                 <ul class="space-y-0.5">
                     @foreach ($group['items'] as $item)
-                        @php $active = Navigation::isActive($item); @endphp
+                        @php $active = $item['route'] === $activeRoute; @endphp
                         <li>
                             <a href="{{ route($item['route']) }}"
                                 @if ($active) aria-current="page" @endif
