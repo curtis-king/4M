@@ -31,6 +31,9 @@ Route::get('/', function () {
 });
 
 // Alias singuliers : les URL saisies au singulier redirigent vers les routes réelles.
+// Logo du centre : public (page de connexion), sans session pour rester en cache.
+Route::get('/identite/logo/{file}', [AppearanceController::class, 'logo'])->withoutMiddleware('web')->name('identity.logo');
+
 Route::redirect('invoice/create', '/invoices/create');
 Route::redirect('invoice/{invoice}', '/invoices/{invoice}');
 Route::redirect('invoice', '/invoices');

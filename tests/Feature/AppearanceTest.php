@@ -253,28 +253,39 @@ class AppearanceTest extends TestCase
 
     public function test_identity_is_shown_everywhere_and_can_be_replaced(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $this->actingAs($this->user(['manage settings', 'view financial data']));
         $url = route('settings.appearance.identity');
 
         $this->put($url, ['app_name' => 'Labo Test', 'app_tagline' => 'Analyses', 'logo' => UploadedFile::fake()->image('logo.png', 200, 100)])
             ->assertSessionHasNoErrors();
         $first = CompanySetting::instance()->logo_path;
-        Storage::disk('public')->assertExists($first);
+        Storage::disk('local')->assertExists($first);
 
         $this->get(route('settings.edit'))->assertOk()
             ->assertSee('<title>Labo Test</title>', false)
             ->assertSee('Analyses')
-            ->assertSee('storage/'.$first);
-        $this->assertStringEndsWith('storage/'.$first, CompanySetting::instance()->logoUrl());
+            ->assertSee('identite/logo/'.basename($first));
+        $this->assertStringEndsWith('identite/logo/'.basename($first), CompanySetting::instance()->logoUrl());
+        $firstUrl = CompanySetting::instance()->logoUrl();
 
         $this->put($url, ['logo' => UploadedFile::fake()->image('autre.jpg', 300, 300)])->assertSessionHasNoErrors();
         $second = CompanySetting::instance()->logo_path;
-        Storage::disk('public')->assertMissing($first);
-        Storage::disk('public')->assertExists($second);
+        Storage::disk('local')->assertMissing($first);
+        Storage::disk('local')->assertExists($second);
+
+        // Visible sans connexion ; l'ancien logo ne l'est plus.
+        auth()->logout();
+        $response = $this->get(CompanySetting::instance()->logoUrl())->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame([], $response->headers->getCookies());
+        $this->get($firstUrl)->assertNotFound();
+        $this->get('/identite/logo/.gitignore')->assertNotFound();
+        $this->actingAs($this->user(['manage settings', 'view financial data']));
 
         $this->put($url, ['remove_logo' => '1'])->assertSessionHasNoErrors();
-        Storage::disk('public')->assertMissing($second);
+        Storage::disk('local')->assertMissing($second);
         $this->assertStringEndsWith('img/logo.png', CompanySetting::instance()->logoUrl());
 
         // Nom et sous-titre laissés vides : textes d'origine.
@@ -295,7 +306,7 @@ class AppearanceTest extends TestCase
 
     public function test_unsafe_or_oversized_logos_are_refused(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $this->actingAs($this->user(['manage settings']));
         $svg = UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>');
         $disguised = UploadedFile::fake()->createWithContent('logo.png', '<?php echo 1;');
@@ -305,7 +316,7 @@ class AppearanceTest extends TestCase
         }
 
         $this->assertNull(CompanySetting::instance()->logo_path);
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_saving_the_center_settings_keeps_the_existing_logo(): void
