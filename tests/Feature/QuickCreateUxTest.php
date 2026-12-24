@@ -188,6 +188,7 @@ class QuickCreateUxTest extends TestCase
                 'type' => 'assureur',
                 'name' => 'Assureur autorisé',
                 'phone' => '0610000000',
+                'email' => 'contact@assureur.test',
             ])
             ->assertCreated()
             ->assertJsonPath('client.type', 'assureur');

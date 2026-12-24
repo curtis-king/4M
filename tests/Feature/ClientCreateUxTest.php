@@ -198,12 +198,14 @@ class ClientCreateUxTest extends TestCase
         $response = $this->actingAs($this->admin())
             ->get(route('clients.create'))
             ->assertOk()
-            ->assertSee('requiresContact()', false)
-            ->assertDontSee("recipientType === 'business'", false);
+            ->assertSee('ClientRules.isRequired(this.clientType, field)', false)
+            ->assertSee('Fiche incomplète pour la SFEC');
 
         $html = $response->getContent();
 
-        $this->assertGreaterThanOrEqual(2, substr_count($html, ':required="requiresContact()"'));
+        foreach (['phone', 'email', 'niu', 'rccm'] as $field) {
+            $this->assertStringContainsString(":required=\"isRequired('$field')\"", $html);
+        }
         $this->assertStringNotContainsString('pattern="[0-9+ ]{8,20}" required', $html);
     }
 
@@ -220,12 +222,14 @@ class ClientCreateUxTest extends TestCase
         $response = $this->actingAs($this->admin())
             ->get(route('clients.edit', $client))
             ->assertOk()
-            ->assertSee('requiresContact()', false)
-            ->assertDontSee("recipientType === 'business'", false);
+            ->assertSee('ClientRules.isRequired(this.clientType, field)', false)
+            ->assertSee('Fiche incomplète pour la SFEC');
 
         $html = $response->getContent();
 
-        $this->assertGreaterThanOrEqual(2, substr_count($html, ':required="requiresContact()"'));
+        foreach (['phone', 'email', 'niu', 'rccm'] as $field) {
+            $this->assertStringContainsString(":required=\"isRequired('$field')\"", $html);
+        }
     }
 
     public function test_store_individual_does_not_require_phone_email_or_rccm(): void

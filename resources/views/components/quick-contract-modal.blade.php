@@ -13,6 +13,7 @@
 @endphp
 
 @if ($canEditClient)
+    <x-client-rules-script />
     @once
         <script>
             function quickContractModal(config = {}) {
@@ -27,8 +28,6 @@
                     form: {
                         insurer_id: '',
                         new_insurer_name: '',
-                        new_insurer_phone: '',
-                        new_insurer_email: '',
                         new_insurer_discount_rate: '',
                         coverage_rate: '',
                         start_date: '',
@@ -37,6 +36,21 @@
                     },
                     error: '',
                     saving: false,
+
+                    emptyInsurer() {
+                        return Object.fromEntries(ClientRules.fields.assureur.map((field) => ['new_insurer_' + field, '']));
+                    },
+
+                    showsField(field) {
+                        return ['phone', 'email', 'niu'].includes(field) || ClientRules.isRequired('assureur', field);
+                    },
+
+                    sfecIssues() {
+                        if (this.form.insurer_id !== '__new__') return [];
+                        return ClientRules.sfecIssues('assureur', null, {
+                            phone: this.form.new_insurer_phone, email: this.form.new_insurer_email, niu: this.form.new_insurer_niu,
+                        });
+                    },
 
                     today() {
                         const d = new Date();
@@ -57,8 +71,7 @@
                                 ? String(this.insurers[0].id)
                                 : (this.canCreateInsurer ? '__new__' : ''),
                             new_insurer_name: '',
-                            new_insurer_phone: '',
-                            new_insurer_email: '',
+                            ...this.emptyInsurer(),
                             new_insurer_discount_rate: '',
                             coverage_rate: '',
                             start_date: this.today(),
@@ -89,8 +102,11 @@
                             this.error = 'Le nom du nouvel assureur est obligatoire.';
                             return;
                         }
-                        if (creatingInsurer && !(this.form.new_insurer_phone || '').trim()) {
-                            this.error = 'Le téléphone du nouvel assureur est obligatoire.';
+                        const missing = creatingInsurer
+                            ? ClientRules.required.assureur.find((field) => !(this.form['new_insurer_' + field] || '').trim())
+                            : null;
+                        if (missing) {
+                            this.error = `Nouvel assureur : le champ « ${ClientRules.names[missing]} » est obligatoire.`;
                             return;
                         }
 
@@ -103,8 +119,9 @@
 
                         if (creatingInsurer) {
                             payload.new_insurer_name = (this.form.new_insurer_name || '').trim();
-                            payload.new_insurer_phone = (this.form.new_insurer_phone || '').trim();
-                            payload.new_insurer_email = (this.form.new_insurer_email || '').trim() || null;
+                            for (const field of ClientRules.fields.assureur) {
+                                payload['new_insurer_' + field] = (this.form['new_insurer_' + field] || '').trim() || null;
+                            }
                             payload.new_insurer_discount_rate = this.form.new_insurer_discount_rate === ''
                                 ? null
                                 : this.form.new_insurer_discount_rate;
@@ -214,21 +231,13 @@
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-600 mb-1">Téléphone *</label>
-                            <input type="tel" x-model="form.new_insurer_phone" maxlength="20" inputmode="tel" placeholder="+242 06 XXX XXXX"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                        </div>
-                        <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Remise négociée (%)</label>
                             <input type="number" x-model="form.new_insurer_discount_rate" step="0.5" min="0" max="100" placeholder="0"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
-                            <input type="email" x-model="form.new_insurer_email" maxlength="255" placeholder="contact@assureur.cg"
-                                class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                        </div>
+                        <x-client-quick-fields :fields="\App\Support\ClientFields::fieldsFor('assureur')" model="form.new_insurer_" type="'assureur'" enabled="form.insurer_id === '__new__'" />
                     </div>
+                    <x-client-sfec-notice />
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

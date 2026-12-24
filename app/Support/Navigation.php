@@ -256,6 +256,7 @@ class Navigation
             'assureurs.assures' => 'Fiche assureur',
             'assureurs.index' => 'Assureurs',
             'settings.appearance.edit' => 'Apparence et menu',
+            'settings.client-fields.edit' => 'Champs des clients',
         ];
 
         if (isset($specific[$routeName])) {

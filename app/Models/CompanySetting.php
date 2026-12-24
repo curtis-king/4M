@@ -44,10 +44,12 @@ class CompanySetting extends Model
         'app_tagline',
         'logo_path',
         'navigation',
+        'client_required_fields',
     ];
 
     protected $casts = [
         'navigation' => 'array',
+        'client_required_fields' => 'array',
     ];
 
     protected static function booted(): void
