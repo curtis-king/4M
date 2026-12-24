@@ -46,7 +46,7 @@
                         <a href="{{ route('clients.index', array_filter(['type' => request('type'), 'search' => request('search'), 'sfec' => $sfecActive ? null : 'incomplet'])) }}"
                             @if ($sfecActive) aria-current="true" title="Retirer ce filtre" @endif
                             class="rounded-full px-3 py-1 text-sm font-medium transition {{ $sfecActive ? 'bg-brand-600 text-white' : 'bg-warning-soft text-warning hover:bg-ink-200' }}">
-                            Incomplets pour la SFEC <span class="ml-0.5 text-xs opacity-75">{{ $incompleteCount }}</span>
+                            Incomplets pour la facturation SFEC <span class="ml-0.5 text-xs opacity-75">{{ $incompleteCount }}</span>
                         </a>
                     @endif
                 </nav>
@@ -101,7 +101,7 @@
                                     <td class="px-6 py-3 whitespace-nowrap">
                                         <span class="badge {{ $typeBadges[$client->type] ?? 'badge-neutral' }}">{{ $client->display_type }}</span>
                                         @if ($sfecIssues = \App\Support\SfecRecipient::clientIssues($client))
-                                            <span class="badge badge-warning mt-1 block w-fit" title="{{ ucfirst(implode(', ', $sfecIssues)) }}">Incomplet pour la SFEC</span>
+                                            <span class="badge badge-warning mt-1 block w-fit" title="{{ ucfirst(implode(', ', $sfecIssues)) }}">Incomplet pour la facturation SFEC</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-3 text-sm text-ink-600">

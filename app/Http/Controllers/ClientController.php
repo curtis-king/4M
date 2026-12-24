@@ -271,7 +271,7 @@ class ClientController extends Controller
 
         return $issues === []
             ? $message
-            : $message.' Fiche incomplète pour la SFEC : '.implode(', ', $issues).'.';
+            : $message.' Fiche incomplète pour la facturation SFEC : '.implode(', ', $issues).'.';
     }
 
     private function ensureCanQuickCreateClient(string $type): void

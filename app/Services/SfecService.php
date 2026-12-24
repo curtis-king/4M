@@ -85,7 +85,7 @@ class SfecService
                         ]);
 
                         throw new SfecException(
-                            "Le numéro de facture {$invoice->number} est déjà utilisé chez SFEC par une autre facture ({$mismatch}). "
+                            "Le numéro de facture {$invoice->number} est déjà utilisé dans la facturation SFEC par une autre facture ({$mismatch}). "
                             .'La facture locale n\'a pas été marquée certifiée : attribuez-lui un nouveau numéro.'
                         );
                     }
@@ -263,7 +263,7 @@ class SfecService
 
             if ($quantity < 1) {
                 throw new SfecException(sprintf(
-                    'La ligne « %s » a une quantité de %s : SFEC exige une quantité minimale de 1.',
+                    'La ligne « %s » a une quantité de %s : la facturation SFEC exige une quantité minimale de 1.',
                     $item->description,
                     $quantity
                 ));
@@ -271,7 +271,7 @@ class SfecService
 
             if ($unitPrice < 1) {
                 throw new SfecException(sprintf(
-                    'La ligne « %s » a un prix unitaire de %s : SFEC exige un prix unitaire minimal de 1.',
+                    'La ligne « %s » a un prix unitaire de %s : la facturation SFEC exige un prix unitaire minimal de 1.',
                     $item->description,
                     $unitPrice
                 ));

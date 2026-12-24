@@ -24,7 +24,7 @@ class ClientFieldsController extends Controller
         $missing = [];
 
         foreach (array_keys(ClientFields::TYPES) as $type) {
-            // Un champ exigé par la SFEC mais non configurable (le nom) n'est pas listé.
+            // Un champ exigé par la facturation SFEC mais non configurable (le nom) n'est pas listé.
             $sfec[$type] = array_values(array_intersect(
                 ClientFields::fieldsFor($type),
                 SfecRecipient::REQUIRED[SfecRecipient::typeFor($type, null)]

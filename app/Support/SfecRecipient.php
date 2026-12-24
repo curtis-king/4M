@@ -6,11 +6,11 @@ use App\Models\Client;
 use App\Models\Invoice;
 
 /**
- * Informations du destinataire exigées par la SFEC pour certifier une facture
+ * Informations du destinataire exigées par la facturation SFEC pour certifier une facture
  * (doc/champs-clients-configurables.md § 3).
  *
  * Relevé sur l'API réelle (sandbox) le 24/12/2026 : elle diffère d'openapi.yaml.
- * C'est le seul endroit à modifier si la SFEC change ses règles.
+ * C'est le seul endroit à modifier si la facturation SFEC change ses règles.
  */
 class SfecRecipient
 {
@@ -47,7 +47,7 @@ class SfecRecipient
     }
 
     /**
-     * Valeur transmissible à la SFEC, ou null si elle est vide ou inutilisable
+     * Valeur transmissible à la facturation SFEC, ou null si elle est vide ou inutilisable
      * (elle serait refusée : téléphone « - », e-mail mal formé, NIU trop court…).
      */
     public static function usable(string $field, mixed $value): ?string

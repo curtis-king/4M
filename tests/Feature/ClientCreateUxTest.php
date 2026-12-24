@@ -199,7 +199,7 @@ class ClientCreateUxTest extends TestCase
             ->get(route('clients.create'))
             ->assertOk()
             ->assertSee('ClientRules.isRequired(this.clientType, field)', false)
-            ->assertSee('Fiche incomplète pour la SFEC');
+            ->assertSee('Fiche incomplète pour la facturation SFEC');
 
         $html = $response->getContent();
 
@@ -223,7 +223,7 @@ class ClientCreateUxTest extends TestCase
             ->get(route('clients.edit', $client))
             ->assertOk()
             ->assertSee('ClientRules.isRequired(this.clientType, field)', false)
-            ->assertSee('Fiche incomplète pour la SFEC');
+            ->assertSee('Fiche incomplète pour la facturation SFEC');
 
         $html = $response->getContent();
 

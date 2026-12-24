@@ -144,7 +144,7 @@ class ClientImporter extends BaseImporter
         }
 
         if ($issues = SfecRecipient::clientIssues($client)) {
-            $result->addWarning($line, "« {$client->name} » : fiche incomplète pour la SFEC — ".implode(', ', $issues).'.');
+            $result->addWarning($line, "« {$client->name} » : fiche incomplète pour la facturation SFEC — ".implode(', ', $issues).'.');
         }
     }
 }
