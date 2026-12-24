@@ -48,7 +48,7 @@ class PageCatalog
      *
      * - can     : permissions exigées par la route (toutes nécessaires) ;
      * - unless  : entrée masquée si l'utilisateur possède une de ces permissions,
-     *             sauf si l'administrateur a coché « Toujours afficher » ;
+     *             sauf pour un administrateur ou si « Toujours afficher » est coché ;
      * - active  : routes pour lesquelles l'entrée est mise en évidence ;
      * - default : présente dans le menu d'origine.
      *
@@ -68,7 +68,8 @@ class PageCatalog
             'clients.index' => ['group' => 'reception', 'label' => 'Patients & clients', 'description' => 'Annuaire des particuliers et des entreprises.', 'keywords' => ['annuaire', 'répertoire', 'entreprises'], 'icon' => 'clients', 'can' => ['view clients'], 'active' => ['clients.*', 'assureurs.*'], 'default' => true],
             'clients.create' => ['group' => 'reception', 'label' => 'Nouveau client', 'description' => 'Créer un particulier ou une entreprise.', 'keywords' => ['ajouter', 'patient', 'entreprise'], 'icon' => 'clients', 'can' => ['view clients', 'create client']],
             // Annuaire unique : les assureurs sont un onglet de « Patients & clients » ;
-            // l'entrée séparée ne reste que pour qui n'a pas accès à l'annuaire.
+            // l'entrée séparée ne reste que pour les administrateurs et pour qui
+            // n'a pas accès à l'annuaire.
             'assureurs.index' => ['group' => 'reception', 'label' => 'Assureurs', 'description' => 'Liste des assureurs et accès à leurs assurés.', 'keywords' => ['assurances', 'mutuelle', 'prise en charge'], 'icon' => 'insurers', 'can' => ['manage insurers'], 'unless' => ['view clients'], 'active' => ['assureurs.*'], 'default' => true],
 
             // Facturation

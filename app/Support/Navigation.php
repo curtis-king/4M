@@ -272,7 +272,10 @@ class Navigation
 
     private static function allowed(array $item): bool
     {
-        if (isset($item['unless']) && ! $item['always'] && Gate::any($item['unless'])) {
+        // Entrée en doublon pour qui a déjà la rubrique ; un administrateur voit tout.
+        if (isset($item['unless']) && ! $item['always']
+            && ! auth()->user()?->hasRole('administrateur')
+            && Gate::any($item['unless'])) {
             return false;
         }
 

@@ -128,8 +128,9 @@ relire par le centre. « Menu » indique la présence dans le menu par défaut.
 | Guide d'utilisation | `guide.index` | Mode d'emploi de l'application. | — | ✓ |
 | Mon profil | `profile.edit` | Nom, e-mail et mot de passe de l'utilisateur connecté. | — | |
 
-(1) Affiché seulement aux utilisateurs qui n'ont pas accès à « Patients &
-clients », où les assureurs sont déjà un onglet. Une case « Toujours afficher »
+(1) Affiché aux administrateurs, qui voient toutes les entrées, et aux
+utilisateurs qui n'ont pas accès à « Patients & clients », où les assureurs sont
+déjà un onglet. Une case « Toujours afficher »
 permettra de lever cette condition.
 (2) Ne peut pas être masqué (§ 7).
 
@@ -444,7 +445,7 @@ des travaux absents de GitHub, dont la page « Guide d'utilisation ».
 ## 13 bis. Avancement
 
 - Implémenté sur `feature/menu-configurable` (24/12/2026), étapes 1 à 6.
-- Tests : `PageCatalogTest` (3 tests) et `AppearanceTest` (19 tests) ; suite
+- Tests : `PageCatalogTest` (3 tests) et `AppearanceTest` (20 tests) ; suite
   complète au vert.
 - Vérifié dans un navigateur à 1366 px et 390 px : renommage, ajout par
   recherche, déplacement, masquage, nouveau groupe, logo, nom, rétablissement.

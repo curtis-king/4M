@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -214,6 +215,22 @@ class AppearanceTest extends TestCase
 
         $this->get(route('devis.index'))->assertOk();
         $this->assertSame(['Facturation', 'Devis'], array_column(Navigation::breadcrumb(), 'label'));
+    }
+
+    public function test_administrator_sees_the_insurers_entry_unless_it_is_hidden(): void
+    {
+        Role::firstOrCreate(['name' => 'administrateur']);
+        $admin = $this->user(['manage settings', 'view clients', 'manage insurers'])->assignRole('administrateur');
+        $this->actingAs($admin);
+        $this->assertSame(['Patients & clients', 'Assureurs'], $this->menu()['Accueil']);
+
+        $this->get(route('assureurs.index'))->assertOk();
+        $this->assertSame('assureurs.index', Navigation::activeRoute(Navigation::visibleGroups()));
+
+        $this->saveMenu([['key' => 'reception', 'label' => 'Accueil', 'items' => [
+            ['route' => 'clients.index'], ['route' => 'assureurs.index', 'hidden' => true],
+        ]]]);
+        $this->assertSame(['Patients & clients'], $this->menu()['Accueil']);
     }
 
     public function test_insurers_entry_can_always_be_shown(): void
