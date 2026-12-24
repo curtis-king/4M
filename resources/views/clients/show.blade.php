@@ -33,6 +33,11 @@
                 @if ($canFin && $balanceDue > 0.01)
                     <span class="badge badge-warning">Solde dû : {{ \App\Support\Ui::money($balanceDue) }} FCFA</span>
                 @endif
+                @can('view invoices')
+                    @can('print invoice')
+                    <a href="{{ route('invoices.report.index', ['recipient_id' => $client->id]) }}" class="btn btn-secondary">Relevé détaillé</a>
+                    @endcan
+                @endcan
                 @can('edit client')
                 <a href="{{ route('clients.edit', $client) }}" class="btn btn-secondary">Modifier</a>
                 @endcan
