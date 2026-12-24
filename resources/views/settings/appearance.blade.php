@@ -94,10 +94,13 @@
                                                     <p class="truncate text-sm font-medium" :class="item.hidden ? 'text-ink-400' : 'text-ink-900'">
                                                         <span x-text="item.label.trim() || pages[item.route].label"></span>
                                                         <span class="badge badge-neutral" x-show="item.hidden">Masquée</span>
+                                                        <span class="badge badge-warning" x-show="isLimited(item)">Affichage limité</span>
                                                     </p>
                                                     <p class="truncate text-xs text-ink-600" x-show="item.label.trim() && item.label.trim() !== pages[item.route].label" x-text="'D’origine : ' + pages[item.route].label"></p>
+                                                    <p class="text-xs text-ink-600" x-show="isLimited(item)">Visible seulement par les administrateurs et par ceux qui n'ont pas accès à « Patients &amp; clients ».</p>
                                                 </div>
                                             </div>
+                                            <button type="button" class="btn btn-secondary btn-sm" x-show="isLimited(item)" @click="item.always = true" :aria-label="'Toujours afficher ' + item.label">Toujours afficher</button>
                                             <button type="button" class="btn btn-ghost btn-sm" @click="editing = editing === item.route ? null : item.route" :aria-expanded="(editing === item.route).toString()" :aria-label="'Modifier ' + item.label">Modifier</button>
                                             <button type="button" class="btn btn-secondary btn-sm" @click="move(group.items, i, -1)" :disabled="i === 0" :aria-label="'Monter ' + item.label">Monter</button>
                                             <button type="button" class="btn btn-secondary btn-sm" @click="move(group.items, i, 1)" :disabled="i === group.items.length - 1" :aria-label="'Descendre ' + item.label">Descendre</button>
@@ -194,6 +197,10 @@
                 move(list, index, step) {
                     const [moved] = list.splice(index, 1);
                     list.splice(index + step, 0, moved);
+                },
+                // Entrée absente du menu d'une partie des utilisateurs qui ont pourtant accès à la page.
+                isLimited(item) {
+                    return this.pages[item.route].conditional && !item.always && !item.hidden;
                 },
                 // Une page d'origine reste listée comme masquée ; une page ajoutée est retirée.
                 toggle(group, index) {

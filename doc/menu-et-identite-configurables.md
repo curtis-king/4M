@@ -294,6 +294,9 @@ Menu                                              [Rétablir le menu d'origine]
   y sont signalées et ne peuvent pas être ajoutées deux fois.
 - **Modifier** permet de changer le nom, l'icône (parmi celles du projet) et le
   groupe. Le nom d'origine reste affiché.
+- **Affichage limité** : ce badge signale, sans ouvrir « Modifier », une entrée
+  réservée à une partie des utilisateurs (« Assureurs », § 3.2). Le bouton
+  « Toujours afficher », sur la même ligne, lève la limite.
 - **Supprimer un groupe** n'est possible que s'il est vide.
 - **Rétablir le menu d'origine** demande une confirmation (`data-confirm`) et ne
   touche pas à l'identité.
