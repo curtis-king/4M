@@ -57,7 +57,7 @@
 
     <main class="sheet">
         <header class="brand">
-            <div><img src="{{ $company->logo ?: asset('img/logo.png') }}" alt="Logo {{ $company->name }}" class="logo"></div>
+            <div><img src="{{ $company->logoUrl() }}" alt="Logo {{ $company->name }}" class="logo"></div>
             <div>
                 <h1 class="company-name">{{ $company->name }}</h1>
                 <div class="company-details">

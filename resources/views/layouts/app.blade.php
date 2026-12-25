@@ -1,3 +1,4 @@
+@php $identity = \App\Models\CompanySetting::current(); @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -5,11 +6,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="form-draft-prefix" content="{{ config('form-drafts.local_key_prefix', '4m.form-draft') }}">
+    <meta name="form-draft-url" content="{{ url('form-drafts') }}">
 
-    <title>{{ config('app.name', '4M') }}</title>
+    <title>{{ $identity->app_name ?: config('app.name', '4M') }}</title>
 
-    <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}" />
-    <link rel="apple-touch-icon" href="{{ asset('img/logo.png') }}" />
+    <link rel="icon" href="{{ $identity->logoUrl() }}" />
+    <link rel="apple-touch-icon" href="{{ $identity->logoUrl() }}" />
 
 
     <!-- Scripts -->
@@ -54,6 +57,21 @@
     </div>
 
     <x-ui.confirm-host />
+
+    @if (session()->has('draft_cleared'))
+        <script>
+            (function () {
+                try {
+                    const prefix = @json(config('form-drafts.local_key_prefix', '4m.form-draft'));
+                    const userId = @json((string) auth()->id());
+                    const formKey = @json(session('draft_cleared'));
+                    localStorage.removeItem(prefix + '.' + userId + '.' + formKey);
+                } catch (e) {
+                    // Stockage local indisponible : rien à nettoyer.
+                }
+            })();
+        </script>
+    @endif
 </body>
 
 </html>

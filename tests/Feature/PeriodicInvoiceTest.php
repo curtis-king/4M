@@ -69,6 +69,7 @@ class PeriodicInvoiceTest extends TestCase
             'recipient_type' => in_array($type, ['assureur', 'entreprise'], true) ? 'business' : 'individual',
             'name' => $name,
             'phone' => '0610000000',
+            'email' => in_array($type, ['assureur', 'entreprise'], true) ? 'facturation@exemple.test' : null,
             'niu' => in_array($type, ['assureur', 'entreprise'], true) ? 'M1234567890123456' : null,
         ], $attributes));
     }
@@ -196,6 +197,30 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(15000, $payload['amount_due']);
         $this->assertCount(2, $payload['items']);
         $this->assertEquals(15000, array_sum(array_column($payload['items'], 'subtotal')));
+    }
+
+    public function test_incomplete_client_blocks_certification_before_any_api_call(): void
+    {
+        $company = $this->client('entreprise', 'Entreprise incomplète', ['email' => null, 'niu' => null]);
+        $visitInvoice = app(VisitInvoiceService::class)->createFromVisit($this->visit($company, '2026-12-01', 10000));
+        $periodic = app(StatementService::class)->createPeriodic($company, [$visitInvoice->id], '2026-12-01', '2026-12-31');
+        $periodic->update(['status' => 'envoyee']);
+
+        CompanySetting::instance()->update(['sfec_api_key_sandbox' => 'test-key']);
+        Http::fake(['https://sandbox.api.sfec.gouv.cg/*' => Http::response(['certification_number' => 'CERT-1'], 200)]);
+
+        $user = $this->userWithPermissions(['view clients', 'edit client']);
+        $this->actingAs($user)->get(route('invoices.show', $periodic))->assertOk()
+            ->assertSee('Certification SFEC impossible : e-mail manquant, NIU manquant.')
+            ->assertSee(route('clients.edit', $company), false);
+        $this->actingAs($user)->post(route('invoices.certify', $periodic))
+            ->assertSessionHas('error', 'Certification impossible : e-mail manquant, NIU manquant pour « Entreprise incomplète ». Complétez sa fiche client puis réessayez.');
+        Http::assertNothingSent();
+        $this->assertFalse((bool) $periodic->fresh()->sfec_certified);
+
+        $company->update(['email' => 'contact@exemple.test', 'niu' => 'M1234567890123456']);
+        $this->actingAs($user)->post(route('invoices.certify', $periodic))->assertSessionHas('success');
+        $this->assertTrue((bool) $periodic->fresh()->sfec_certified);
     }
 
     public function test_individual_non_insured_visit_invoice_is_certifiable_but_periodic_is_blocked(): void
@@ -510,7 +535,10 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(10000, $visit80Payload['items'][0]['unit_price']);
         $this->assertEquals(8000, $visit80Payload['items'][0]['discount_amount']);
         $this->assertEquals(2000, $visit80Payload['items'][0]['subtotal']);
+        $this->assertEquals(10000, $visit80Payload['subtotal']);
+        $this->assertEquals(8000, $visit80Payload['total_line_discount_amount']);
         $this->assertEquals(2000, $visit80Payload['total_amount']);
+        $this->assertEquals(2000, $visit80Payload['amount_due']);
 
         $visit70Payload = $requests[1];
         $this->assertEquals(7000, $visit70Payload['items'][0]['discount_amount']);
@@ -524,7 +552,10 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(10000, $periodicPayload['items'][1]['unit_price']);
         $this->assertEquals(3000, $periodicPayload['items'][1]['discount_amount']);
         $this->assertEquals(7000, $periodicPayload['items'][1]['subtotal']);
+        $this->assertEquals(20000, $periodicPayload['subtotal']);
+        $this->assertEquals(5000, $periodicPayload['total_line_discount_amount']);
         $this->assertEquals(15000, $periodicPayload['total_amount']);
+        $this->assertEquals(15000, $periodicPayload['amount_due']);
     }
 
     public function test_periodic_invoice_view_renders_free_period_wizard(): void

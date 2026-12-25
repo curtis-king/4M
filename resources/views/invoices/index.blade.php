@@ -8,6 +8,11 @@
                     Export Sage
                 </a>
                 @endcan
+                @can('print invoice')
+                <a href="{{ route('invoices.report.index') }}" class="btn btn-secondary">
+                    Facture assureur
+                </a>
+                @endcan
                 @can('create invoice')
                 <a href="{{ route('invoices.create') }}" class="btn btn-primary" title="Facture sans visite (client de passage, produit…)">
                     + Nouvelle facture

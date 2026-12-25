@@ -9,9 +9,11 @@ use App\Models\Insurer;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Services\FormDraftService;
 use App\Services\PaymentRecorder;
 use App\Services\VisitInvoiceService;
 use App\Support\Ui;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,6 +23,8 @@ use InvalidArgumentException;
 
 class VisitController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Visit::with([
@@ -57,9 +61,9 @@ class VisitController extends Controller
             $search = '%'.$request->search.'%';
             $query->where(function ($q) use ($search) {
                 $q->where('objet', 'like', $search)
-                  ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', $search))
-                  ->orWhereHas('agent', fn ($aq) => $aq->where('name', 'like', $search))
-                  ->orWhereHas('agents', fn ($aq) => $aq->where('name', 'like', $search));
+                    ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', $search))
+                    ->orWhereHas('agent', fn ($aq) => $aq->where('name', 'like', $search))
+                    ->orWhereHas('agents', fn ($aq) => $aq->where('name', 'like', $search));
             });
         }
 
@@ -76,24 +80,30 @@ class VisitController extends Controller
         return view('visits.index', compact('visits'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $clients = Client::whereIn('type', ['entreprise', 'particulier'])->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
         $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.create', compact('clients', 'services', 'serviceOptions', 'insurers'));
+        $formKey = 'visits.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('visits.create', compact('clients', 'services', 'serviceOptions', 'insurers', 'formKey', 'draftMeta'));
     }
 
-    public function groupedCreate()
+    public function groupedCreate(Request $request)
     {
         $clients = Client::where('type', 'entreprise')->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
         $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.grouped-create', compact('clients', 'serviceOptions', 'insurers'));
+        $formKey = 'visits.grouped.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('visits.grouped-create', compact('clients', 'serviceOptions', 'insurers', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -107,17 +117,17 @@ class VisitController extends Controller
         $examItems = $validated['exam_items'] ?? [];
         unset($validated['exam_items']);
 
-        if (!empty($validated['insurance_contract_id'])) {
+        if (! empty($validated['insurance_contract_id'])) {
             $clientId = $validated['client_id'];
             $contract = InsuranceContract::find($validated['insurance_contract_id']);
 
-            if (!$contract || $contract->client_id != $clientId || $contract->insurer_id == $clientId) {
+            if (! $contract || $contract->client_id != $clientId || $contract->insurer_id == $clientId) {
                 return back()->withErrors(['insurance_contract_id' => 'Ce contrat d\'assurance ne correspond pas au client sélectionné.'])->withInput();
             }
         }
 
         $agentIds = $validated['agent_ids'] ?? [];
-        if ($agentIds && !$this->agentsBelongToClient($agentIds, $validated['client_id'])) {
+        if ($agentIds && ! $this->agentsBelongToClient($agentIds, $validated['client_id'])) {
             return back()->withErrors(['agent_ids' => 'Certains employés sélectionnés ne font pas partie de cette société.'])->withInput();
         }
         $this->normalizeAgents($validated, $agentIds);
@@ -130,6 +140,9 @@ class VisitController extends Controller
 
         $visit->recalculate();
 
+        $this->drafts->deleteFor($request->user(), 'visits.create');
+        session()->flash('draft_cleared', 'visits.create');
+
         if ($checkout === null) {
             return redirect()->route('visits.show', $visit)->with('success', 'Visite enregistrée.');
         }
@@ -140,8 +153,11 @@ class VisitController extends Controller
     /**
      * Options « Enregistrer et encaisser » du formulaire de visite.
      * Retourne null si l'utilisateur a choisi « Enregistrer sans encaisser ».
+     * Le mode « plus_tard » valide la prestation et émet sa facture sans
+     * encaissement : le ticket modérateur reste suivi comme impayé sur la
+     * facture assureur jusqu'à un règlement ultérieur.
      *
-     * @return array{amount: float, method: string, print: bool}|null
+     * @return array{amount: float, method: string, print: bool, deferred: bool}|null
      */
     protected function validateCheckout(Request $request, array $visit): ?array
     {
@@ -161,6 +177,12 @@ class VisitController extends Controller
             ]);
         }
 
+        $data = $request->validate([
+            'payment_timing' => ['nullable', Rule::in(['maintenant', 'plus_tard'])],
+        ]);
+
+        $deferred = ($data['payment_timing'] ?? 'maintenant') === 'plus_tard';
+
         $amount = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim((string) $request->input('payment_amount', '0')));
         $request->merge(['payment_amount' => $amount === '' ? '0' : str_replace(',', '.', $amount)]);
 
@@ -172,6 +194,12 @@ class VisitController extends Controller
             'payment_method.required_unless' => 'Choisissez le mode de paiement.',
         ]);
 
+        if ($deferred && (float) $data['payment_amount'] > 0) {
+            throw ValidationException::withMessages([
+                'payment_amount' => 'Pour un paiement différé, laissez le montant reçu à 0 : l\'encaissement se fera depuis la fiche facture.',
+            ]);
+        }
+
         if ((float) $data['payment_amount'] > 0 && ! $request->user()->can('manage payments')) {
             throw ValidationException::withMessages([
                 'payment_amount' => 'Vous n\'avez pas le droit d\'encaisser : laissez le montant à 0 pour seulement facturer.',
@@ -179,9 +207,10 @@ class VisitController extends Controller
         }
 
         return [
-            'amount' => round((float) $data['payment_amount'], 2),
+            'amount' => $deferred ? 0.0 : round((float) $data['payment_amount'], 2),
             'method' => $data['payment_method'] ?? 'especes',
             'print' => (bool) ($data['print_invoice'] ?? false),
+            'deferred' => $deferred,
         ];
     }
 
@@ -215,6 +244,10 @@ class VisitController extends Controller
                     ->with('error', 'Visite et facture enregistrées, mais l\'encaissement a été refusé : '
                         .collect($e->errors())->flatten()->first());
             }
+        } elseif ($checkout['deferred'] && (float) $invoice->patient_amount > 0) {
+            $label = $invoice->insurance_contract_id ? 'Ticket modérateur' : 'Part patient';
+            $message .= ' '.$label.' de '.Ui::money($invoice->patient_amount)
+                .' FCFA en attente d\'encaissement (signalé « Impayé » sur la facture assureur).';
         }
 
         return redirect()
@@ -339,10 +372,13 @@ class VisitController extends Controller
 
         $count = count($visits);
 
+        $this->drafts->deleteFor($request->user(), 'visits.grouped.create');
+
         return redirect()->route('visits.batch.show', $batchId)
             ->with('success', $count > 1
                 ? "Prestation groupée enregistrée : {$count} employés."
-                : 'Prestation enregistrée.');
+                : 'Prestation enregistrée.')
+            ->with('draft_cleared', 'visits.grouped.create');
     }
 
     public function batchShow(string $batch)
@@ -459,7 +495,10 @@ class VisitController extends Controller
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
 
-        return view('visits.edit', compact('visit', 'clients', 'agents', 'services', 'serviceOptions'));
+        $formKey = 'visits.edit.'.$visit->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('visits.edit', compact('visit', 'clients', 'agents', 'services', 'serviceOptions', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Visit $visit)
@@ -481,16 +520,16 @@ class VisitController extends Controller
         $examItems = $validated['exam_items'] ?? [];
         unset($validated['exam_items']);
 
-        if (!empty($validated['insurance_contract_id'])) {
+        if (! empty($validated['insurance_contract_id'])) {
             $contract = InsuranceContract::find($validated['insurance_contract_id']);
 
-            if (!$contract || $contract->client_id != $validated['client_id'] || $contract->insurer_id == $validated['client_id']) {
+            if (! $contract || $contract->client_id != $validated['client_id'] || $contract->insurer_id == $validated['client_id']) {
                 return back()->withErrors(['insurance_contract_id' => 'Ce contrat d\'assurance ne correspond pas au client sélectionné.'])->withInput();
             }
         }
 
         $agentIds = $validated['agent_ids'] ?? [];
-        if ($agentIds && !$this->agentsBelongToClient($agentIds, $validated['client_id'])) {
+        if ($agentIds && ! $this->agentsBelongToClient($agentIds, $validated['client_id'])) {
             return back()->withErrors(['agent_ids' => 'Certains employés sélectionnés ne font pas partie de cette société.'])->withInput();
         }
         $this->normalizeAgents($validated, $agentIds);
@@ -500,7 +539,11 @@ class VisitController extends Controller
         $this->syncExamLines($visit, $examItems);
         $visit->recalculate();
 
-        return redirect()->route('visits.show', $visit)->with('success', 'Prestation mise à jour.');
+        $this->drafts->deleteFor($request->user(), 'visits.edit.'.$visit->id);
+
+        return redirect()->route('visits.show', $visit)
+            ->with('success', 'Prestation mise à jour.')
+            ->with('draft_cleared', 'visits.edit.'.$visit->id);
     }
 
     public function destroy(Visit $visit)
@@ -521,7 +564,7 @@ class VisitController extends Controller
         ]);
 
         $month = $validated['month'] ?? now()->format('Y-m');
-        $startOfMonth = \Carbon\Carbon::parse($month)->startOfMonth();
+        $startOfMonth = Carbon::parse($month)->startOfMonth();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
 
         $visits = Visit::with(['client', 'agent'])
@@ -687,7 +730,7 @@ class VisitController extends Controller
     {
         $ids = array_unique(array_map('intval', $agentIds));
 
-        if (!$ids) {
+        if (! $ids) {
             $visit->agents()->sync([]);
 
             return;
@@ -700,7 +743,7 @@ class VisitController extends Controller
 
     protected function syncExamLines(Visit $visit, array $examItems): void
     {
-        if (!$examItems) {
+        if (! $examItems) {
             if ($visit->exists) {
                 $visit->examLines()->delete();
             }

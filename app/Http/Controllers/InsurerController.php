@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\InsuranceContract;
 use App\Models\Insurer;
+use App\Support\ClientFields;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -67,30 +68,36 @@ class InsurerController extends Controller
 
         $insurer->update(['discount_rate' => $rate > 0 ? $rate : null]);
 
-        return back()->with('success', 'Remise négociée mise à jour pour ' . $insurer->name . '.');
+        return back()->with('success', 'Remise négociée mise à jour pour '.$insurer->name.'.');
     }
 
     public function storeAssure(Request $request, Insurer $insurer)
     {
+        $creating = $request->input('mode') === 'new';
+
+        if ($creating) {
+            ClientFields::normalize($request, 'new_');
+        }
+
         $validated = $request->validate([
             'mode' => 'required|in:existing,new',
             'client_id' => ['nullable', Rule::exists('clients', 'id')->whereIn('type', ['particulier', 'entreprise'])],
             'new_name' => 'nullable|string|max:255',
-            'new_phone' => 'nullable|required_if:mode,new|string|max:20',
+            ...($creating ? ClientFields::rules('particulier', prefix: 'new_') : []),
             'coverage_rate' => 'required|numeric|min:0|max:100',
             'is_active' => 'boolean',
-        ]);
+        ], [], ClientFields::attributes('new_'));
 
-        if ($validated['mode'] === 'new') {
+        if ($creating) {
             if (empty($validated['new_name'])) {
                 return back()->withErrors(['new_name' => 'Le nom du nouvel assuré est requis.'])->withInput();
             }
 
             $assured = Client::create([
+                ...ClientFields::values('particulier', $validated, 'new_'),
                 'type' => 'particulier',
                 'recipient_type' => 'individual',
                 'name' => $validated['new_name'],
-                'phone' => $validated['new_phone'] ?? null,
                 'is_taxable' => false,
             ]);
         } else {
@@ -111,7 +118,7 @@ class InsurerController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
-        return back()->with('success', 'Assuré relié à ' . $insurer->name . '.');
+        return back()->with('success', 'Assuré relié à '.$insurer->name.'.');
     }
 
     public function updateAssure(Request $request, Insurer $insurer, InsuranceContract $contract)
@@ -133,6 +140,6 @@ class InsurerController extends Controller
     {
         $contract->delete();
 
-        return back()->with('success', 'Assuré détaché de ' . $insurer->name . '.');
+        return back()->with('success', 'Assuré détaché de '.$insurer->name.'.');
     }
 }

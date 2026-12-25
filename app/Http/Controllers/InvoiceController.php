@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Services\FormDraftService;
 use App\Services\SfecException;
 use App\Services\SfecService;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Invoice::with(['client', 'agent', 'insuranceContract.insurer']);
@@ -47,9 +50,9 @@ class InvoiceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('number', 'like', "%{$search}%")
-                  ->orWhere('voucher_number', 'like', "%{$search}%")
-                  ->orWhere('pec_number', 'like', "%{$search}%")
-                  ->orWhereHas('client', fn($cq) => $cq->where('name', 'like', "%{$search}%"));
+                    ->orWhere('voucher_number', 'like', "%{$search}%")
+                    ->orWhere('pec_number', 'like', "%{$search}%")
+                    ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -119,7 +122,10 @@ class InvoiceController extends Controller
             $selectedClient = Client::with(['insuranceContracts.insurer', 'agents', 'sites'])->find($request->client_id);
         }
 
-        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'selectedVisit', 'prefillItems'));
+        $formKey = 'invoices.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('invoices.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'selectedVisit', 'prefillItems', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -194,7 +200,11 @@ class InvoiceController extends Controller
 
         $invoice->recalculate();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', 'Facture créée avec succès.');
+        $this->drafts->deleteFor($request->user(), 'invoices.create');
+
+        return redirect()->route('invoices.show', $invoice)
+            ->with('success', 'Facture créée avec succès.')
+            ->with('draft_cleared', 'invoices.create');
     }
 
     public function show(Invoice $invoice)
@@ -224,7 +234,10 @@ class InvoiceController extends Controller
         $serviceOptions = $this->servicePayload($services);
         $selectedClient = $invoice->client?->load(['insuranceContracts.insurer', 'agents', 'sites']);
 
-        return view('invoices.edit', compact('invoice', 'clients', 'services', 'serviceOptions', 'selectedClient'));
+        $formKey = 'invoices.edit.'.$invoice->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('invoices.edit', compact('invoice', 'clients', 'services', 'serviceOptions', 'selectedClient', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Invoice $invoice)
@@ -310,7 +323,11 @@ class InvoiceController extends Controller
 
         $invoice->recalculate();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', 'Facture mise à jour.');
+        $this->drafts->deleteFor($request->user(), 'invoices.edit.'.$invoice->id);
+
+        return redirect()->route('invoices.show', $invoice)
+            ->with('success', 'Facture mise à jour.')
+            ->with('draft_cleared', 'invoices.edit.'.$invoice->id);
     }
 
     public function destroy(Invoice $invoice)
@@ -319,7 +336,7 @@ class InvoiceController extends Controller
             return redirect()->route('invoices.index')->with('error', 'Une facture certifiée SFEC ne peut pas être supprimée.');
         }
 
-        if (!in_array($invoice->status, ['brouillon', 'annulee'])) {
+        if (! in_array($invoice->status, ['brouillon', 'annulee'])) {
             return redirect()->route('invoices.index')->with('error', 'Facture non supprimable.');
         }
 
@@ -339,7 +356,7 @@ class InvoiceController extends Controller
             'payment_status' => 'nullable|in:a_credit,acompte,payee',
         ]);
 
-        if (!$request->filled('status') && !$request->filled('payment_status')) {
+        if (! $request->filled('status') && ! $request->filled('payment_status')) {
             return back()->with('error', 'Aucun statut à mettre à jour.');
         }
 
@@ -359,8 +376,15 @@ class InvoiceController extends Controller
                 default => [],
             };
 
-            if (!in_array($request->status, $allowed, true)) {
+            if (! in_array($request->status, $allowed, true)) {
                 return back()->with('error', 'Transition de statut non autorisée.');
+            }
+
+            // Une facture périodique annulée a libéré ses visites : la rétablir
+            // après leur refacturation les compterait deux fois.
+            if ($invoice->status === 'annulee' && $request->status !== 'annulee'
+                && $invoice->includedVisitInvoices()->whereHas('periodicInclusion')->exists()) {
+                return back()->with('error', 'Impossible de rétablir cette facture : certaines de ses visites ont été reprises dans une autre facture périodique.');
             }
 
             $updates['status'] = $request->status;
@@ -374,6 +398,7 @@ class InvoiceController extends Controller
 
         return back()->with('success', 'Statut mis à jour.');
     }
+
     public function print(Request $request, Invoice $invoice)
     {
         $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
@@ -401,25 +426,10 @@ class InvoiceController extends Controller
         $invoice->load(['client', 'items', 'payments']);
 
         try {
-            $data = $sfec->certify($invoice);
+            $invoice->storeSfecCertification($sfec->certify($invoice));
         } catch (SfecException $e) {
             return back()->with('error', $e->getMessage());
         }
-
-        $qrCode = $data['qr_code'] ?? null;
-        if ($qrCode && str_starts_with($qrCode, 'data:')) {
-            $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
-        }
-
-        $invoice->update([
-            'sfec_certified' => true,
-            'sfec_certification_number' => $data['certification_number'] ?? null,
-            'sfec_certification_date' => $data['certification_date'] ?? now(),
-            'sfec_signature' => $data['signature'] ?? null,
-            'sfec_short_signature' => $data['short_signature'] ?? null,
-            'sfec_qr_code' => $qrCode,
-            'sfec_identifier' => $data['identifier'] ?? null,
-        ]);
 
         return back()->with('success', 'Facture certifiée SFEC avec succès.');
     }
@@ -451,7 +461,7 @@ class InvoiceController extends Controller
             return;
         }
 
-        if (!$clientId) {
+        if (! $clientId) {
             throw ValidationException::withMessages([
                 'items' => 'Une facture sans client ne peut pas être liée à une prestation.',
             ]);

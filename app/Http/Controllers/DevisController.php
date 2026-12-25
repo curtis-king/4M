@@ -8,11 +8,14 @@ use App\Models\Devis;
 use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Services\FormDraftService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DevisController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Devis::with(['client', 'agent']);
@@ -75,7 +78,10 @@ class DevisController extends Controller
             $selectedClient = Client::with('agents')->find($request->client_id);
         }
 
-        return view('devis.create', compact('clients', 'services', 'serviceOptions', 'selectedClient'));
+        $formKey = 'devis.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('devis.create', compact('clients', 'services', 'serviceOptions', 'selectedClient', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -129,7 +135,11 @@ class DevisController extends Controller
 
         $devis->recalculate();
 
-        return redirect()->route('devis.show', $devis)->with('success', 'Devis créé avec succès.');
+        $this->drafts->deleteFor($request->user(), 'devis.create');
+
+        return redirect()->route('devis.show', $devis)
+            ->with('success', 'Devis créé avec succès.')
+            ->with('draft_cleared', 'devis.create');
     }
 
     public function show(Devis $devis)
@@ -150,7 +160,10 @@ class DevisController extends Controller
         $serviceOptions = $this->servicePayload($services);
         $selectedClient = $devis->client?->load('agents');
 
-        return view('devis.edit', compact('devis', 'clients', 'services', 'serviceOptions', 'selectedClient'));
+        $formKey = 'devis.edit.'.$devis->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('devis.edit', compact('devis', 'clients', 'services', 'serviceOptions', 'selectedClient', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Devis $devis)
@@ -207,7 +220,11 @@ class DevisController extends Controller
 
         $devis->recalculate();
 
-        return redirect()->route('devis.show', $devis)->with('success', 'Devis mis à jour.');
+        $this->drafts->deleteFor($request->user(), 'devis.edit.'.$devis->id);
+
+        return redirect()->route('devis.show', $devis)
+            ->with('success', 'Devis mis à jour.')
+            ->with('draft_cleared', 'devis.edit.'.$devis->id);
     }
 
     public function destroy(Devis $devis)

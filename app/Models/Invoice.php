@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\InvoiceNumberGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -85,20 +86,8 @@ class Invoice extends Model
     {
         static::creating(function (Invoice $invoice) {
             if (empty($invoice->number)) {
-                $year = $invoice->date?->year ?? date('Y');
-                // Format historique : F-4M-YYYY-NNNNNN (6 chiffres). Le LIKE à 6
-                // underscores ignore les anciens numéros mensuels F-4M-YYYY-MM-NNNNNN.
-                $last = static::where('number', 'like', "F-4M-{$year}-______")
-                    ->orderByDesc('number')
-                    ->first();
-
-                if ($last) {
-                    $seq = (int) substr($last->number, -6) + 1;
-                } else {
-                    $seq = 1;
-                }
-
-                $invoice->number = sprintf('F-4M-%s-%06d', $year, $seq);
+                $year = (int) ($invoice->date?->year ?? date('Y'));
+                $invoice->number = app(InvoiceNumberGenerator::class)->next($year);
             }
 
             if (empty($invoice->voucher_number)) {
@@ -245,6 +234,29 @@ class Invoice extends Model
     }
 
     /**
+     * Enregistre sur la facture les données renvoyées par la certification SFEC.
+     * Commun à la fiche facture et à la facture assureur générée depuis les
+     * prestations de services.
+     */
+    public function storeSfecCertification(array $data): void
+    {
+        $qrCode = $data['qr_code'] ?? null;
+        if ($qrCode && str_starts_with($qrCode, 'data:')) {
+            $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
+        }
+
+        $this->update([
+            'sfec_certified' => true,
+            'sfec_certification_number' => $data['certification_number'] ?? null,
+            'sfec_certification_date' => $data['certification_date'] ?? now(),
+            'sfec_signature' => $data['signature'] ?? null,
+            'sfec_short_signature' => $data['short_signature'] ?? null,
+            'sfec_qr_code' => $qrCode,
+            'sfec_identifier' => $data['identifier'] ?? null,
+        ]);
+    }
+
+    /**
      * Raison pour laquelle cette facture ne peut pas être certifiée SFEC,
      * ou null si la certification est autorisée.
      */
@@ -320,7 +332,7 @@ class Invoice extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function recalculate(): void

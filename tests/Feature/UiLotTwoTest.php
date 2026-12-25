@@ -220,6 +220,42 @@ class UiLotTwoTest extends TestCase
         $this->assertSame('envoyee', Invoice::firstOrFail()->status);
     }
 
+    public function test_deferred_payment_validates_insured_prestation_and_flags_unpaid_ticket(): void
+    {
+        $patient = $this->patient();
+        $contract = $this->contract($patient);
+
+        $this->actingAs($this->user())->post(route('visits.store'), $this->payload($patient, [
+            'insurance_contract_id' => $contract->id,
+            'after_save' => 'encaisser',
+            'payment_timing' => 'plus_tard',
+            'payment_amount' => '0',
+        ]))->assertRedirect()->assertSessionHas('success');
+
+        $invoice = Invoice::firstOrFail();
+        $this->assertSame('envoyee', $invoice->status);
+        $this->assertSame('a_credit', $invoice->payment_status);
+        $this->assertSame(0, $invoice->payments()->count());
+        $this->assertEqualsWithDelta(2000, (float) $invoice->patient_amount, 0.01);
+        $this->assertEqualsWithDelta(8000, (float) $invoice->insurance_covered, 0.01);
+        $this->assertStringContainsString('Impayé', session('success'));
+    }
+
+    public function test_deferred_payment_refuses_a_non_zero_amount(): void
+    {
+        $patient = $this->patient();
+
+        $this->actingAs($this->user())->post(route('visits.store'), $this->payload($patient, [
+            'after_save' => 'encaisser',
+            'payment_timing' => 'plus_tard',
+            'payment_amount' => '10000',
+            'payment_method' => 'especes',
+        ]))->assertSessionHasErrors('payment_amount');
+
+        $this->assertSame(0, Visit::count());
+        $this->assertSame(0, Invoice::count());
+    }
+
     public function test_form_defaults_to_realised_and_offers_one_entry_point(): void
     {
         $this->actingAs($this->user())
@@ -228,6 +264,8 @@ class UiLotTwoTest extends TestCase
             ->assertSee('Visite individuelle')
             ->assertSee('Visite de groupe (entreprise)')
             ->assertSee('Enregistrer et encaisser')
+            ->assertSee('Paiement différé')
+            ->assertSee('Valider la prestation — paiement différé')
             ->assertDontSee('Montant reçu du patient')
             ->assertSee('<option value="realisee" selected', false);
 

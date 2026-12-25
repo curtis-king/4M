@@ -22,6 +22,7 @@
 @endphp
 
 @if (count($allowedTypes))
+    <x-client-rules-script />
     @once
         <script>
             function quickClientModal(config = {}) {
@@ -32,9 +33,24 @@
                     type: (config.types && config.types[0]) || 'entreprise',
                     scope: null,
                     storeUrl: config.storeUrl || '',
-                    form: { name: '', phone: '', email: '', niu: '', rccm: '', discount_rate: '' },
+                    form: {},
                     error: '',
                     saving: false,
+
+                    emptyForm() {
+                        return { name: '', discount_rate: '', ...Object.fromEntries(Object.keys(ClientRules.names).map((field) => [field, ''])) };
+                    },
+
+                    // Tous les champs du type sont proposés, facultatifs sauf
+                    // réglage contraire : la fiche se crée avec ce qu'on a et
+                    // se complète plus tard (l'encadré SFEC reste non bloquant).
+                    showsField(field) {
+                        return ClientRules.fields[this.type].includes(field);
+                    },
+
+                    sfecIssues() {
+                        return ClientRules.sfecIssues(this.type, null, this.form);
+                    },
 
                     openModal(detail = {}) {
                         if (detail && detail.type && this.types.includes(detail.type)) {
@@ -43,7 +59,7 @@
                             this.type = this.types[0];
                         }
                         this.scope = (detail && detail.scope) || null;
-                        this.form = { name: '', phone: '', email: '', niu: '', rccm: '', discount_rate: '' };
+                        this.form = this.emptyForm();
                         this.error = '';
                         this.visible = true;
                         this.$nextTick(() => this.$refs.nameInput?.focus());
@@ -62,13 +78,12 @@
                         const payload = {
                             type: this.type,
                             name: (this.form.name || '').trim(),
-                            phone: (this.form.phone || '').trim(),
-                            email: (this.form.email || '').trim() || null,
                         };
 
-                        if (this.type === 'entreprise') {
-                            payload.niu = (this.form.niu || '').trim() || null;
-                            payload.rccm = (this.form.rccm || '').trim() || null;
+                        for (const field of Object.keys(ClientRules.names)) {
+                            if (this.showsField(field)) {
+                                payload[field] = (this.form[field] || '').trim() || null;
+                            }
                         }
 
                         if (this.type === 'assureur') {
@@ -134,7 +149,7 @@
         x-cloak
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         @click.self="close()">
-        <div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <div class="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">{{ $title }}</h3>
@@ -164,33 +179,7 @@
                             placeholder="Ex. NASSIMA ASSURANCES / Entreprise MOKO"
                             class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-600 mb-1">Téléphone *</label>
-                        <input type="tel" x-model="form.phone" required maxlength="20" inputmode="tel"
-                            placeholder="+242 06 XXX XXXX"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
-                        <input type="email" x-model="form.email" maxlength="255"
-                            placeholder="contact@exemple.cg"
-                            class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                    </div>
-
-                    <template x-if="type === 'entreprise'">
-                        <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">NIU</label>
-                                <input type="text" x-model="form.niu" maxlength="20" placeholder="M1234567890123456"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">RCCM</label>
-                                <input type="text" x-model="form.rccm" maxlength="50" placeholder="Ex. CG-BZV-01-2026-B12-00001"
-                                    class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                            </div>
-                        </div>
-                    </template>
+                    <x-client-quick-fields :fields="array_keys(\App\Support\ClientFields::FIELDS)" model="form." type="type" />
 
                     <template x-if="type === 'assureur'">
                         <div class="md:col-span-2">
@@ -202,6 +191,8 @@
                         </div>
                     </template>
                 </div>
+
+                <x-client-sfec-notice />
 
                 <div x-show="error" x-text="error"
                     class="text-xs rounded-lg px-3 py-2 bg-red-50 border border-red-200 text-red-700"></div>

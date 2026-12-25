@@ -18,8 +18,9 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('clients.update', $client) }}" x-data="clientForm()" class="space-y-5">
+            <form method="POST" action="{{ route('clients.update', $client) }}" x-data="clientForm()" @input="syncValues()" @change="syncValues()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-5">
                 @csrf @method('PUT')
+                <x-form-draft-banner />
                 <input type="hidden" name="type" x-model="clientType">
 
                 <div class="bg-white shadow-card rounded-2xl p-6">
@@ -51,27 +52,27 @@
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone *</label>
-                            <input type="text" name="phone" value="{{ old('phone', $client->phone) }}" required
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="isRequired('phone')" class="text-danger">*</span></label>
+                            <input type="text" name="phone" :required="isRequired('phone')" value="{{ old('phone', $client->phone) }}"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                            <input type="email" name="email" value="{{ old('email', $client->email) }}"
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email <span x-cloak x-show="isRequired('email')" class="text-danger">*</span></label>
+                            <input type="email" name="email" :required="isRequired('email')" value="{{ old('email', $client->email) }}"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Ville</label>
-                            <select name="city" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ville <span x-cloak x-show="isRequired('city')" class="text-danger">*</span></label>
+                            <select name="city" :required="isRequired('city')" class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">—</option>
-                                @foreach (['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Ouésso', 'Impfondo'] as $c)
+                                @foreach (\App\Support\ClientFields::CITIES as $c)
                                     <option value="{{ $c }}" {{ old('city', $client->city) === $c ? 'selected' : '' }}>{{ $c }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
-                            <input type="text" name="address" value="{{ old('address', $client->address) }}"
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Adresse <span x-cloak x-show="isRequired('address')" class="text-danger">*</span></label>
+                            <input type="text" name="address" :required="isRequired('address')" value="{{ old('address', $client->address) }}"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                     </div>
@@ -80,18 +81,18 @@
                     <div x-show="clientType === 'entreprise'" x-cloak class="mt-5 pt-5 border-t border-gray-100">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Nom entreprise</label>
-                                <input type="text" name="company_name" value="{{ old('company_name', $client->company_name) }}"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nom entreprise <span x-cloak x-show="isRequired('company_name')" class="text-danger">*</span></label>
+                                <input type="text" name="company_name" :required="isRequired('company_name')" value="{{ old('company_name', $client->company_name) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">NIF</label>
-                                <input type="text" name="company_nif" value="{{ old('company_nif', $client->company_nif) }}"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">NIF <span x-cloak x-show="isRequired('company_nif')" class="text-danger">*</span></label>
+                                <input type="text" name="company_nif" :required="isRequired('company_nif')" value="{{ old('company_nif', $client->company_nif) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">RC</label>
-                                <input type="text" name="company_rcs" value="{{ old('company_rcs', $client->company_rcs) }}"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">RC <span x-cloak x-show="isRequired('company_rcs')" class="text-danger">*</span></label>
+                                <input type="text" name="company_rcs" :required="isRequired('company_rcs')" value="{{ old('company_rcs', $client->company_rcs) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
@@ -101,19 +102,18 @@
                     <div class="mt-5 pt-5 border-t border-gray-100">
                         <div class="flex items-center justify-between mb-3">
                             <h4 class="text-sm font-medium text-gray-700">Identification fiscale</h4>
-                            <span x-show="recipientType !== 'individual'" x-cloak class="text-xs bg-amber-50 text-amber-600 px-2 py-0.5 rounded font-medium">Obligatoire</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">NIU <span x-show="recipientType !== 'individual'" class="text-red-400">*</span></label>
-                                <input type="text" name="niu" value="{{ old('niu', $client->niu) }}" :required="recipientType !== 'individual'"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">NIU <span x-cloak x-show="isRequired('niu')" class="text-danger">*</span></label>
+                                <input type="text" name="niu" :required="isRequired('niu')" value="{{ old('niu', $client->niu) }}"
                                     maxlength="17" pattern="[MP][A-Za-z0-9]{15,16}" inputmode="text"
                                     oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">RCCM <span x-show="recipientType === 'business'" class="text-red-400">*</span></label>
-                                <input type="text" name="rccm" value="{{ old('rccm', $client->rccm) }}" :required="recipientType === 'business'"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">RCCM <span x-cloak x-show="isRequired('rccm')" class="text-danger">*</span></label>
+                                <input type="text" name="rccm" :required="isRequired('rccm')" value="{{ old('rccm', $client->rccm) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
@@ -141,13 +141,13 @@
                         <h4 class="text-sm font-medium text-gray-700 mb-3">Personne de contact</h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Nom</label>
-                                <input type="text" name="contact_name" value="{{ old('contact_name', $client->contact_name) }}"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nom <span x-cloak x-show="isRequired('contact_name')" class="text-danger">*</span></label>
+                                <input type="text" name="contact_name" :required="isRequired('contact_name')" value="{{ old('contact_name', $client->contact_name) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
-                                <input type="text" name="contact_phone" value="{{ old('contact_phone', $client->contact_phone) }}"
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="isRequired('contact_phone')" class="text-danger">*</span></label>
+                                <input type="text" name="contact_phone" :required="isRequired('contact_phone')" value="{{ old('contact_phone', $client->contact_phone) }}"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
@@ -160,6 +160,13 @@
                     </div>
                 </div>
 
+                <div role="status" aria-live="polite">
+                    <p x-show="fieldsToComplete().length" x-cloak class="rounded-lg border border-amber-200 bg-warning-soft px-4 py-3 text-sm text-warning">
+                        Champs obligatoires à compléter dès que possible : <span x-text="fieldsToComplete().join(', ')"></span>.
+                    </p>
+                </div>
+                <x-client-sfec-notice />
+
                 <div class="flex items-center justify-between">
                     <a href="{{ route('clients.show', $client) }}" class="text-sm text-gray-500 hover:text-gray-700">Annuler</a>
                     <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition">
@@ -170,11 +177,59 @@
         </div>
     </div>
 
+    <x-client-rules-script />
     <script>
         function clientForm() {
             return {
                 clientType: '{{ old('type', $client->type) }}',
                 recipientType: '{{ old('recipient_type', $client->recipient_type ?? 'individual') }}',
+                values: {},
+                originalType: @js($client->type),
+                blankFields: @js(\App\Support\ClientFields::toleratedBlanks($client->type, $client)),
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientType: f.str(this.clientType),
+                            recipientType: f.str(this.recipientType),
+                            fields: f.readAll(this.$el, ['name', 'phone', 'email', 'city', 'address', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'contact_name', 'contact_phone', 'notes']),
+                        };
+                    },
+                    apply(payload) {
+                        const f = window.formDraftFields;
+                        const types = ['particulier', 'entreprise', 'assureur'];
+                        const recipients = ['individual', 'business', 'government', 'foreign'];
+                        this.clientType = types.includes(payload.clientType) ? payload.clientType : 'particulier';
+                        this.recipientType = recipients.includes(payload.recipientType) ? payload.recipientType : 'individual';
+                        f.writeAll(this.$el, payload.fields || {}, ['name', 'phone', 'email', 'city', 'address', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'contact_name', 'contact_phone', 'notes']);
+                        this.$nextTick(() => this.syncValues());
+                    },
+                }),
+
+                init() {
+                    this.initAutoDraft();
+                    this.syncValues();
+                },
+
+                isRequired(field) {
+                    return ClientRules.isRequired(this.clientType, field) && !(this.clientType === this.originalType && this.blankFields.includes(field));
+                },
+
+                syncValues() {
+                    this.values = Object.fromEntries(new FormData(this.$root));
+                },
+
+                sfecIssues() {
+                    return ClientRules.sfecIssues(this.clientType, this.recipientType, this.values);
+                },
+
+                // Champs obligatoires restés vides sur une ancienne fiche : signalés, non bloquants.
+                fieldsToComplete() {
+                    return this.clientType !== this.originalType ? [] : this.blankFields
+                        .filter((field) => ClientRules.isRequired(this.clientType, field) && !String(this.values[field] ?? '').trim())
+                        .map((field) => ClientRules.names[field]);
+                },
             }
         }
     </script>
