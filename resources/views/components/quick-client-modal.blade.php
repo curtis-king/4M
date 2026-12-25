@@ -41,11 +41,11 @@
                         return { name: '', discount_rate: '', ...Object.fromEntries(Object.keys(ClientRules.names).map((field) => [field, ''])) };
                     },
 
-                    // Champs habituels de la fenêtre, plus tous ceux rendus obligatoires.
+                    // Tous les champs du type sont proposés, facultatifs sauf
+                    // réglage contraire : la fiche se crée avec ce qu'on a et
+                    // se complète plus tard (l'encadré SFEC reste non bloquant).
                     showsField(field) {
-                        const usual = { particulier: ['phone', 'email'], entreprise: ['phone', 'email', 'niu', 'rccm'], assureur: ['phone', 'email', 'niu'] };
-                        return ClientRules.fields[this.type].includes(field)
-                            && ((usual[this.type] || []).includes(field) || ClientRules.isRequired(this.type, field));
+                        return ClientRules.fields[this.type].includes(field);
                     },
 
                     sfecIssues() {

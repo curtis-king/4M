@@ -145,14 +145,16 @@ Trois défauts en découlent, à corriger avec ce chantier :
 
 « — » : le champ n'est pas présenté pour ce type de client.
 
-**Réglage d'origine**, tant que l'administrateur n'a rien modifié : téléphone et
-e-mail obligatoires pour les entreprises et les assureurs, tout le reste
-facultatif. C'est la règle actuelle de la création complète.
+**Réglage d'origine**, tant que l'administrateur n'a rien modifié : **seul le nom
+est obligatoire** pour les trois types de client. Tous les autres champs — y
+compris téléphone, e-mail, NIU et RCCM — restent **proposés dans les
+formulaires mais facultatifs**. Voir § 15 pour la raison de cet assouplissement
+(entreprises liées à un assureur, sans contact direct).
 
 **Ce qui change dès la mise en service**, même sans réglage :
 
 - la création rapide n'exige plus le téléphone d'un particulier ;
-- elle exige l'e-mail d'une entreprise ou d'un assureur ;
+- elle n'exige plus l'e-mail d'une entreprise ou d'un assureur ;
 - un particulier déclaré `government` ou `foreign` n'a plus de champ obligatoire
   en dehors du nom, mais l'avertissement SFEC s'affiche.
 
@@ -221,8 +223,9 @@ NIU                      [ ] obligatoire    [x] obligatoire    [x] obligatoire
 
 ### 6.3 Création rapide
 
-- La fenêtre affiche les champs habituels et tous les champs obligatoires du type
-  choisi, même ceux qu'elle ne propose pas aujourd'hui.
+- La fenêtre affiche **tous les champs du type choisi**, habituels ou non :
+  chacun est remplissable quand on l'a, sans bloquer la création (l'astérisque
+  ne suit que le réglage de l'administrateur).
 - Le NIU est proposé aussi pour un assureur.
 - Le même encadré SFEC s'affiche avant la validation.
 - « Nouvel assureur » (contrat) et « Nouvel assuré » (fiche assureur) suivent les
@@ -429,3 +432,39 @@ Les tests automatiques n'appellent **jamais** l'API SFEC.
 - Réglage des champs des visites, des devis et des factures.
 - Champs personnalisés.
 - Relance des clients dont la fiche est incomplète.
+
+---
+
+## 15. Assouplissement du réglage d'origine (25/12/2026)
+
+Constat de la recette : le laboratoire n'a **pas de contact direct** avec les
+entreprises liées à un assureur. Exiger leur téléphone, e-mail ou NIU bloquait
+la création de ces fiches — et donc l'enregistrement des prestations assurées.
+
+- Le **réglage d'origine** n'exige plus rien en dehors du nom et du type
+  (`ClientFields::DEFAULTS` vide pour les trois types). L'administrateur peut
+  toujours re-durcir via **Paramètres du centre → Champs des clients**, ou avec
+  « Appliquer les exigences SFEC », désormais assorti d'un avertissement.
+- Les fenêtres rapides (`quick-client-modal`, `quick-contract-modal`) affichent
+  **tous les champs du type**, facultatifs sauf réglage contraire : la fiche se
+  crée avec ce qu'on a et se complète plus tard.
+- **Pourquoi c'est sans risque pour la certification** : la facture périodique
+  d'une entreprise assurée est adressée à l'**assureur** — le destinataire SFEC
+  est l'assureur, le NIU de l'entreprise n'est pas exigé pour ce document. Le
+  refus de certification ne concerne que les documents adressés **directement**
+  à un client incomplet, avec le message existant « Certification impossible :
+  … Complétez sa fiche client puis réessayez. » (comportement intentionnel,
+  § 6.5 inchangé).
+- `SfecRecipient::REQUIRED` n'est **pas modifié** : c'est la réalité de l'API.
+  Seule l'exigence *à la saisie* disparaît ; l'avertissement non bloquant reste.
+
+Déploiement : après mise en ligne sur le sandbox, cliquer **« Rétablir le
+réglage d'origine »** dans Paramètres → Champs des clients pour effacer un
+éventuel réglage personnalisé (preset SFEC appliqué), puis vérifier la création
+d'une entreprise assurée sans coordonnées et la certification de sa facture via
+l'assureur. Répéter l'opération en production après validation explicite.
+
+Tests de non-régression : `ClientFieldsTest`
+(`test_original_setting_requires_only_name_and_type`),
+`FlexibleBillingTest`
+(`test_insured_company_without_contact_details_bills_and_certifies_through_insurer`).

@@ -44,15 +44,27 @@ Après les retours de l'équipe, les administrateurs voient toujours « Assureur
 **Changement à annoncer à l'accueil :** en création rapide, le téléphone d'un particulier n'est plus obligatoire,
 mais l'e-mail d'une entreprise ou d'un assureur le devient.
 
-### 2.3 Facturation flexible et relevé détaillé
+### 2.3 Facturation flexible et facture assureur
 
-*À facturer → Préparer la facture*, et *Factures → Relevé détaillé*
+*À facturer → Préparer la facture*, et *Factures → Facture assureur*
 
 - Assureur : choix des entreprises, des assurés et de la période.
 - Entreprise : choix des employés et de la période.
 - Particulier : choix de la période, avec des raccourcis (ce mois, trimestre dernier…).
 - Une seule facture par défaut, ou une par entreprise, assuré ou employé selon le destinataire.
-- Le relevé imprime les visites déjà facturées ou non. Ce n'est pas une facture et il ne change aucun solde.
+- **Facture assureur** (25/12/2026) : `/invoices/releve/print` reprend le modèle de la
+  facture de sommation, avec couverture, ticket modérateur, réduction, sous-totaux par
+  entreprise/assuré et total général. Les mentions « Relevé d'information — ce document
+  n'est pas une facture », « Déjà facturé (part assureur) » et « Pas encore facturé
+  (part assureur) » sont retirées ; le terme « visite » est remplacé par « prestation de services ».
+- **Générer et certifier la facture** crée la facture périodique numérotée depuis les
+  prestations non facturées et la certifie SFEC (sandbox) ; le QR code et le N° de
+  certification apparaissent sur la facture imprimée.
+- **Paiement différé du ticket modérateur** (25/12/2026) : `/visits/create` permet de
+  valider et facturer une prestation sans encaissement immédiat. La facture assureur
+  indique alors le statut détaillé du ticket modérateur par prestation (Payé / Partiel /
+  Impayé, montant encaissé, reste, date et mode si payé) et un récapitulatif par
+  entreprise et en total général, mis à jour sans recertification lors d'un règlement tardif.
 
 ### 2.4 Remises sur les factures certifiées
 

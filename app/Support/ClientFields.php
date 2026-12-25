@@ -35,11 +35,16 @@ class ClientFields
         'company_rcs' => ['label' => 'RC', 'types' => ['entreprise'], 'rules' => ['string', 'max:50']],
     ];
 
-    /** Réglage d'origine. */
+    /**
+     * Réglage d'origine : seuls le nom et le type sont exigés. NIU, RCCM,
+     * e-mail et téléphone restent proposés mais facultatifs — le laboratoire
+     * n'a pas toujours de contact direct avec les entreprises assurées
+     * (doc/champs-clients-configurables.md § 15).
+     */
     public const DEFAULTS = [
         'particulier' => [],
-        'entreprise' => ['phone', 'email'],
-        'assureur' => ['phone', 'email'],
+        'entreprise' => [],
+        'assureur' => [],
     ];
 
     public const CITIES = ['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Ouésso', 'Impfondo'];

@@ -78,16 +78,25 @@ class ClientFieldsTest extends TestCase
         return $cases;
     }
 
-    public function test_original_setting_keeps_previous_requirements(): void
+    public function test_original_setting_requires_only_name_and_type(): void
     {
+        // Réglage d'origine assoupli (25/12/2026) : NIU, RCCM, e-mail et
+        // téléphone restent proposés mais facultatifs — le laboratoire n'a pas
+        // toujours de contact direct avec les entreprises liées à un assureur.
         $this->assertSame(
-            ['particulier' => [], 'entreprise' => ['phone', 'email'], 'assureur' => ['phone', 'email']],
+            ['particulier' => [], 'entreprise' => [], 'assureur' => []],
             ClientFields::required()
         );
 
         $this->actingAs($this->user());
         $this->post(route('clients.store'), $this->payload('particulier'))->assertSessionHasNoErrors();
-        $this->post(route('clients.store'), $this->payload('entreprise'))->assertSessionHasErrors(['phone', 'email']);
+        $this->post(route('clients.store'), $this->payload('entreprise'))->assertSessionHasNoErrors();
+        $this->post(route('clients.store'), $this->payload('assureur'))->assertSessionHasNoErrors();
+
+        $bare = Client::where('name', 'Client fictif')->latest('id')->firstOrFail();
+        $this->assertNull($bare->phone);
+        $this->assertNull($bare->email);
+        $this->assertNull($bare->niu);
     }
 
     #[DataProvider('configurableFields')]
@@ -177,7 +186,7 @@ class ClientFieldsTest extends TestCase
     {
         $this->configure(['entreprise' => ['address', 'inconnu', 'name'], 'particulier' => 'texte']);
         $this->assertSame(
-            ['particulier' => [], 'entreprise' => ['address'], 'assureur' => ['phone', 'email']],
+            ['particulier' => [], 'entreprise' => ['address'], 'assureur' => []],
             ClientFields::required()
         );
 
@@ -188,6 +197,10 @@ class ClientFieldsTest extends TestCase
 
     public function test_old_incomplete_record_stays_editable_but_values_cannot_be_cleared(): void
     {
+        // Le réglage d'origine n'exige plus rien en dehors du nom : ce test
+        // vérifie le comportement quand l'administrateur a rendu des champs
+        // obligatoires.
+        $this->configure(['particulier' => [], 'entreprise' => ['phone', 'email'], 'assureur' => []]);
         $this->actingAs($this->user());
         $client = $this->client('entreprise', ['phone' => '-', 'address' => 'Avant']);
 
@@ -204,10 +217,14 @@ class ClientFieldsTest extends TestCase
 
     public function test_changing_client_type_applies_the_rules_of_the_new_type(): void
     {
+        // Le changement de type applique les exigences du nouveau type comme
+        // à une création : ici, l'administrateur exige le téléphone des
+        // entreprises.
+        $this->configure(['particulier' => [], 'entreprise' => ['phone'], 'assureur' => []]);
         $this->actingAs($this->user());
         $client = $this->client('particulier');
 
-        $this->put(route('clients.update', $client), $this->payload('entreprise'))->assertSessionHasErrors(['phone', 'email']);
+        $this->put(route('clients.update', $client), $this->payload('entreprise'))->assertSessionHasErrors(['phone']);
         $this->assertSame('particulier', $client->fresh()->type);
     }
 

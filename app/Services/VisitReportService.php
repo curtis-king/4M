@@ -10,8 +10,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Relevé détaillé des visites d'un destinataire, facturées ou non. Document
- * d'information en lecture seule (doc/facturation-flexible.md § 5.2 et 5.3).
+ * Facture assureur : prestations de services d'un destinataire, facturées ou
+ * à facturer, avec le détail de la couverture, du ticket modérateur et de la
+ * remise de prise en charge (doc/facturation-flexible.md § 5).
+ *
+ * Le calcul ici reste en lecture seule : la facture numérotée et certifiable
+ * est matérialisée par StatementService au moment de la génération.
  */
 class VisitReportService
 {
@@ -70,6 +74,7 @@ class VisitReportService
         return Visit::query()
             ->with([
                 'client', 'agent', 'agents', 'examLines.service',
+                'visitInvoice.payments',
                 'visitInvoice.periodicInclusion.periodicInvoice',
                 'billingItems.invoice',
             ])
@@ -98,8 +103,27 @@ class VisitReportService
             : round((float) ($source->patient_amount ?: $source->total), 2);
         $total = round($insurerPart + $patientPart, 2);
 
+        // Suivi du ticket modérateur (part patient) : les paiements enregistrés
+        // sur la facture de visite font foi ; à défaut de facture, le montant
+        // historique visites.patient_paid est pris en compte.
+        $patientPayments = $visitInvoice?->payments?->where('payer', 'patient');
+        $ticketDue = $patientPart;
+        $ticketPaid = $visitInvoice
+            ? round((float) ($patientPayments?->sum('amount') ?? 0), 2)
+            : round(min(max(0, (float) $visit->patient_paid), $ticketDue), 2);
+        $ticketPaid = min($ticketPaid, $ticketDue);
+        $ticketRemaining = round(max(0, $ticketDue - $ticketPaid), 2);
+        $ticketStatus = $ticketDue <= 0.01
+            ? 'sans_objet'
+            : ($ticketPaid >= $ticketDue - 0.01
+                ? 'payee'
+                : ($ticketPaid > 0.01 ? 'partiel' : 'impaye'));
+        $lastPatientPayment = $patientPayments?->sortByDesc('payment_date')->first();
+        $carrier = $this->billedBy($visit, $visitInvoice, $recipient);
+
         return [
             'date' => $visit->visit_date,
+            'visit_id' => $visit->id,
             'company_id' => (int) $visit->client_id,
             'company_name' => $visit->client?->name ?? 'Client',
             'beneficiary' => VisitBeneficiary::of($visit, $visit->client),
@@ -109,10 +133,27 @@ class VisitReportService
                 ? $visit->examLines->map(fn ($line) => $line->designation)->filter()->implode(', ')
                 : '',
             'visit_invoice' => $visitInvoice?->number,
-            'billed_by' => $this->billedBy($visit, $visitInvoice, $recipient)?->number,
+            'visit_invoice_id' => $visitInvoice?->id,
+            'visit_invoice_certified' => (bool) $visitInvoice?->sfec_certified,
+            'billed_by' => $carrier?->number,
+            'billed_by_id' => $carrier?->id,
+            'billed_by_certified' => (bool) $carrier?->sfec_certified,
+            'insured' => (bool) $visit->insurance_contract_id,
+            'coverage_rate' => $visit->insurance_contract_id && $total > 0
+                ? round($insurerPart / $total * 100, 2)
+                : null,
+            'coverage_discount_rate' => $visit->insurance_contract_id && $total > 0
+                ? round($patientPart / $total * 100, 2)
+                : null,
             'total' => $total,
             'insurer_part' => $insurerPart,
             'patient_part' => $patientPart,
+            'ticket_due' => $ticketDue,
+            'ticket_paid' => $ticketPaid,
+            'ticket_remaining' => $ticketRemaining,
+            'ticket_status' => $ticketStatus,
+            'ticket_payment_date' => $lastPatientPayment?->payment_date,
+            'ticket_payment_method' => $lastPatientPayment?->method,
             'amount' => match ($recipient->type) {
                 'assureur' => $insurerPart,
                 'particulier' => $patientPart,
@@ -188,12 +229,39 @@ class VisitReportService
     private function totals(Collection $rows): array
     {
         [$billed, $unbilled] = $rows->partition(fn (array $row) => $row['billed_by'] !== null);
+        // Certification : une prestation est « faite » quand la facture qui
+        // la porte (périodique, ou facture de visite pour un particulier)
+        // est certifiée SFEC.
+        $certifiedCount = $billed->filter(fn (array $row) => $row['billed_by_certified'])->count();
+
+        $total = round((float) $rows->sum('total'), 2);
+        $insurerPart = round((float) $rows->sum('insurer_part'), 2);
+        $patientPart = round((float) $rows->sum('patient_part'), 2);
+        // Remise de prise en charge = part patient des seules lignes assurées.
+        $coverageDiscount = round((float) $rows
+            ->filter(fn (array $row) => $row['insured'])
+            ->sum('patient_part'), 2);
+        $net = round((float) $rows->sum(fn (array $row) => $row['insured'] ? $row['insurer_part'] : $row['total']), 2);
 
         return [
             'count' => $rows->count(),
-            'total' => round((float) $rows->sum('total'), 2),
-            'insurer_part' => round((float) $rows->sum('insurer_part'), 2),
-            'patient_part' => round((float) $rows->sum('patient_part'), 2),
+            'billed_count' => $billed->count(),
+            'certified_count' => $certifiedCount,
+            'uncertified_count' => $billed->count() - $certifiedCount,
+            'unbilled_count' => $unbilled->count(),
+            'total' => $total,
+            'insurer_part' => $insurerPart,
+            'patient_part' => $patientPart,
+            'coverage_discount' => $coverageDiscount,
+            'coverage_rate' => $total > 0 ? round($insurerPart / $total * 100, 2) : null,
+            'coverage_discount_rate' => $total > 0 ? round($coverageDiscount / $total * 100, 2) : null,
+            'net' => $net,
+            'ticket_due' => round((float) $rows->sum('ticket_due'), 2),
+            'ticket_paid' => round((float) $rows->sum('ticket_paid'), 2),
+            'ticket_remaining' => round((float) $rows->sum('ticket_remaining'), 2),
+            'ticket_paid_count' => $rows->filter(fn (array $row) => $row['ticket_status'] === 'payee')->count(),
+            'ticket_partial_count' => $rows->filter(fn (array $row) => $row['ticket_status'] === 'partiel')->count(),
+            'ticket_unpaid_count' => $rows->filter(fn (array $row) => $row['ticket_status'] === 'impaye')->count(),
             'amount' => round((float) $rows->sum('amount'), 2),
             'billed' => round((float) $billed->sum('amount'), 2),
             'unbilled' => round((float) $unbilled->sum('amount'), 2),

@@ -138,7 +138,8 @@ class QuickCreateUxTest extends TestCase
         $this->actingAs($user)
             ->postJson(route('clients.quick.store'), ['type' => 'entreprise'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['name', 'phone']);
+            ->assertJsonValidationErrors('name')
+            ->assertJsonMissingValidationErrors('phone');
 
         $this->actingAs($user)
             ->postJson(route('clients.quick.store'), [

@@ -41,8 +41,10 @@
                         return Object.fromEntries(ClientRules.fields.assureur.map((field) => ['new_insurer_' + field, '']));
                     },
 
+                    // Tous les champs de l'assureur sont proposés, facultatifs
+                    // sauf réglage contraire (même logique que quick-client-modal).
                     showsField(field) {
-                        return ['phone', 'email', 'niu'].includes(field) || ClientRules.isRequired('assureur', field);
+                        return ClientRules.fields.assureur.includes(field);
                     },
 
                     sfecIssues() {

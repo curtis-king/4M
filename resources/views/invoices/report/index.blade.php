@@ -1,11 +1,20 @@
 @php
     $money = fn ($value) => number_format((float) $value, 0, ',', ' ');
+    $fmtRate = fn ($value) => $value !== null
+        ? rtrim(rtrim(number_format((float) $value, 2, ',', ' '), '0'), ',')
+        : null;
     $type = $report['recipient']->type ?? null;
+    $ticketLabels = [
+        'payee' => 'Payé',
+        'partiel' => 'Partiel',
+        'impaye' => 'Impayé',
+        'sans_objet' => 'Sans objet',
+    ];
     $input = 'mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm';
 @endphp
 <x-app-layout>
     <x-slot name="header">
-        <x-ui.page-header title="Relevé détaillé" subtitle="Visites facturées ou non, à imprimer. Ce document n'est pas une facture et ne change aucun solde.">
+        <x-ui.page-header title="Facture assureur" subtitle="Facture de prestations de services, certifiable SFEC, à remettre à l'assureur.">
             @can('create invoice')
                 <x-slot name="actions">
                     <x-ui.button variant="secondary" :href="route('invoices.statement.create', array_filter(['recipient_id' => $report['recipient']->id ?? null, 'start_date' => $start, 'end_date' => $end]))">Générer une facture</x-ui.button>
@@ -19,6 +28,7 @@
             <x-flash />
 
             <form method="GET" action="{{ route('invoices.report.index') }}" class="space-y-5 rounded-2xl bg-white p-6 shadow-card">
+                @csrf
                 <div class="grid grid-cols-1 gap-5 md:grid-cols-4">
                     <div class="md:col-span-2">
                         <label for="recipient_id" class="block text-sm font-medium text-gray-700">Destinataire *</label>
@@ -70,9 +80,9 @@
 
                 <div class="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <label for="billing" class="block text-sm font-medium text-gray-700">Visites</label>
+                        <label for="billing" class="block text-sm font-medium text-gray-700">Prestations de services</label>
                         <select name="billing" id="billing" class="{{ $input }}">
-                            @foreach (['all' => 'Toutes', 'billed' => 'Déjà facturées', 'unbilled' => 'Pas encore facturées'] as $key => $label)
+                            @foreach (['all' => 'Toutes', 'billed' => 'Déjà facturées', 'unbilled' => 'À facturer'] as $key => $label)
                                 <option value="{{ $key }}" @selected(($report['billing'] ?? 'all') === $key)>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -80,7 +90,10 @@
                     <div class="flex flex-wrap gap-2">
                         <x-ui.button type="submit" variant="secondary">Afficher</x-ui.button>
                         @if ($report && $report['totals']['count'])
-                            <button type="submit" formaction="{{ route('invoices.report.print') }}" formtarget="_blank" class="btn btn-primary">Imprimer le relevé</button>
+                            @can('create invoice')
+                                <button type="submit" formaction="{{ route('invoices.report.generate') }}" formmethod="post" class="btn btn-primary">Générer la facture</button>
+                            @endcan
+                            <button type="submit" formaction="{{ route('invoices.report.print') }}" formtarget="_blank" class="btn btn-secondary">Imprimer la facture</button>
                         @endif
                     </div>
                 </div>
@@ -89,50 +102,92 @@
             @if ($report)
                 <section class="overflow-hidden rounded-2xl bg-white shadow-card">
                     @if ($report['totals']['count'] === 0)
-                        <p class="px-6 py-8 text-center text-sm text-gray-500">Aucune visite réalisée ne correspond à ces choix.</p>
+                        <p class="px-6 py-8 text-center text-sm text-gray-500">Aucune prestation de services ne correspond à ces choix.</p>
                     @else
                         <div class="overflow-x-auto">
                             <table class="min-w-full text-sm">
                                 <thead class="bg-gray-50 text-xs uppercase text-gray-500">
                                     <tr>
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Date</th>
-                                        <th scope="col" class="px-4 py-2 text-left font-medium">Prestation</th>
+                                        <th scope="col" class="px-4 py-2 text-left font-medium">Prestation de services</th>
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Facture</th>
                                         <th scope="col" class="px-4 py-2 text-right font-medium">Montant complet</th>
-                                        <th scope="col" class="px-4 py-2 text-right font-medium">Part assureur</th>
-                                        <th scope="col" class="px-4 py-2 text-right font-medium">Part patient</th>
+                                        <th scope="col" class="px-4 py-2 text-center font-medium">Couv.</th>
+                                        <th scope="col" class="px-4 py-2 text-right font-medium">Remise prise en charge</th>
+                                        <th scope="col" class="px-4 py-2 text-left font-medium">Ticket modérateur</th>
+                                        <th scope="col" class="px-4 py-2 text-right font-medium">Net (part assureur)</th>
                                     </tr>
                                 </thead>
                                 @foreach ($report['groups'] as $company)
                                     @foreach ($company['beneficiaries'] as $beneficiary)
                                         <tbody class="divide-y divide-gray-100 border-t border-gray-200">
-                                            <tr class="bg-gray-50">
-                                                <th scope="rowgroup" colspan="3" class="px-4 py-2 text-left font-semibold text-gray-800">
-                                                    @if ($type === 'assureur' && $company['name'] !== $beneficiary['name']){{ $company['name'] }} — @endif{{ $beneficiary['name'] }}
-                                                </th>
-                                                <td class="whitespace-nowrap px-4 py-2 text-right font-medium">{{ $money($beneficiary['totals']['total']) }}</td>
-                                                <td class="whitespace-nowrap px-4 py-2 text-right font-medium">{{ $money($beneficiary['totals']['insurer_part']) }}</td>
-                                                <td class="whitespace-nowrap px-4 py-2 text-right font-medium">{{ $money($beneficiary['totals']['patient_part']) }}</td>
-                                            </tr>
                                             @foreach ($beneficiary['rows'] as $row)
                                                 <tr>
                                                     <td class="whitespace-nowrap px-4 py-2">{{ $row['date']->format('d/m/Y') }}</td>
-                                                    <td class="px-4 py-2">{{ $row['label'] }}@if ($row['beneficiary']->collective)<span class="block text-xs text-gray-500">{{ $row['assured_name'] }}</span>@endif</td>
-                                                    <td class="whitespace-nowrap px-4 py-2">@if ($row['billed_by']){{ $row['billed_by'] }}@else<span class="badge badge-warning">Non facturée</span>@endif</td>
+                                                    <td class="px-4 py-2">
+                                                        {{ $row['label'] }}
+                                                        @if ($row['beneficiary']->collective)<span class="block text-xs text-gray-500">{{ $row['assured_name'] }}</span>@endif
+                                                    </td>
+                                                    <td class="whitespace-nowrap px-4 py-2">
+                                                        @if ($row['billed_by'])
+                                                            <a href="{{ route('invoices.show', $row['billed_by_id']) }}" class="link">{{ $row['billed_by'] }}</a>
+                                                            @if ($row['billed_by_certified'])
+                                                                <span class="badge badge-success">Certifiée SFEC</span>
+                                                            @else
+                                                                <span class="badge badge-warning">À certifier</span>
+                                                            @endif
+                                                        @else
+                                                            <span class="badge badge-warning">Non facturée</span>
+                                                        @endif
+                                                    </td>
                                                     <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($row['total']) }}</td>
-                                                    <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($row['insurer_part']) }}</td>
-                                                    <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($row['patient_part']) }}</td>
+                                                    <td class="whitespace-nowrap px-4 py-2 text-center">{{ $fmtRate($row['coverage_rate']) !== null ? $fmtRate($row['coverage_rate']).'%' : '—' }}</td>
+                                                    <td class="whitespace-nowrap px-4 py-2 text-right">{{ $row['insured'] && $row['patient_part'] > 0 ? '-'.$money($row['patient_part']) : '—' }}</td>
+                                                    <td class="px-4 py-2">
+                                                        @if ($row['insured'] && $row['patient_part'] > 0)
+                                                            <span class="badge {{ $row['ticket_status'] === 'payee' ? 'badge-success' : ($row['ticket_status'] === 'partiel' ? 'badge-warning' : 'badge-danger') }}">{{ $ticketLabels[$row['ticket_status']] }}</span>
+                                                            <span class="block text-xs text-gray-500">Encaissé {{ $money($row['ticket_paid']) }} · Reste {{ $money($row['ticket_remaining']) }} FCFA</span>
+                                                            @if ($row['ticket_status'] === 'payee' && $row['ticket_payment_date'])
+                                                                <span class="block text-xs text-gray-500">le {{ $row['ticket_payment_date']->format('d/m/Y') }}@if ($row['ticket_payment_method']) · {{ \App\Support\Ui::label($row['ticket_payment_method']) }}@endif</span>
+                                                            @endif
+                                                        @else
+                                                            —
+                                                        @endif
+                                                    </td>
+                                                    <td class="whitespace-nowrap px-4 py-2 text-right font-medium">{{ $money($row['insured'] ? $row['insurer_part'] : $row['total']) }}</td>
                                                 </tr>
                                             @endforeach
+                                            <tr class="bg-gray-50 font-semibold">
+                                                <th scope="rowgroup" colspan="4" class="px-4 py-2 text-left text-gray-800">
+                                                    Sous-total {{ $type === 'assureur' && $company['name'] !== $beneficiary['name'] ? $company['name'].' — ' : '' }}{{ $beneficiary['name'] }}
+                                                </th>
+                                                <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($beneficiary['totals']['total']) }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-center">{{ $fmtRate($beneficiary['totals']['coverage_rate']) !== null ? $fmtRate($beneficiary['totals']['coverage_rate']).'%' : '—' }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-right">{{ $beneficiary['totals']['coverage_discount'] > 0 ? '-'.$money($beneficiary['totals']['coverage_discount']) : '—' }}</td>
+                                                <td class="px-4 py-2 text-xs font-normal text-gray-600">
+                                                    Dû {{ $money($beneficiary['totals']['ticket_due']) }} · Encaissé {{ $money($beneficiary['totals']['ticket_paid']) }} · Reste {{ $money($beneficiary['totals']['ticket_remaining']) }} FCFA
+                                                </td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($beneficiary['totals']['net']) }}</td>
+                                            </tr>
                                         </tbody>
                                     @endforeach
                                 @endforeach
                                 <tfoot class="border-t-2 border-gray-300 font-semibold">
                                     <tr>
-                                        <th scope="row" colspan="3" class="px-4 py-3 text-left">Total — {{ $report['totals']['count'] }} visite(s)</th>
+                                        <th scope="row" colspan="4" class="px-4 py-3 text-left">
+                                            Total général — {{ $report['totals']['count'] }} prestation(s) de services
+                                            <span class="block text-xs font-normal text-gray-600">
+                                                {{ $report['totals']['billed_count'] }} facturée(s) : {{ $report['totals']['certified_count'] }} certifiée(s) SFEC · {{ $report['totals']['uncertified_count'] }} à certifier · {{ $report['totals']['unbilled_count'] }} non facturée(s)
+                                            </span>
+                                        </th>
                                         <td class="whitespace-nowrap px-4 py-3 text-right">{{ $money($report['totals']['total']) }}</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right">{{ $money($report['totals']['insurer_part']) }}</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right">{{ $money($report['totals']['patient_part']) }}</td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-center">{{ $fmtRate($report['totals']['coverage_rate']) !== null ? $fmtRate($report['totals']['coverage_rate']).'%' : '—' }}</td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right">{{ $report['totals']['coverage_discount'] > 0 ? '-'.$money($report['totals']['coverage_discount']) : '—' }}</td>
+                                        <td class="px-4 py-3 text-xs font-normal text-gray-600">
+                                            Dû {{ $money($report['totals']['ticket_due']) }} · Encaissé {{ $money($report['totals']['ticket_paid']) }} · Reste {{ $money($report['totals']['ticket_remaining']) }} FCFA
+                                            <span class="block">{{ $report['totals']['ticket_paid_count'] }} payé(s) · {{ $report['totals']['ticket_partial_count'] }} partiel(s) · {{ $report['totals']['ticket_unpaid_count'] }} impayé(s)</span>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right">{{ $money($report['totals']['net']) }}</td>
                                     </tr>
                                 </tfoot>
                             </table>

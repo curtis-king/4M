@@ -17,11 +17,19 @@
             <section class="rounded-2xl bg-white p-6 shadow-card">
                 <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                     <p class="w-full text-sm text-ink-600 sm:w-auto sm:flex-1">
-                        Une case cochée rend le champ obligatoire. La mention <span class="badge badge-info">SFEC</span> signale une
-                        information exigée pour certifier les factures. Le nom est toujours obligatoire.
+                        Une case cochée rend le champ obligatoire. Réglage d'origine : <strong>seul le nom est obligatoire</strong>,
+                        tous les autres champs restent proposés mais facultatifs. La mention <span class="badge badge-info">SFEC</span> signale une
+                        information exigée pour certifier les factures adressées directement au client — une entreprise assurée
+                        est facturée via son assureur et n'en a pas besoin.
                     </p>
-                    <button type="button" class="btn btn-secondary btn-sm" @click="applySfec()">Appliquer les exigences SFEC</button>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="applySfec()"
+                        title="Attention : bloque la création des entreprises et assureurs dont vous n'avez pas les coordonnées.">Appliquer les exigences SFEC</button>
                 </div>
+                <p class="mb-4 rounded-lg border border-amber-200 bg-warning-soft px-4 py-3 text-sm text-warning">
+                    <strong>Avant d'exiger ces champs :</strong> le laboratoire n'a pas toujours de contact direct avec les
+                    entreprises liées à un assureur. Rendre le téléphone, l'e-mail ou le NIU obligatoires empêche
+                    d'enregistrer ces fiches ; préférez les laisser facultatifs et comptez sur l'avertissement non bloquant.
+                </p>
 
                 <form id="client-fields" method="POST" action="{{ route('settings.client-fields.update') }}">
                     @csrf @method('PUT')
@@ -85,7 +93,7 @@
                 <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
                     @if ($isCustomized)
                         <form method="POST" action="{{ route('settings.client-fields.reset') }}"
-                            data-confirm="Rétablir le réglage d'origine ? Seuls le téléphone et l'e-mail des entreprises et des assureurs seront obligatoires."
+                            data-confirm="Rétablir le réglage d'origine ? Aucun champ ne sera obligatoire en dehors du nom."
                             data-confirm-action="Rétablir">
                             @csrf @method('DELETE')
                             <x-ui.button type="submit" variant="danger" size="sm">Rétablir le réglage d'origine</x-ui.button>

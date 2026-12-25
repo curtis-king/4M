@@ -53,7 +53,7 @@ class AppearanceTest extends TestCase
     public function test_default_menu_is_unchanged_without_configuration(): void
     {
         $this->actingAs($this->user([
-            'view visits', 'view clients', 'manage insurers', 'view invoices', 'create invoice', 'manage payments',
+            'view visits', 'view clients', 'manage insurers', 'view invoices', 'create invoice', 'print invoice', 'manage payments',
             'view devis', 'manage services', 'manage reagents', 'view financial data', 'export financial data',
             'import financial data', 'manage users', 'manage roles', 'manage settings',
         ]));
@@ -61,7 +61,7 @@ class AppearanceTest extends TestCase
         $this->assertSame([
             "Aujourd'hui" => ['Tableau du jour'],
             'Accueil' => ['Visites', 'Patients & clients'],
-            'Facturation' => ['Factures', 'À facturer', 'Encaissements', 'Caisse du jour', 'Devis'],
+            'Facturation' => ['Factures', 'À facturer', 'Prestations de services', 'Encaissements', 'Caisse du jour', 'Devis'],
             'Laboratoire' => ["Catalogue d'examens", 'Stock & réactifs'],
             'Comptabilité' => ['Balance clients', 'Exports Sage', 'Imports Excel'],
             'Administration' => ['Utilisateurs', 'Rôles & permissions', 'Paramètres du centre'],

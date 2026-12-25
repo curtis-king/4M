@@ -35,7 +35,7 @@
                 @endif
                 @can('view invoices')
                     @can('print invoice')
-                    <a href="{{ route('invoices.report.index', ['recipient_id' => $client->id]) }}" class="btn btn-secondary">Relevé détaillé</a>
+                    <a href="{{ route('invoices.report.index', ['recipient_id' => $client->id]) }}" class="btn btn-secondary">Facture assureur</a>
                     @endcan
                 @endcan
                 @can('edit client')

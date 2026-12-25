@@ -152,10 +152,13 @@ Route::middleware('auth')->group(function () {
             Route::post('/statement', [StatementController::class, 'store'])->name('statement.store');
         });
 
-        // Relevé détaillé des visites (déclaré avant le wildcard {invoice})
+        // Facture assureur (impression en lecture seule + génération/certification)
+        // Déclaré avant le wildcard {invoice}.
         Route::middleware('permission:print invoice')->group(function () {
             Route::get('/releve', [VisitReportController::class, 'index'])->name('report.index');
             Route::get('/releve/print', [VisitReportController::class, 'print'])->name('report.print');
+            Route::post('/releve/generate', [VisitReportController::class, 'generate'])
+                ->name('report.generate')->middleware('permission:create invoice');
         });
 
         Route::get('/', [InvoiceController::class, 'index'])->name('index');

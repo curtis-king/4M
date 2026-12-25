@@ -95,8 +95,8 @@
                 <x-period-shortcuts start="start_date" end="end_date" class="mt-4" />
                 @can('print invoice')
                     <p class="mt-3 text-xs text-gray-500">
-                        Besoin d'un document sur des visites déjà facturées ?
-                        <a :href="reportUrl()" href="{{ route('invoices.report.index') }}" class="link">Imprimer un relevé détaillé</a>
+                        Besoin d'une facture sur des prestations de services déjà facturées ?
+                        <a :href="reportUrl()" href="{{ route('invoices.report.index') }}" class="link">Facture assureur</a>
                     </p>
                 @endcan
                 <p class="text-xs text-gray-500 mt-3">

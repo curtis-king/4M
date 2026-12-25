@@ -252,74 +252,67 @@ class ClientCreateUxTest extends TestCase
         $this->assertNull($client->rccm);
     }
 
-    public function test_store_business_requires_phone_and_email_but_not_rccm(): void
+    public function test_store_business_accepts_missing_contact_details_but_validates_formats(): void
     {
         $this->seed();
 
+        // Entreprise sans aucune coordonnée (cas des entreprises liées à un
+        // assureur) : enregistrée, les champs restent proposés mais facultatifs.
         $this->actingAs($this->admin())
-            ->from(route('clients.create'))
             ->post(route('clients.store'), [
                 'type' => 'entreprise',
                 'recipient_type' => 'business',
                 'name' => 'ENTREPRISE SANS CONTACT',
             ])
-            ->assertRedirect(route('clients.create'))
-            ->assertSessionHasErrors(['phone', 'email'])
-            ->assertSessionDoesntHaveErrors(['rccm']);
-
-        $this->assertDatabaseMissing('clients', ['name' => 'ENTREPRISE SANS CONTACT']);
-
-        $this->actingAs($this->admin())
-            ->post(route('clients.store'), [
-                'type' => 'entreprise',
-                'recipient_type' => 'business',
-                'name' => 'ENTREPRISE SANS RCCM',
-                'phone' => '+242 06 777 00 20',
-                'email' => 'entreprise@example.test',
-            ])
             ->assertRedirect(route('clients.index'))
             ->assertSessionHasNoErrors();
 
-        $client = Client::where('name', 'ENTREPRISE SANS RCCM')->firstOrFail();
+        $client = Client::where('name', 'ENTREPRISE SANS CONTACT')->firstOrFail();
 
+        $this->assertNull($client->phone);
+        $this->assertNull($client->email);
         $this->assertNull($client->rccm);
+
+        // Une valeur mal formée reste refusée, même facultative.
+        $this->actingAs($this->admin())
+            ->from(route('clients.create'))
+            ->post(route('clients.store'), [
+                'type' => 'entreprise',
+                'recipient_type' => 'business',
+                'name' => 'ENTREPRISE MAIL INVALIDE',
+                'email' => 'pas-un-email',
+            ])
+            ->assertRedirect(route('clients.create'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('clients', ['name' => 'ENTREPRISE MAIL INVALIDE']);
     }
 
-    public function test_store_government_and_foreign_require_phone_and_email(): void
+    public function test_store_government_and_foreign_accept_missing_contact_details(): void
     {
         $this->seed();
 
+        // Mêmes règles pour un destinataire administration ou étranger : la
+        // fiche se crée sans coordonnées, la certification directe restera
+        // bloquée tant qu'elle n'est pas complétée.
         foreach (['government', 'foreign'] as $recipientType) {
             $name = 'DESTINATAIRE '.strtoupper($recipientType);
 
             $this->actingAs($this->admin())
-                ->from(route('clients.create'))
                 ->post(route('clients.store'), [
                     'type' => 'entreprise',
                     'recipient_type' => $recipientType,
                     'name' => $name,
                 ])
-                ->assertRedirect(route('clients.create'))
-                ->assertSessionHasErrors(['phone', 'email'])
-                ->assertSessionDoesntHaveErrors(['rccm']);
+                ->assertRedirect(route('clients.index'))
+                ->assertSessionHasNoErrors();
 
-            $this->assertDatabaseMissing('clients', ['name' => $name]);
+            $client = Client::where('name', $name)->firstOrFail();
+
+            $this->assertNull($client->phone);
+            $this->assertNull($client->email);
+            $this->assertNull($client->rccm);
         }
-
-        $this->actingAs($this->admin())
-            ->post(route('clients.store'), [
-                'type' => 'entreprise',
-                'recipient_type' => 'government',
-                'name' => 'MINISTERE SANS RCCM',
-                'phone' => '+242 06 777 00 30',
-                'email' => 'ministere@example.test',
-            ])
-            ->assertRedirect(route('clients.index'))
-            ->assertSessionHasNoErrors();
-
-        $client = Client::where('name', 'MINISTERE SANS RCCM')->firstOrFail();
-
-        $this->assertNull($client->rccm);
     }
 
     public function test_update_applies_conditional_contact_requirements_and_optional_rccm(): void
@@ -346,30 +339,22 @@ class ClientCreateUxTest extends TestCase
         $this->assertNull($client->phone);
         $this->assertNull($client->email);
 
-        $this->actingAs($this->admin())
-            ->from(route('clients.edit', $client))
-            ->put(route('clients.update', $client), [
-                'type' => 'entreprise',
-                'recipient_type' => 'business',
-                'name' => 'CLIENT MODIFIE SANS CONTACT',
-            ])
-            ->assertRedirect(route('clients.edit', $client))
-            ->assertSessionHasErrors(['phone', 'email'])
-            ->assertSessionDoesntHaveErrors(['rccm']);
-
+        // Passage d'un particulier à une entreprise sans aucune coordonnée :
+        // accepté, les champs sont facultatifs et la fiche porte le badge
+        // « Incomplet pour la facturation SFEC » jusqu'à complétion.
         $this->actingAs($this->admin())
             ->put(route('clients.update', $client), [
                 'type' => 'entreprise',
                 'recipient_type' => 'business',
                 'name' => 'CLIENT MODIFIE SANS RCCM',
-                'phone' => '+242 06 777 00 40',
-                'email' => 'modifie@example.test',
             ])
             ->assertRedirect(route('clients.show', $client))
             ->assertSessionHasNoErrors();
 
         $client->refresh();
+        $this->assertSame('entreprise', $client->type);
         $this->assertSame('CLIENT MODIFIE SANS RCCM', $client->name);
+        $this->assertNull($client->phone);
         $this->assertNull($client->rccm);
     }
 }

@@ -274,8 +274,9 @@
                             <li><strong>Patient :</strong> sélectionnez le client (ou <strong>+ Nouveau client</strong>), le <strong>contrat d'assurance</strong> éventuel, les <strong>employés</strong> concernés pour une entreprise ou un <strong>patient hors liste</strong>.</li>
                             <li><strong>Examens :</strong> ajoutez les lignes depuis le catalogue ou en libellé libre, avec quantité, prix et remise. Cochez <strong>Contrôle alimentaire</strong> pour saisir produit, lot, origine, date de prélèvement, type de contrôle et résultats.</li>
                             <li><strong>Valider :</strong> indiquez la date, le statut, l'objet, une remise globale éventuelle et les notes.</li>
-                            <li><strong>Encaisser tout de suite :</strong> saisissez le <strong>montant reçu</strong>, choisissez le moyen de paiement (Espèces, Mobile Money, Carte bancaire, Virement, Chèque) et cochez <strong>Imprimer la facture</strong> si besoin.</li>
-                            <li>Cliquez sur <strong>Enregistrer et encaisser</strong> (visite réalisée) ou <strong>Enregistrer la visite</strong>.</li>
+                            <li><strong>Encaisser tout de suite :</strong> choisissez <strong>Encaisser maintenant</strong>, saisissez le <strong>montant reçu</strong>, le moyen de paiement (Espèces, Mobile Money, Carte bancaire, Virement, Chèque) et cochez <strong>Imprimer la facture</strong> si besoin.</li>
+                            <li><strong>Paiement tardif :</strong> choisissez <strong>Paiement différé</strong> pour valider la prestation et facturer le ticket modérateur sans encaissement ; il sera indiqué <strong>Impayé</strong> sur la facture assureur, puis <strong>Payé</strong> dès son règlement depuis la fiche facture.</li>
+                            <li>Cliquez sur <strong>Enregistrer et encaisser</strong>, <strong>Valider la prestation — paiement différé</strong> (visite réalisée) ou <strong>Enregistrer la visite</strong>.</li>
                         </ol>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/22-nouvelle-visite.png') }}" target="_blank" rel="noopener">
@@ -311,7 +312,7 @@
                             <a href="{{ asset('img/guide/07-factures.png') }}" target="_blank" rel="noopener">
                                 <img src="{{ asset('img/guide/07-factures.png') }}" alt="Liste des factures avec onglets, filtres et indicateurs" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong>, <strong>Relevé détaillé</strong> et <strong>Export Sage</strong>.</figcaption>
+                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong>, <strong>Facture assureur</strong> et <strong>Export Sage</strong>.</figcaption>
                         </figure>
 
                         <h4>Les différents documents</h4>
@@ -323,7 +324,7 @@
                                 <tbody>
                                     <tr><td><strong>Facture de visite</strong></td><td>Ticket remis au patient. La remise de prise en charge porte la part assureur ; le net correspond à la part patient.</td><td>Générée depuis une visite réalisée (« Facturer »).</td></tr>
                                     <tr><td><strong>Facture périodique</strong></td><td>Regroupe plusieurs factures de visite pour un destinataire (assureur, entreprise, particulier) sur une période libre.</td><td>Écran <strong>À facturer</strong> ou depuis une visite / un lot.</td></tr>
-                                    <tr><td><strong>Relevé détaillé</strong></td><td>Liste imprimable des visites, facturées ou non. Ce n'est pas une facture.</td><td>Pour informer un assureur, une entreprise ou un patient (voir § 6).</td></tr>
+                                    <tr><td><strong>Facture assureur</strong></td><td>Facture de prestations de services, avec couverture, ticket modérateur et remise de prise en charge, générée et certifiable SFEC.</td><td>À remettre à l'assureur (voir § 6).</td></tr>
                                     <tr><td><strong>Facture manuelle</strong></td><td>Vente directe sans visite : client de passage, produit, prestation, contrôle alimentaire ou conversion d'un devis.</td><td>Bouton <strong>+ Nouvelle facture</strong>.</td></tr>
                                 </tbody>
                             </table>
@@ -378,15 +379,19 @@
                             <li>Validez : la facture périodique est créée en brouillon, numérotée et imprimable.</li>
                         </ol>
                         <p>
-                            <strong>Relevé détaillé</strong> (bouton de la page Factures ou d'une fiche client) : imprime les visites d'un destinataire,
-                            <strong>déjà facturées ou non</strong>, par entreprise, assuré ou employé et période. C'est un document d'information :
-                            il n'est pas une facture et ne change aucun solde.
+                            <strong>Prestations de services</strong> (rubrique du menu Factures, ou bouton « Facture assureur » d'une fiche client) : présente les prestations d'un destinataire,
+                            <strong>déjà facturées ou à facturer</strong>, par entreprise, assuré ou employé et période. La colonne <strong>Facture</strong> distingue les prestations
+                            déjà <strong>certifiées SFEC</strong> (badge vert) de celles <strong>à certifier</strong> (badge ambre) et des <em>non facturées</em> ; le clic sur un numéro
+                            ouvre la fiche de la facture concernée. Le bouton <strong>Générer la facture</strong>
+                            ignore les prestations déjà facturées et crée la facture périodique numérotée (une prestation sans facture individuelle en reçoit une au passage) ; il ouvre sa fiche,
+                            d'où vous la certifiez auprès du SFEC avant impression. Si tout est déjà facturé, le message vous dit combien de prestations sont certifiées
+                            et combien attendent leur certification.
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/27-releve.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/27-releve.png') }}" alt="Écran Relevé détaillé avec filtres et visites facturées ou non" width="1440" height="960" loading="lazy">
+                                <img src="{{ asset('img/guide/27-releve.png') }}" alt="Écran Facture assureur avec filtres et prestations de services" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Relevé détaillé.</strong> Choisissez le destinataire, la période et les personnes, puis imprimez. La mention <em>Non facturée</em> signale les visites restant à facturer.</figcaption>
+                            <figcaption><strong>Facture assureur.</strong> Choisissez le destinataire, la période et les personnes, puis générez la facture et certifiez-la depuis sa fiche. La mention <em>Non facturée</em> signale les prestations restant à facturer.</figcaption>
                         </figure>
                         <div class="guide-note guide-note-warn">
                             <strong>Règles à respecter :</strong> une facture de visite ne peut être incluse que dans <strong>une seule facture périodique active</strong>.
@@ -623,10 +628,13 @@
                         <h4>Champs des clients</h4>
                         <p>
                             Depuis <strong>Paramètres du centre</strong>, cliquez sur <strong>Régler</strong> pour choisir les champs
-                            obligatoires des particuliers, des entreprises et des assureurs. La mention <strong>SFEC</strong> signale les
-                            informations exigées pour certifier une facture. Si vous rendez l'une d'elles facultative, le client peut être
-                            enregistré, mais il porte la mention <strong>« Incomplet pour la facturation SFEC »</strong> et ses factures ne sont pas
-                            certifiables tant que sa fiche n'est pas complétée. Un filtre de la liste des clients permet de les retrouver.
+                            obligatoires des particuliers, des entreprises et des assureurs. Par origine, <strong>seuls le nom et le type sont exigés</strong> :
+                            NIU, RCCM, e-mail et téléphone restent proposés dans les formulaires mais facultatifs — vous pouvez donc enregistrer
+                            une entreprise liée à un assureur sans avoir ses coordonnées. La mention <strong>SFEC</strong> signale les informations
+                            nécessaires pour certifier une facture adressée <strong>directement</strong> au client : une entreprise assurée est facturée
+                            via son assureur et n'en a pas besoin. Une fiche incomplète porte la mention
+                            <strong>« Incomplet pour la facturation SFEC »</strong> ; la certification de ses factures directes est refusée
+                            avec un message clair, jusqu'à complétion de la fiche. Un filtre de la liste des clients permet de les retrouver.
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/26-champs-clients.png') }}" target="_blank" rel="noopener">

@@ -312,30 +312,54 @@
                     <div class="rounded-2xl bg-white p-5 shadow-card" x-show="status === 'realisee'" x-cloak>
                         <h3 class="overline mb-3">@can('manage payments') Encaissement @else Facturation @endcan</h3>
                         @can('manage payments')
-                        <label for="payment_amount" class="block text-sm font-medium text-ink-600">Montant reçu</label>
-                        <div class="relative mt-1">
-                            <input type="text" inputmode="decimal" name="payment_amount" id="payment_amount" x-model="paymentAmount"
-                                @input="paymentTouched = true"
-                                class="block w-full rounded-lg border-gray-300 pr-14 text-right text-sm tabular-nums shadow-sm focus:border-primary-500 focus:ring-primary-500">
-                            <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-ink-400">FCFA</span>
-                        </div>
-                        <p class="mt-1 text-xs text-ink-600" x-show="!paymentTouched || Number(paymentAmount) !== Math.round(patientPart)">
-                            Part patient : <button type="button" class="link" @click="paymentAmount = String(Math.round(patientPart)); paymentTouched = false" x-text="fmt(Math.round(patientPart)) + ' FCFA'"></button>
-                        </p>
-                        <fieldset class="mt-3">
-                            <legend class="text-sm font-medium text-ink-600">Mode de paiement</legend>
-                            <div class="mt-1.5 grid grid-cols-2 gap-2 text-sm">
-                                @foreach (['especes' => 'Espèces', 'mobile_money' => 'Mobile Money', 'carte' => 'Carte', 'virement' => 'Virement', 'cheque' => 'Chèque'] as $code => $label)
-                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition"
-                                        :class="paymentMethod === '{{ $code }}' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-600 hover:bg-ink-25'">
-                                        <input type="radio" name="payment_method" value="{{ $code }}" x-model="paymentMethod" class="text-brand-600 focus:ring-brand-500">
-                                        {{ $label }}
-                                    </label>
-                                @endforeach
+                        <fieldset>
+                            <legend class="text-sm font-medium text-ink-600">Règlement du ticket modérateur</legend>
+                            <div class="mt-1.5 grid grid-cols-1 gap-2 text-sm">
+                                <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition"
+                                    :class="paymentTiming === 'maintenant' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-600 hover:bg-ink-25'">
+                                    <input type="radio" name="payment_timing" value="maintenant" x-model="paymentTiming" @change="selectPaymentTiming('maintenant')" class="text-brand-600 focus:ring-brand-500">
+                                    Encaisser maintenant
+                                </label>
+                                <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition"
+                                    :class="paymentTiming === 'plus_tard' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-600 hover:bg-ink-25'">
+                                    <input type="radio" name="payment_timing" value="plus_tard" x-model="paymentTiming" @change="selectPaymentTiming('plus_tard')" class="text-brand-600 focus:ring-brand-500">
+                                    Paiement différé (à encaisser plus tard)
+                                </label>
                             </div>
                         </fieldset>
+                        <div x-show="paymentTiming === 'maintenant'" class="mt-3" x-cloak>
+                            <label for="payment_amount" class="block text-sm font-medium text-ink-600">Montant reçu</label>
+                            <div class="relative mt-1">
+                                <input type="text" inputmode="decimal" name="payment_amount" id="payment_amount" x-model="paymentAmount"
+                                    @input="paymentTouched = true"
+                                    class="block w-full rounded-lg border-gray-300 pr-14 text-right text-sm tabular-nums shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-ink-400">FCFA</span>
+                            </div>
+                            <p class="mt-1 text-xs text-ink-600" x-show="!paymentTouched || Number(paymentAmount) !== Math.round(patientPart)">
+                                Part patient : <button type="button" class="link" @click="paymentAmount = String(Math.round(patientPart)); paymentTouched = false" x-text="fmt(Math.round(patientPart)) + ' FCFA'"></button>
+                            </p>
+                            <fieldset class="mt-3">
+                                <legend class="text-sm font-medium text-ink-600">Mode de paiement</legend>
+                                <div class="mt-1.5 grid grid-cols-2 gap-2 text-sm">
+                                    @foreach (['especes' => 'Espèces', 'mobile_money' => 'Mobile Money', 'carte' => 'Carte', 'virement' => 'Virement', 'cheque' => 'Chèque'] as $code => $label)
+                                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition"
+                                            :class="paymentMethod === '{{ $code }}' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-600 hover:bg-ink-25'">
+                                            <input type="radio" name="payment_method" value="{{ $code }}" x-model="paymentMethod" class="text-brand-600 focus:ring-brand-500">
+                                            {{ $label }}
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        </div>
+                        <div x-show="paymentTiming === 'plus_tard'" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" x-cloak>
+                            La prestation est validée et facturée sans encaissement. Le ticket modérateur de
+                            <strong x-text="fmt(Math.round(patientPart)) + ' FCFA'"></strong>
+                            reste à régler : il sera signalé <strong>« Impayé »</strong> sur la facture assureur,
+                            puis <strong>« Payé »</strong> dès son enregistrement depuis la fiche facture.
+                        </div>
                         @else
                         <input type="hidden" name="payment_amount" value="0">
+                        <input type="hidden" name="payment_timing" value="plus_tard">
                         <p class="text-sm text-ink-600">La facture sera émise ; l'encaissement se fera à la comptabilité.</p>
                         @endcan
                         <label class="mt-3 flex items-center gap-2 text-sm text-ink-600">
@@ -348,8 +372,11 @@
 
                     <div class="space-y-2">
                         @can('create invoice')
-                        <button type="submit" name="after_save" value="encaisser" x-show="status === 'realisee'" class="btn btn-primary w-full justify-center">
+                        <button type="submit" name="after_save" value="encaisser" x-show="status === 'realisee' && paymentTiming === 'maintenant'" class="btn btn-primary w-full justify-center" x-cloak>
                             <span x-text="Number(paymentAmount) > 0 ? 'Enregistrer et encaisser' : 'Enregistrer et facturer'"></span>
+                        </button>
+                        <button type="submit" name="after_save" value="encaisser" x-show="status === 'realisee' && paymentTiming === 'plus_tard'" class="btn btn-primary w-full justify-center" x-cloak>
+                            Valider la prestation — paiement différé
                         </button>
                         @endcan
                         @can('create invoice')
@@ -395,6 +422,7 @@
                 paymentAmount: @json((string) old('payment_amount', auth()->user()->can('manage payments') ? '' : '0')),
                 paymentTouched: @json(old('payment_amount') !== null),
                 paymentMethod: @json(old('payment_method', 'especes')),
+                paymentTiming: @json(old('payment_timing', 'maintenant')),
 
                 ...servicePickerMixin(
                     @json($serviceOptions),
@@ -420,6 +448,7 @@
                             paymentAmount: f.str(this.paymentAmount),
                             paymentTouched: !!this.paymentTouched,
                             paymentMethod: f.str(this.paymentMethod),
+                            paymentTiming: f.str(this.paymentTiming),
                             fields: f.readAll(this.$el, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']),
                         };
                     },
@@ -440,6 +469,10 @@
                         this.paymentAmount = f.str(payload.paymentAmount);
                         this.paymentTouched = !!payload.paymentTouched;
                         this.paymentMethod = allowedMethods.includes(payload.paymentMethod) ? payload.paymentMethod : 'especes';
+                        this.paymentTiming = payload.paymentTiming === 'plus_tard' ? 'plus_tard' : 'maintenant';
+                        if (this.paymentTiming === 'plus_tard') {
+                            this.paymentAmount = '0';
+                        }
                         this.agentSearch = '';
                         f.writeAll(this.$el, payload.fields || {}, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']);
                         if (this.clientId) {
@@ -452,6 +485,17 @@
                         this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id));
                     },
                 }),
+
+                selectPaymentTiming(timing) {
+                    this.paymentTiming = timing;
+                    if (timing === 'plus_tard') {
+                        this.paymentAmount = '0';
+                        this.paymentTouched = true;
+                    } else if (!this.paymentTouched || Number(this.paymentAmount) <= 0) {
+                        this.paymentAmount = String(Math.round(this.patientPart));
+                        this.paymentTouched = false;
+                    }
+                },
 
                 get coverage() {
                     return this.contracts.find(c => String(c.id) === String(this.selectedContractId)) || null;

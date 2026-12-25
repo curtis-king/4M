@@ -1200,16 +1200,17 @@ Remplace les « Conséquences appliquées » ci-dessus. Règles détaillées :
 
 - Les champs obligatoires d'un client se règlent par type de client dans
   **Paramètres du centre → Champs des clients** (`App\Support\ClientFields`).
-  Réglage d'origine : téléphone et e-mail pour les entreprises et les assureurs.
+  Réglage d'origine assoupli le 25/12/2026 : **seul le nom est obligatoire**
+  (voir § 21 et `doc/champs-clients-configurables.md` § 15).
 - Les exigences de la facturation SFEC (`App\Support\SfecRecipient`) déclenchent des
   avertissements, jamais un blocage à la saisie. Le NIU est exigé pour `business`.
 - `SfecService::certify()` refuse une facture dont le client est incomplet avant
   tout appel à l'API.
-- La création rapide suit le même réglage : le téléphone d'un particulier n'est
-  plus exigé, l'e-mail d'une entreprise ou d'un assureur l'est.
+- La création rapide suit le même réglage et propose désormais **tous** les
+  champs du type, facultatifs sauf réglage contraire.
 - L'import n'enregistre plus « - » à la place d'un téléphone vide.
 
-## 17. Facturation flexible et relevé détaillé (24/12/2026)
+## 17. Facturation flexible et facture assureur (24/12/2026)
 
 Règles détaillées : `doc/facturation-flexible.md`. Les calculs du § 14 sont inchangés.
 
@@ -1221,8 +1222,16 @@ Règles détaillées : `doc/facturation-flexible.md`. Les calculs du § 14 sont 
 - Une facture de visite annulée n'est plus éligible à une facture périodique.
 - Une facture périodique annulée ne peut pas être rétablie si une de ses visites a
   été reprise dans une autre facture périodique active.
-- Le **relevé détaillé** (`VisitReportService`) imprime les visites facturées ou non.
-  Il est en lecture seule et n'a aucune valeur de facture.
+- La **facture assureur** (`VisitReportService`, `/invoices/releve/print`) présente
+  les prestations de services facturées ou à facturer, avec couverture, remise de
+  prise en charge (ticket modérateur) et net (part assureur), sur le modèle de la
+  facture de sommation. L'aperçu est en lecture seule.
+- Le bouton **Générer et certifier la facture** matérialise les prestations non
+  facturées via `StatementService::createPeriodic()` puis certifie la facture
+  numérotée via `SfecService::certify()` + `Invoice::storeSfecCertification()` ;
+  le bloc SFEC (QR, N° de certification, signature, date) s'affiche alors sur
+  `/invoices/releve/print?invoice={id}`. Les règles des § 14 et § 18 restent inchangées.
+  *(Remplacé le 25/12/2026 par le bouton « Générer la facture », voir § 20.)*
 
 Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
 
@@ -1248,3 +1257,129 @@ de 219 000. L'addition ne se lisait pas.
   ligne ; l'API du sandbox accepte aussi le total brut (vérifié le 24/12/2026).
   Ce point complète `doc/inspection/audit-sfec-remise-globale.md`.
 - Les factures déjà certifiées ne changent pas.
+
+## 19. Paiement différé du ticket modérateur et suivi sur la facture assureur (25/12/2026)
+
+Constat : au moment de la création d'une prestation (`/visits/create`), le patient
+ne règle pas toujours son ticket modérateur immédiatement. La prestation doit
+pouvoir être validée et facturée sans attendre l'encaissement, tout en rendant
+visible l'état du règlement sur la facture remise à l'assureur.
+
+- **Choix explicite dans « Encaissement »** : « Encaisser maintenant » (montant reçu
+  + mode de paiement) ou « Paiement différé (à encaisser plus tard) ». Le mode différé
+  impose `payment_amount = 0` et émet la facture de visite en `envoyee` /
+  `a_credit`, sans aucun `Payment` ; un montant non nul est refusé. Le message de
+  confirmation indique le ticket modérateur restant dû. Le bouton « Enregistrer sans
+  facturer » reste inchangé (aucune facture).
+- **Aucun blocage de facturation assureur** : comme dans
+  `StatementService::options()`, l'absence de règlement du ticket modérateur ne
+  bloque ni l'inclusion dans la facture périodique, ni sa certification SFEC.
+- **Suivi détaillé sur la facture assureur** (`VisitReportService::row()` et
+  `totals()`) : pour chaque prestation, le ticket dû (part patient de la facture de
+  visite), le montant encaissé (`payments` avec `payer = patient`, ou à défaut
+  `visites.patient_paid` pour les données historiques), le reste et le statut
+  `payee` (« TICKET PAYÉ »), `partiel` (« PARTIEL »), `impaye` (« IMPAYÉ ») ou
+  `sans_objet` ; lorsque le ticket est payé, la date et le mode du dernier
+  règlement sont affichés. Un récapitulatif par entreprise et un total général
+  (dû / encaissé / reste, nombre de payés, partiels et impayés) figurent en bas
+  du document et sur l'écran `/invoices/releve`.
+- **Mise à jour sans recertification** : un encaissement tardif est enregistré
+  depuis la fiche de la facture de visite (`PaymentRecorder`) ; la facture assureur
+  déjà certifiée affiche alors « TICKET PAYÉ » sans que son numéro, son total ni
+  sa certification SFEC soient modifiés. Aucun calcul du § 14 n'est touché.
+
+Tests de non-régression : `tests/Feature/UiLotTwoTest.php` et
+`tests/Feature/FlexibleBillingTest.php`.
+
+## 20. Relevé : génération puis certification explicite (25/12/2026)
+
+Constat de la recette : sur `/invoices/releve`, des prestations affichées
+« Non facturée » déclenchaient le message « Aucune prestation de services à
+facturer pour ces critères : elles sont toutes déjà facturées ou sans facture
+individuelle » dès qu'elles n'avaient pas encore de facture de visite
+individuelle. La génération refusait donc de transformer ces prestations en
+facture, et l'unique bouton « Générer et certifier la facture » certifiait SFEC
+dans la foulée sans étape de vérification.
+
+- **Prestations sans facture individuelle** : le bouton **Générer la facture**
+  (`VisitReportController::generate()`) retient désormais toutes les prestations
+  non facturées (`billed_by` null), avec ou sans facture de visite. Chaque
+  prestation sans facture individuelle en reçoit une au passage
+  (`VisitInvoiceService::createFromVisit()`, même règle que l'assistant
+  historique `StatementService::create()`), avant le regroupement dans la
+  facture périodique via `StatementService::createPeriodic()`. Le tout reste
+  atomique (transaction) et les garde-fous `lockedVisitInvoices()` empêchent
+  tout double comptage. Si toutes les prestations affichées sont déjà facturées,
+  un message court le dit (« rien à générer »).
+- **Certification SFEC explicite** : la génération crée la facture périodique
+  au statut `envoyee` **sans la certifier**, puis ouvre sa fiche
+  (`/invoices/{id}`) qui propose le bouton **Certifier SFEC** existant
+  (`invoices.certify`). Même parcours que l'assistant de facture périodique
+  (`StatementController::store()`), qui redirige lui aussi vers la fiche. Le
+  bloc SFEC sur `/invoices/releve/print?invoice={id}` et les règles des § 14 et
+  § 18 sont inchangés ; seule la certification devient une action distincte,
+  vérifiable avant envoi (une facture certifiée ne se corrige plus).
+- Le relevé reste en lecture seule (`index`, `print`) : aucune écriture hors
+  clic sur « Générer la facture ».
+- Le message d'erreur historique « elles sont toutes déjà facturées ou sans
+  facture individuelle » disparaît ; il est remplacé par un message guidant
+  (voir § 22) qui distingue les prestations certifiées SFEC de celles dont la
+  facture attend sa certification.
+
+Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`
+(`test_generating_insurer_invoice_creates_a_numbered_invoice_certifiable_from_its_page`,
+`test_generating_invoice_creates_missing_individual_invoices`).
+
+## 21. Champs clients facultatifs : entreprises liées à un assureur (25/12/2026)
+
+Constat de la recette : le laboratoire n'a pas de contact direct avec les
+entreprises liées à un assureur — exiger leur téléphone, e-mail ou NIU à la
+création bloquait l'enregistrement de ces fiches et des prestations assurées.
+
+- Le réglage d'origine n'exige plus que le **nom** (`ClientFields::DEFAULTS`
+  vide pour particulier, entreprise et assureur). NIU, RCCM, e-mail et
+  téléphone restent **proposés** dans tous les formulaires mais facultatifs.
+- Les fenêtres rapides affichent tous les champs du type ; le preset
+  « Appliquer les exigences SFEC » reste disponible, avec un avertissement.
+- La certification n'est pas contournée : la facture périodique d'une
+  entreprise assurée est adressée à l'assureur (pas besoin du NIU de
+  l'entreprise) ; une facture adressée directement à un client incomplet
+  reste refusée avec le message existant. `SfecRecipient::REQUIRED`
+  (l'exigence de l'API) est inchangé.
+
+Détails et procédure de déploiement (rétablir le réglage d'origine après mise
+en ligne) : `doc/champs-clients-configurables.md` § 15. Tests :
+`tests/Feature/ClientFieldsTest.php`,
+`tests/Feature/FlexibleBillingTest.php`
+(`test_insured_company_without_contact_details_bills_and_certifies_through_insurer`).
+
+## 22. Relevé : certification visible et fin des impasses (25/12/2026)
+
+Constat de la recette : sur `/invoices/releve`, le bouton « Générer la
+facture » tombait en impasse (« toutes déjà facturées ») sans dire où en
+était la certification, et la page n'était pas dans le menu par défaut.
+
+- **Certification visible** : chaque ligne du relevé porte désormais les
+  clés `billed_by_id`, `billed_by_certified` et `visit_invoice_certified`
+  (`VisitReportService::row()`). La colonne « Facture » affiche le numéro
+  (cliquable, vers la fiche) avec un badge <strong>Certifiée SFEC</strong>
+  (vert) ou <strong>À certifier</strong> (ambre) ; les totaux comptent les
+  prestations facturées, certifiées, à certifier et non facturées
+  (`totals()` : `billed_count`, `certified_count`, `uncertified_count`,
+  `unbilled_count`).
+- **Génération sans impasse** : le filtre reste « prestations non portées par
+  une facture active » (`billed_by === null`) — re-générer une prestation
+  déjà portée créerait un double comptage. Quand rien n'est à générer, le
+  message (`VisitReportController::nothingToBillMessage()`) guide selon
+  l'état réel : rien d'affiché (élargir les filtres), tout facturé dont une
+  partie attend sa certification (certifier depuis la fiche, ou annuler la
+  facture pour reprendre les prestations — `periodicInclusion` ignore déjà
+  les factures annulées), ou tout facturé et certifié (rien à faire).
+- **Menu** : la page devient l'entrée par défaut « Prestations de services »
+  du groupe Facturation (`PageCatalog::pages()['invoices.report.index']`,
+  `default => true`) ; l'entrée « Factures » ne se surligne plus dessus
+  (`except` mis à jour). Les menus déjà personnalisés (sandbox/production)
+  doivent l'ajouter depuis « Apparence et menu ».
+
+Aucun calcul du § 14 n'est touché ; l'aperçu imprimable reste en lecture
+seule. Tests : `tests/Feature/FlexibleBillingTest.php` (badges et messages).
