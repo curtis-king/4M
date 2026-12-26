@@ -1,9 +1,9 @@
-# Facturation flexible et relevé détaillé
+# Facturation flexible et relevé des prestations
 
-> Statut : **validée et implémentée le 24/12/2026** — recette sur le sandbox en cours (voir § 13 bis)
-> Date : 24 décembre 2026
-> Périmètre : factures périodiques (assureur, entreprise, particulier) et nouveau
-> relevé imprimable de l'application 4M (Laravel 13 / PHP 8.3)
+> Statut : **validée et implémentée le 24/12/2026** ; génération de la facture depuis le relevé ajoutée le 25/12/2026
+> Date : 24 décembre 2026 (mise à jour 25 décembre 2026)
+> Périmètre : factures périodiques (assureur, entreprise, particulier) et relevé
+> des prestations imprimable de l'application 4M (Laravel 13 / PHP 8.3)
 > Objet : permettre de facturer ou d'imprimer exactement ce dont on a besoin, par
 > entreprise, par assuré ou employé et par période.
 > S'appuie sur : `doc/refonte-facturation-periodique.md` (règles de calcul, § 14) et
@@ -22,16 +22,20 @@ exemple les visites d'un seul employé sur trois mois.
 
 L'objectif est de proposer, avec les **mêmes filtres**, deux actions :
 
-| Action | Visites concernées | Effet |
+| Action | Prestations concernées | Effet |
 |---|---|---|
-| **Générer une facture** | Pas encore reprises dans une facture périodique active | Crée une ou plusieurs factures périodiques |
-| **Imprimer un relevé détaillé** | Toutes, facturées ou non | Aucun : simple document d'information |
+| **Relevé des prestations** | Toutes, facturées ou non | Consultation et impression ; aucune écriture |
+| **Générer la facture** (sur le relevé) | Seulement les prestations non facturées affichées | Crée uniquement la facture définitive des prestations non facturées |
 
 ### Ce que le système n'est pas
 
-- Le relevé n'est **pas** une facture : il n'a pas de numéro, n'est pas certifiable
-  et ne change aucun solde.
-- Il ne remplace **pas** la balance client, qui suit les factures et les règlements.
+- Le relevé n'est **pas** une facture : sans `?invoice=`, l'impression n'a ni numéro
+  ni QR code et ne doit pas être remise à l'assureur. Elle sert à consulter une
+  période passée (numéros de factures existants repris par ligne).
+- Le bouton **Générer la facture** ne reprend **jamais** une prestation déjà
+  facturée ; si toutes les prestations affichées sont déjà facturées, il n'est pas
+  proposé et aucune écriture n'a lieu.
+- Le relevé ne remplace **pas** la balance client, qui suit les factures et les règlements.
 - **Aucune règle de calcul** (prise en charge, remises, totaux) n'est modifiée.
 
 ---
@@ -42,7 +46,7 @@ L'objectif est de proposer, avec les **mêmes filtres**, deux actions :
 
 | Sujet | Décision |
 |---|---|
-| Visites déjà facturées | Elles s'impriment dans un **relevé détaillé non fiscal**. |
+| Prestations déjà facturées | Elles figurent dans le **relevé des prestations** avec le numéro de leur facture ; jamais refacturées. |
 | Plusieurs entreprises ou employés | Choix **au moment de générer** : une seule facture (par défaut), ou une par entreprise ou employé. |
 
 ### 2.2 Choix proposés
@@ -161,23 +165,58 @@ Résultat : 1 facture, 40 000 FCFA                       [Générer la facture]
 - Après une génération séparée, la liste des factures créées s'affiche, avec un lien
   vers chacune et vers son impression.
 
-### 5.2 Imprimer un relevé détaillé
+### 5.2 Relevé des prestations (`/invoices/releve` et `/invoices/releve/print`)
 
-Nouvel écran **« Relevé détaillé »**, avec les mêmes filtres et un filtre
-supplémentaire : toutes les visites, déjà facturées, ou pas encore facturées.
+Écran **« Relevé des prestations »**, avec les mêmes filtres et un filtre
+supplémentaire : toutes les prestations de services, déjà facturées ou à facturer.
 
 Il est accessible depuis la liste des factures, la fiche client et l'écran de
 facturation. Il est aussi disponible dans le catalogue du menu.
 
-Le document imprimé contient :
+- **Consultation** : chaque ligne indique la facture qui la porte (numéro cliquable
+  vers sa fiche) avec un badge **Certifiée SFEC** (vert) ou **À certifier** (ambre),
+  ou **Non facturée**. Les totaux distinguent facturées / certifiées / à certifier /
+  non facturées.
+- **Bouton conditionnel** : **Générer la facture (N)** n'apparaît que s'il reste des
+  prestations non facturées dans les lignes affichées ; la mention précise le nombre
+  et le montant concernés. Quand tout est déjà facturé, seul **Imprimer le relevé**
+  est proposé.
+- **Génération** : le bouton ne retient que les lignes `billed_by === null`. Pour un
+  assureur ou une entreprise, il crée les factures de visite manquantes
+  (`VisitInvoiceService::createFromVisit()`) puis la facture périodique numérotée
+  (`StatementService::createPeriodic()`), la passe en `envoyee` **sans la certifier**
+  et ouvre sa fiche : la certification SFEC est une étape explicite depuis la fiche
+  (bouton **Certifier SFEC**). Pour un particulier, il émet uniquement les factures
+  de visite manquantes (document définitif), sans facture périodique. Si rien n'est
+  à facturer, aucune écriture n'a lieu et un message guidé distingue les prestations
+  certifiées de celles en attente de certification.
 
-- l'en-tête du centre, le destinataire, la période et les filtres choisis ;
-- la mention **« Relevé d'information — ce document n'est pas une facture »** ;
-- pour chaque visite : date, assuré, prestations, montant complet, part assureur,
-  part patient, et numéro de la facture périodique ou « non facturée » ;
-- un sous-total par entreprise et par assuré, puis le total facturé et non facturé.
+Le document imprimé reprend le modèle de la facture de sommation
+(`invoices/print.blade.php` et `_statement_print.blade.php`) :
 
-Il ne comporte ni numéro de facture propre, ni QR code, ni signature SFEC.
+- en-tête du centre, titre **FACTURE ASSUREUR / ENTREPRISE / PATIENT** (ou
+  **RELEVÉ DES PRESTATIONS** si toutes les lignes sont déjà facturées et qu'aucune
+  facture précise n'est demandée) ;
+- date, période, destinataire et filtres choisis ;
+- pour chaque prestation : date, assuré, libellé, montant complet, **couverture (%)**,
+  **remise de prise en charge (ticket modérateur)** en montant et en taux,
+  **net (part assureur)** ; le numéro de facture existant est rappelé sous le libellé ;
+- un sous-total lisible par entreprise **et** par assuré, puis la ligne de détail
+  de la remise de prise en charge (taux de remise et taux de couverture) ;
+- un **total général** mis en évidence : montant complet, remise prise en charge,
+  part assureur, remise négociée éventuelle, **NET À PAYER** ;
+- le **statut détaillé de paiement du ticket modérateur** par prestation
+  (`TICKET PAYÉ`, `PARTIEL`, `IMPAYÉ`, montant encaissé, reste à encaisser, et
+  date + mode du dernier règlement quand il est payé), plus un récapitulatif par
+  entreprise et en total général (dû / encaissé / reste, nombre de payés,
+  partiels et impayés) ;
+- le **bloc de certification SFEC** (QR code, N° de certification, signature,
+  date/heure) uniquement avec `?invoice={id}` lorsque la facture est certifiée.
+
+Sans `?invoice=`, l'aperçu ne comporte ni numéro ni QR code : il ne présume pas d'une
+certification qui n'a pas eu lieu. Si toutes les lignes sont déjà facturées, il
+devient un relevé de consultation (« Prestations déjà facturées », numéros de
+factures par ligne) et non un « Aperçu — à générer ».
 
 ### 5.3 Ce que montre le relevé
 
@@ -270,7 +309,8 @@ Les nouvelles routes se déclarent avant `/{invoice}`. L'écran est à décrire 
 | Action | Permissions |
 |---|---|
 | Générer | `view invoices` et `create invoice`, comme aujourd'hui |
-| Relevé détaillé | `view invoices` et `print invoice` |
+| Relevé des prestations (consultation / impression) | `view invoices` et `print invoice` |
+| Générer la facture depuis le relevé | `view invoices`, `print invoice` et `create invoice` |
 
 ---
 
@@ -368,7 +408,7 @@ Les nouvelles routes se déclarent avant `/{invoice}`. L'écran est à décrire 
 2. `VisitBeneficiary` et filtres de `StatementService`.
 3. Écran de facturation : filtres, raccourcis et sélection.
 4. Factures séparées et page de résultat.
-5. Relevé détaillé : service, écran et impression.
+5. Relevé des prestations : service, écran, impression et génération des seules prestations non facturées (certification SFEC explicite ensuite).
 6. Guide d'utilisation et nouveau § 17 de `doc/refonte-facturation-periodique.md`.
 7. Suite de tests complète, Pint, `npm run build` si nécessaire, essais Chromium.
 8. Fusion dans `develop`, déploiement sur le sandbox et vérifications du § 9.2.

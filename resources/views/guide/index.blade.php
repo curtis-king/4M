@@ -311,7 +311,7 @@
                             <a href="{{ asset('img/guide/07-factures.png') }}" target="_blank" rel="noopener">
                                 <img src="{{ asset('img/guide/07-factures.png') }}" alt="Liste des factures avec onglets, filtres et indicateurs" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong>, <strong>Relevé détaillé</strong> et <strong>Export Sage</strong>.</figcaption>
+                            <figcaption><strong>Liste des factures.</strong> Recherche par numéro, bon ou client, filtres de statut et de dates, et raccourcis <strong>+ Nouvelle facture</strong>, <strong>À facturer</strong>, <strong>Relevé des prestations</strong> et <strong>Export Sage</strong>.</figcaption>
                         </figure>
 
                         <h4>Les différents documents</h4>
@@ -323,7 +323,7 @@
                                 <tbody>
                                     <tr><td><strong>Facture de visite</strong></td><td>Ticket remis au patient. La remise de prise en charge porte la part assureur ; le net correspond à la part patient.</td><td>Générée depuis une visite réalisée (« Facturer »).</td></tr>
                                     <tr><td><strong>Facture périodique</strong></td><td>Regroupe plusieurs factures de visite pour un destinataire (assureur, entreprise, particulier) sur une période libre.</td><td>Écran <strong>À facturer</strong> ou depuis une visite / un lot.</td></tr>
-                                    <tr><td><strong>Relevé détaillé</strong></td><td>Liste imprimable des visites, facturées ou non. Ce n'est pas une facture.</td><td>Pour informer un assureur, une entreprise ou un patient (voir § 6).</td></tr>
+                                    <tr><td><strong>Relevé des prestations</strong></td><td>Liste des prestations de services d'une période, facturées ou non, avec leurs factures ; permet de générer la facture définitive des seules prestations non facturées.</td><td>Pour revoir une période ou générer la facture assureur (voir § 6).</td></tr>
                                     <tr><td><strong>Facture manuelle</strong></td><td>Vente directe sans visite : client de passage, produit, prestation, contrôle alimentaire ou conversion d'un devis.</td><td>Bouton <strong>+ Nouvelle facture</strong>.</td></tr>
                                 </tbody>
                             </table>
@@ -378,15 +378,19 @@
                             <li>Validez : la facture périodique est créée en brouillon, numérotée et imprimable.</li>
                         </ol>
                         <p>
-                            <strong>Relevé détaillé</strong> (bouton de la page Factures ou d'une fiche client) : imprime les visites d'un destinataire,
-                            <strong>déjà facturées ou non</strong>, par entreprise, assuré ou employé et période. C'est un document d'information :
-                            il n'est pas une facture et ne change aucun solde.
+                            <strong>Relevé des prestations</strong> (menu Facturation, ou bouton « Relevé des prestations » d'une fiche client) : présente les prestations d'un destinataire,
+                            <strong>déjà facturées ou à facturer</strong>, par entreprise, assuré ou employé et période. La colonne <strong>Facture</strong> distingue les prestations
+                            déjà <strong>certifiées SFEC</strong> (badge vert) de celles <strong>à certifier</strong> (badge ambre) et des <em>non facturées</em> ; le clic sur un numéro
+                            ouvre la fiche de la facture concernée. Quand des prestations restent à facturer, le bouton <strong>Générer la facture</strong> facture uniquement
+                            celles-ci : il crée la facture périodique numérotée (une prestation sans facture individuelle en reçoit une au passage) et ouvre sa fiche,
+                            d'où vous la certifiez auprès du SFEC avant impression. Les prestations déjà facturées ne sont jamais reprises ; quand tout est déjà facturé,
+                            le bouton n'est plus proposé et le relevé s'imprime avec les numéros de factures existants.
                         </p>
                         <figure class="guide-figure">
                             <a href="{{ asset('img/guide/27-releve.png') }}" target="_blank" rel="noopener">
-                                <img src="{{ asset('img/guide/27-releve.png') }}" alt="Écran Relevé détaillé avec filtres et visites facturées ou non" width="1440" height="960" loading="lazy">
+                                <img src="{{ asset('img/guide/27-releve.png') }}" alt="Écran Relevé des prestations avec filtres et prestations de services" width="1440" height="960" loading="lazy">
                             </a>
-                            <figcaption><strong>Relevé détaillé.</strong> Choisissez le destinataire, la période et les personnes, puis imprimez. La mention <em>Non facturée</em> signale les visites restant à facturer.</figcaption>
+                            <figcaption><strong>Relevé des prestations.</strong> Choisissez le destinataire, la période et les personnes, puis générez la facture des seules prestations non facturées et certifiez-la depuis sa fiche. La mention <em>Non facturée</em> signale les prestations restant à facturer.</figcaption>
                         </figure>
                         <div class="guide-note guide-note-warn">
                             <strong>Règles à respecter :</strong> une facture de visite ne peut être incluse que dans <strong>une seule facture périodique active</strong>.

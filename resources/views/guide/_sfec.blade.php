@@ -59,7 +59,7 @@
         </div>
         <div class="guide-mini">
             <h5>À la remise au client</h5>
-            <p>Donnez la facture imprimée <strong>après</strong> la certification : le QR code doit y figurer. Un devis ou un relevé détaillé ne remplace pas une facture.</p>
+            <p>Donnez la facture imprimée <strong>après</strong> la certification : le QR code doit y figurer. Un devis ne remplace pas une facture ; la facture assureur imprimée sans certification ne doit pas être remise à l'assureur.</p>
         </div>
         <div class="guide-mini">
             <h5>Pour les achats du laboratoire</h5>

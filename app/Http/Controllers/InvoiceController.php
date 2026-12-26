@@ -426,25 +426,10 @@ class InvoiceController extends Controller
         $invoice->load(['client', 'items', 'payments']);
 
         try {
-            $data = $sfec->certify($invoice);
+            $invoice->storeSfecCertification($sfec->certify($invoice));
         } catch (SfecException $e) {
             return back()->with('error', $e->getMessage());
         }
-
-        $qrCode = $data['qr_code'] ?? null;
-        if ($qrCode && str_starts_with($qrCode, 'data:')) {
-            $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
-        }
-
-        $invoice->update([
-            'sfec_certified' => true,
-            'sfec_certification_number' => $data['certification_number'] ?? null,
-            'sfec_certification_date' => $data['certification_date'] ?? now(),
-            'sfec_signature' => $data['signature'] ?? null,
-            'sfec_short_signature' => $data['short_signature'] ?? null,
-            'sfec_qr_code' => $qrCode,
-            'sfec_identifier' => $data['identifier'] ?? null,
-        ]);
 
         return back()->with('success', 'Facture certifiée SFEC avec succès.');
     }
