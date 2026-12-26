@@ -10,7 +10,7 @@
                 @endcan
                 @can('print invoice')
                 <a href="{{ route('invoices.report.index') }}" class="btn btn-secondary">
-                    Relevé détaillé
+                    Relevé des prestations
                 </a>
                 @endcan
                 @can('create invoice')

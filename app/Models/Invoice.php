@@ -234,6 +234,29 @@ class Invoice extends Model
     }
 
     /**
+     * Enregistre sur la facture les données renvoyées par la certification SFEC.
+     * Commun à la fiche facture et à la facture assureur générée depuis les
+     * prestations de services.
+     */
+    public function storeSfecCertification(array $data): void
+    {
+        $qrCode = $data['qr_code'] ?? null;
+        if ($qrCode && str_starts_with($qrCode, 'data:')) {
+            $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
+        }
+
+        $this->update([
+            'sfec_certified' => true,
+            'sfec_certification_number' => $data['certification_number'] ?? null,
+            'sfec_certification_date' => $data['certification_date'] ?? now(),
+            'sfec_signature' => $data['signature'] ?? null,
+            'sfec_short_signature' => $data['short_signature'] ?? null,
+            'sfec_qr_code' => $qrCode,
+            'sfec_identifier' => $data['identifier'] ?? null,
+        ]);
+    }
+
+    /**
      * Raison pour laquelle cette facture ne peut pas être certifiée SFEC,
      * ou null si la certification est autorisée.
      */

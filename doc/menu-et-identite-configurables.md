@@ -104,6 +104,7 @@ relire par le centre. « Menu » indique la présence dans le menu par défaut.
 | Nouvelle facture | `invoices.create` | Créer une facture sans passer par une visite. | `view invoices`, `create invoice` | |
 | À facturer | `invoices.to-bill` | Ce qui reste à facturer aux assureurs et aux entreprises. | `view invoices`, `create invoice` | ✓ |
 | Facture assureur / entreprise | `invoices.statement.create` | Préparer la facture d'une période. | `view invoices`, `create invoice` | |
+| Relevé des prestations | `invoices.report.index` | Prestations de services facturées ou non, à consulter et à imprimer ; génération de la facture des prestations non facturées. | `view invoices`, `print invoice` | ✓ |
 | Encaissements | `payments.index` | Liste des paiements reçus. | `manage payments` | ✓ |
 | Caisse du jour | `payments.daily` | Totaux du jour par mode de paiement et clôture imprimable. | `manage payments` | ✓ |
 | Devis | `devis.index` | Liste des devis. | `view devis` | ✓ |
