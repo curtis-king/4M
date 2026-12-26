@@ -8,7 +8,9 @@ use App\Models\ClientSite;
 use App\Models\InsuranceContract;
 use App\Models\Insurer;
 use App\Models\Visit;
-use App\Rules\NiuRule;
+use App\Services\FormDraftService;
+use App\Support\ClientFields;
+use App\Support\SfecRecipient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,12 +18,20 @@ use Illuminate\Validation\ValidationException;
 
 class ClientController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Client::withCount(['agents', 'invoices', 'insuranceContracts']);
 
         if ($request->filled('type')) {
             $query->where('type', $request->type);
+        }
+
+        $incompleteIds = SfecRecipient::incompleteClientIds();
+
+        if ($request->query('sfec') === 'incomplet') {
+            $query->whereIn('id', $incompleteIds);
         }
 
         if ($request->filled('search')) {
@@ -37,7 +47,10 @@ class ClientController extends Controller
 
         $clients = $query->latest()->paginate(15)->appends($request->query());
 
-        return view('clients.index', compact('clients'));
+        return view('clients.index', [
+            'clients' => $clients,
+            'incompleteCount' => count($incompleteIds),
+        ]);
     }
 
     public function create(Request $request)
@@ -47,27 +60,22 @@ class ClientController extends Controller
             ? $request->query('type')
             : null;
 
-        return view('clients.create', compact('assureurs', 'selectedType'));
+        $formKey = 'clients.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('clients.create', compact('assureurs', 'selectedType', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
     {
+        ClientFields::normalize($request);
+
         $validated = $request->validate([
             'type' => 'required|in:assureur,entreprise,particulier',
             'recipient_type' => 'required|in:individual,business,government,foreign',
             'name' => 'required|string|max:255',
-            'email' => 'required_unless:recipient_type,individual|nullable|email|max:255',
-            'phone' => 'required_unless:recipient_type,individual|nullable|string|max:20',
-            'address' => 'nullable|string',
-            'city' => 'nullable|string|max:100',
-            'company_name' => 'nullable|string|max:255',
-            'company_nif' => 'nullable|string|max:50',
-            'company_rcs' => 'nullable|string|max:50',
-            'niu' => ['nullable', 'string', new NiuRule],
-            'rccm' => 'nullable|string|max:50',
+            ...ClientFields::rules((string) $request->input('type')),
             'is_taxable' => 'boolean',
-            'contact_name' => 'nullable|string|max:255',
-            'contact_phone' => 'nullable|string|max:20',
             'notes' => 'nullable|string',
             'link_type' => [
                 'nullable',
@@ -78,7 +86,7 @@ class ClientController extends Controller
             'coverage_rate' => 'nullable|required_if:link_type,assureur|numeric|min:0|max:100',
         ], [
             'link_type.prohibited' => "Un assureur ne peut pas être rattaché à un contrat d'assurance.",
-        ]);
+        ], ClientFields::attributes());
 
         $validated['is_taxable'] = $request->boolean('is_taxable');
 
@@ -88,7 +96,7 @@ class ClientController extends Controller
             $validated['company_rcs'] = null;
         }
 
-        DB::transaction(function () use ($request, $validated) {
+        $client = DB::transaction(function () use ($request, $validated) {
             $client = Client::create($validated);
 
             if ($request->input('link_type') === 'assureur' && $request->filled('assureur_id')) {
@@ -98,9 +106,15 @@ class ClientController extends Controller
                     'is_active' => true,
                 ]);
             }
+
+            return $client;
         });
 
-        return redirect()->route('clients.index')->with('success', 'Client créé avec succès.');
+        $this->drafts->deleteFor($request->user(), 'clients.create');
+
+        return redirect()->route('clients.index')
+            ->with('success', $this->withSfecNotice('Client créé avec succès.', $client))
+            ->with('draft_cleared', 'clients.create');
     }
 
     /**
@@ -120,34 +134,30 @@ class ClientController extends Controller
 
         $this->ensureCanQuickCreateClient($type);
 
+        ClientFields::normalize($request);
+
         $validated = $request->validate([
             'type' => 'required|in:assureur,entreprise,particulier',
             'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'email' => 'nullable|email|max:255',
-            'city' => 'nullable|string|max:100',
-            'address' => 'nullable|string|max:255',
-            'niu' => ['nullable', 'string', new NiuRule],
-            'rccm' => 'nullable|string|max:50',
+            ...ClientFields::rules($type),
             'discount_rate' => 'nullable|numeric|min:0|max:100',
-        ]);
+        ], [], ClientFields::attributes());
 
-        $isIndividual = $validated['type'] === 'particulier';
+        $isIndividual = $type === 'particulier';
+        $fields = ClientFields::values($type, $validated);
+
+        // La fenêtre ne propose le NIU à un particulier que s'il est obligatoire.
+        if ($isIndividual && ! in_array('niu', ClientFields::required()['particulier'], true)) {
+            $fields['niu'] = null;
+        }
 
         $client = Client::create([
-            'type' => $validated['type'],
+            ...$fields,
+            'type' => $type,
             'recipient_type' => $isIndividual ? 'individual' : 'business',
             'name' => trim($validated['name']),
-            'phone' => trim($validated['phone']),
-            'email' => $validated['email'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'niu' => $isIndividual ? null : ($validated['niu'] ?? null),
-            'rccm' => $validated['type'] === 'entreprise' ? ($validated['rccm'] ?? null) : null,
             'is_taxable' => ! $isIndividual,
-            'discount_rate' => $validated['type'] === 'assureur'
-                ? ($validated['discount_rate'] ?? null)
-                : null,
+            'discount_rate' => $type === 'assureur' ? ($validated['discount_rate'] ?? null) : null,
         ]);
 
         return response()->json([
@@ -175,6 +185,15 @@ class ClientController extends Controller
             ], 422);
         }
 
+        $creatingInsurer = ! $request->filled('insurer_id') && $request->filled('new_insurer_name');
+
+        $user = $request->user();
+        $canCreateInsurer = $user->can('create client') || $user->can('manage insurers');
+
+        if ($creatingInsurer) {
+            ClientFields::normalize($request, 'new_insurer_');
+        }
+
         $validated = $request->validate([
             'insurer_id' => [
                 'nullable',
@@ -182,35 +201,25 @@ class ClientController extends Controller
                 Rule::exists('clients', 'id')->where('type', 'assureur'),
             ],
             'new_insurer_name' => 'nullable|required_without:insurer_id|string|max:255',
-            'new_insurer_phone' => 'nullable|required_with:new_insurer_name|string|max:20',
-            'new_insurer_email' => 'nullable|email|max:255',
+            ...($creatingInsurer && $canCreateInsurer ? ClientFields::rules('assureur', prefix: 'new_insurer_') : []),
             'new_insurer_discount_rate' => 'nullable|numeric|min:0|max:100',
             'coverage_rate' => 'required|numeric|min:0|max:100',
             'start_date' => 'required|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'is_active' => 'boolean',
-        ]);
+        ], [], ClientFields::attributes('new_insurer_'));
 
-        $creatingInsurer = empty($validated['insurer_id']);
-
-        if ($creatingInsurer) {
-            $user = auth()->user();
-            abort_unless(
-                $user && ($user->can('create client') || $user->can('manage insurers')),
-                403
-            );
-        }
+        abort_if($creatingInsurer && ! $canCreateInsurer, 403);
 
         [$insurer, $contract] = DB::transaction(function () use ($validated, $client) {
             if (! empty($validated['insurer_id'])) {
                 $insurer = Insurer::findOrFail($validated['insurer_id']);
             } else {
                 $insurer = Insurer::create([
+                    ...ClientFields::values('assureur', $validated, 'new_insurer_'),
                     'type' => 'assureur',
                     'recipient_type' => 'business',
                     'name' => trim($validated['new_insurer_name']),
-                    'phone' => trim($validated['new_insurer_phone']),
-                    'email' => $validated['new_insurer_email'] ?? null,
                     'is_taxable' => true,
                     'discount_rate' => $validated['new_insurer_discount_rate'] ?? null,
                 ]);
@@ -255,6 +264,16 @@ class ClientController extends Controller
         ], 201);
     }
 
+    /** Complète le message de confirmation si la fiche empêche la certification SFEC. */
+    private function withSfecNotice(string $message, Client $client): string
+    {
+        $issues = SfecRecipient::clientIssues($client);
+
+        return $issues === []
+            ? $message
+            : $message.' Fiche incomplète pour la facturation SFEC : '.implode(', ', $issues).'.';
+    }
+
     private function ensureCanQuickCreateClient(string $type): void
     {
         $user = auth()->user();
@@ -294,29 +313,24 @@ class ClientController extends Controller
 
     public function edit(Client $client)
     {
-        return view('clients.edit', compact('client'));
+        $formKey = 'clients.edit.'.$client->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('clients.edit', compact('client', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Client $client)
     {
+        ClientFields::normalize($request);
+
         $validated = $request->validate([
             'type' => 'required|in:assureur,entreprise,particulier',
             'recipient_type' => 'required|in:individual,business,government,foreign',
             'name' => 'required|string|max:255',
-            'email' => 'required_unless:recipient_type,individual|nullable|email|max:255',
-            'phone' => 'required_unless:recipient_type,individual|nullable|string|max:20',
-            'address' => 'nullable|string',
-            'city' => 'nullable|string|max:100',
-            'company_name' => 'nullable|string|max:255',
-            'company_nif' => 'nullable|string|max:50',
-            'company_rcs' => 'nullable|string|max:50',
-            'niu' => ['nullable', 'string', new NiuRule],
-            'rccm' => 'nullable|string|max:50',
+            ...ClientFields::rules((string) $request->input('type'), $client),
             'is_taxable' => 'boolean',
-            'contact_name' => 'nullable|string|max:255',
-            'contact_phone' => 'nullable|string|max:20',
             'notes' => 'nullable|string',
-        ]);
+        ], [], ClientFields::attributes());
 
         if ($validated['type'] !== 'entreprise') {
             $validated['company_name'] = null;
@@ -328,7 +342,11 @@ class ClientController extends Controller
 
         $client->update($validated);
 
-        return redirect()->route('clients.show', $client)->with('success', 'Client mis à jour.');
+        $this->drafts->deleteFor($request->user(), 'clients.edit.'.$client->id);
+
+        return redirect()->route('clients.show', $client)
+            ->with('success', $this->withSfecNotice('Client mis à jour.', $client))
+            ->with('draft_cleared', 'clients.edit.'.$client->id);
     }
 
     public function destroy(Client $client)

@@ -41,11 +41,12 @@ class UiLotOneTest extends TestCase
             ->flatMap(fn ($group) => collect($group['items'])->pluck('label'))
             ->all();
 
-        $this->assertSame(['Tableau du jour', 'Visites', 'Patients & clients', 'Devis'], $labels);
+        $this->assertSame(['Tableau du jour', 'Visites', 'Patients & clients', 'Devis', "Guide d'utilisation"], $labels);
 
         $groups = collect(Navigation::visibleGroups())->pluck('label')->all();
         $this->assertNotContains('Laboratoire', $groups);
         $this->assertNotContains('Administration', $groups);
+        $this->assertContains('Aide', $groups);
     }
 
     public function test_breadcrumb_names_section_and_page(): void

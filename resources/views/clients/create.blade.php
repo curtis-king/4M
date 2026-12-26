@@ -42,9 +42,10 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('clients.store') }}" x-data="clientForm()"
-                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true" class="space-y-5">
+            <form method="POST" action="{{ route('clients.store') }}" x-data="clientForm()" @input="syncValues()" @change="syncValues()"
+                @submit="if (submitting) { $event.preventDefault(); return; } submitting = true" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-5">
                 @csrf
+                <x-form-draft-banner />
 
                 {{-- 1. Type de client --}}
                 <section class="bg-white shadow-card rounded-2xl p-6">
@@ -116,9 +117,9 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="requiresContact()" class="text-danger">*</span></label>
-                            <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" inputmode="tel"
-                                pattern="[0-9+ ]{8,20}" :required="requiresContact()" placeholder="+242 06 777 00 11"
+                            <label for="phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="isRequired('phone')" class="text-danger">*</span></label>
+                            <input type="tel" id="phone" name="phone" :required="isRequired('phone')" value="{{ old('phone') }}" inputmode="tel"
+                                pattern="[0-9+ ]{8,20}" placeholder="+242 06 777 00 11"
                                 aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"
                                 aria-describedby="phone-help @error('phone') phone-error @enderror"
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('phone') border-red-400 @enderror">
@@ -128,8 +129,8 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email <span x-cloak x-show="requiresContact()" class="text-danger">*</span></label>
-                            <input type="email" id="email" name="email" value="{{ old('email') }}" :required="requiresContact()"
+                            <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email <span x-cloak x-show="isRequired('email')" class="text-danger">*</span></label>
+                            <input type="email" id="email" name="email" :required="isRequired('email')" value="{{ old('email') }}"
                                 placeholder="nom@exemple.com"
                                 aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
                                 @error('email') aria-describedby="email-error" @enderror
@@ -149,13 +150,13 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="city" class="block text-sm font-medium text-gray-700 mb-1">Ville</label>
-                            <select name="city" id="city"
+                            <label for="city" class="block text-sm font-medium text-gray-700 mb-1">Ville <span x-cloak x-show="isRequired('city')" class="text-danger">*</span></label>
+                            <select name="city" :required="isRequired('city')" id="city"
                                 aria-invalid="{{ $errors->has('city') ? 'true' : 'false' }}"
                                 @error('city') aria-describedby="city-error" @enderror
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('city') border-red-400 @enderror">
                                 <option value="">—</option>
-                                @foreach (['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Ouésso', 'Impfondo'] as $c)
+                                @foreach (\App\Support\ClientFields::CITIES as $c)
                                     <option value="{{ $c }}" {{ old('city') === $c ? 'selected' : '' }}>{{ $c }}</option>
                                 @endforeach
                             </select>
@@ -164,8 +165,8 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="address" class="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
-                            <input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Quartier, avenue..."
+                            <label for="address" class="block text-sm font-medium text-gray-700 mb-1">Adresse <span x-cloak x-show="isRequired('address')" class="text-danger">*</span></label>
+                            <input type="text" id="address" name="address" :required="isRequired('address')" value="{{ old('address') }}" placeholder="Quartier, avenue..."
                                 aria-invalid="{{ $errors->has('address') ? 'true' : 'false' }}"
                                 @error('address') aria-describedby="address-error" @enderror
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('address') border-red-400 @enderror">
@@ -184,8 +185,8 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="contact_name" class="block text-sm font-medium text-gray-700 mb-1">Nom</label>
-                            <input type="text" id="contact_name" name="contact_name" value="{{ old('contact_name') }}"
+                            <label for="contact_name" class="block text-sm font-medium text-gray-700 mb-1">Nom <span x-cloak x-show="isRequired('contact_name')" class="text-danger">*</span></label>
+                            <input type="text" id="contact_name" name="contact_name" :required="isRequired('contact_name')" value="{{ old('contact_name') }}"
                                 aria-invalid="{{ $errors->has('contact_name') ? 'true' : 'false' }}"
                                 @error('contact_name') aria-describedby="contact-name-error" @enderror
                                 class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('contact_name') border-red-400 @enderror">
@@ -194,8 +195,8 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="contact_phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
-                            <input type="tel" id="contact_phone" name="contact_phone" inputmode="tel" pattern="[0-9+ ]{8,20}"
+                            <label for="contact_phone" class="block text-sm font-medium text-gray-700 mb-1">Téléphone <span x-cloak x-show="isRequired('contact_phone')" class="text-danger">*</span></label>
+                            <input type="tel" id="contact_phone" name="contact_phone" :required="isRequired('contact_phone')" inputmode="tel" pattern="[0-9+ ]{8,20}"
                                 value="{{ old('contact_phone') }}" placeholder="+242 06 777 00 11"
                                 aria-invalid="{{ $errors->has('contact_phone') ? 'true' : 'false' }}"
                                 @error('contact_phone') aria-describedby="contact-phone-error" @enderror
@@ -277,17 +278,17 @@
                             <span class="inline-flex items-center justify-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700" x-text="step('fiscal')">6</span>
                             <h3 class="text-sm font-semibold text-ink-900">Informations légales et fiscales</h3>
                         </div>
-                        <button type="button" x-show="clientType === 'particulier'" x-cloak @click="showFiscal = !showFiscal"
+                        <button type="button" x-show="clientType === 'particulier' && !isRequired('niu')" x-cloak @click="showFiscal = !showFiscal"
                             class="link text-xs"
                             x-text="showFiscal ? 'Masquer les informations fiscales' : 'Ajouter des informations fiscales (facultatif)'"></button>
                         <span x-show="clientType !== 'particulier'" x-cloak class="badge badge-neutral">Facturation</span>
                     </div>
 
-                    <div x-show="clientType !== 'particulier' || showFiscal" x-cloak>
+                    <div x-show="clientType !== 'particulier' || showFiscal || isRequired('niu')" x-cloak>
                         <div x-show="clientType === 'entreprise'" x-cloak class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
                             <div>
-                                <label for="company_name" class="block text-sm font-medium text-gray-700 mb-1">Nom commercial / enseigne</label>
-                                <input type="text" id="company_name" name="company_name" value="{{ old('company_name') }}"
+                                <label for="company_name" class="block text-sm font-medium text-gray-700 mb-1">Nom commercial / enseigne <span x-cloak x-show="isRequired('company_name')" class="text-danger">*</span></label>
+                                <input type="text" id="company_name" name="company_name" :required="isRequired('company_name')" value="{{ old('company_name') }}"
                                     aria-invalid="{{ $errors->has('company_name') ? 'true' : 'false' }}"
                                     aria-describedby="company-name-help @error('company_name') company-name-error @enderror"
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('company_name') border-red-400 @enderror">
@@ -297,8 +298,8 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="company_nif" class="block text-sm font-medium text-gray-700 mb-1">NIF</label>
-                                <input type="text" id="company_nif" name="company_nif" value="{{ old('company_nif') }}"
+                                <label for="company_nif" class="block text-sm font-medium text-gray-700 mb-1">NIF <span x-cloak x-show="isRequired('company_nif')" class="text-danger">*</span></label>
+                                <input type="text" id="company_nif" name="company_nif" :required="isRequired('company_nif')" value="{{ old('company_nif') }}"
                                     aria-invalid="{{ $errors->has('company_nif') ? 'true' : 'false' }}"
                                     @error('company_nif') aria-describedby="company-nif-error" @enderror
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('company_nif') border-red-400 @enderror">
@@ -307,8 +308,8 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="company_rcs" class="block text-sm font-medium text-gray-700 mb-1">RC</label>
-                                <input type="text" id="company_rcs" name="company_rcs" value="{{ old('company_rcs') }}"
+                                <label for="company_rcs" class="block text-sm font-medium text-gray-700 mb-1">RC <span x-cloak x-show="isRequired('company_rcs')" class="text-danger">*</span></label>
+                                <input type="text" id="company_rcs" name="company_rcs" :required="isRequired('company_rcs')" value="{{ old('company_rcs') }}"
                                     aria-invalid="{{ $errors->has('company_rcs') ? 'true' : 'false' }}"
                                     @error('company_rcs') aria-describedby="company-rcs-error" @enderror
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('company_rcs') border-red-400 @enderror">
@@ -335,8 +336,8 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="niu" class="block text-sm font-medium text-gray-700 mb-1">NIU</label>
-                                <input type="text" id="niu" name="niu" value="{{ old('niu') }}"
+                                <label for="niu" class="block text-sm font-medium text-gray-700 mb-1">NIU <span x-cloak x-show="isRequired('niu')" class="text-danger">*</span></label>
+                                <input type="text" id="niu" name="niu" :required="isRequired('niu')" value="{{ old('niu') }}"
                                     maxlength="17" pattern="[MP][A-Za-z0-9]{15,16}" inputmode="text"
                                     oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
                                     placeholder="M1234567890123456"
@@ -348,8 +349,8 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="rccm" class="block text-sm font-medium text-gray-700 mb-1">RCCM</label>
-                                <input type="text" id="rccm" name="rccm" value="{{ old('rccm') }}"
+                                <label for="rccm" class="block text-sm font-medium text-gray-700 mb-1">RCCM <span x-cloak x-show="isRequired('rccm')" class="text-danger">*</span></label>
+                                <input type="text" id="rccm" name="rccm" :required="isRequired('rccm')" value="{{ old('rccm') }}"
                                     aria-invalid="{{ $errors->has('rccm') ? 'true' : 'false' }}"
                                     @error('rccm') aria-describedby="rccm-error" @enderror
                                     class="block w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500 @error('rccm') border-red-400 @enderror">
@@ -385,6 +386,8 @@
                     @enderror
                 </section>
 
+                <x-client-sfec-notice />
+
                 {{-- Actions --}}
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-card">
                     <a href="{{ route('clients.index') }}" class="btn btn-secondary">Annuler</a>
@@ -398,6 +401,7 @@
         </div>
     </div>
 
+    <x-client-rules-script />
     <script>
         function clientForm() {
             return {
@@ -407,6 +411,38 @@
                 showFiscal: @js($showFiscalByDefault),
                 focusedType: '',
                 submitting: false,
+                values: {},
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            clientType: f.str(this.clientType),
+                            recipientType: f.str(this.recipientType),
+                            covered: !!this.covered,
+                            showFiscal: !!this.showFiscal,
+                            fields: f.readAll(this.$el, ['name', 'phone', 'email', 'city', 'address', 'contact_name', 'contact_phone', 'assureur_id', 'coverage_rate', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'notes']),
+                        };
+                    },
+                    apply(payload) {
+                        const f = window.formDraftFields;
+                        const types = ['particulier', 'entreprise', 'assureur'];
+                        const recipients = ['individual', 'business', 'government', 'foreign'];
+                        this.clientType = types.includes(payload.clientType) ? payload.clientType : 'particulier';
+                        this.recipientType = recipients.includes(payload.recipientType)
+                            ? payload.recipientType
+                            : (['entreprise', 'assureur'].includes(this.clientType) ? 'business' : 'individual');
+                        this.covered = !!payload.covered;
+                        this.showFiscal = !!payload.showFiscal;
+                        f.writeAll(this.$el, payload.fields || {}, ['name', 'phone', 'email', 'city', 'address', 'contact_name', 'contact_phone', 'assureur_id', 'coverage_rate', 'company_name', 'company_nif', 'company_rcs', 'niu', 'rccm', 'is_taxable', 'notes']);
+                        this.$nextTick(() => this.syncValues());
+                    },
+                }),
+
+                init() {
+                    this.initAutoDraft();
+                    this.syncValues();
+                },
 
                 onTypeChange() {
                     if (this.clientType === 'assureur') {
@@ -415,8 +451,16 @@
                     this.recipientType = ['entreprise', 'assureur'].includes(this.clientType) ? 'business' : 'individual';
                 },
 
-                requiresContact() {
-                    return ['business', 'government', 'foreign'].includes(this.recipientType);
+                isRequired(field) {
+                    return ClientRules.isRequired(this.clientType, field);
+                },
+
+                syncValues() {
+                    this.values = Object.fromEntries(new FormData(this.$root));
+                },
+
+                sfecIssues() {
+                    return ClientRules.sfecIssues(this.clientType, this.recipientType, this.values);
                 },
 
                 step(section) {

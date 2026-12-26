@@ -19,6 +19,28 @@
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="statementWizard()" @quick-client-created.window="onClientCreated($event.detail)">
             <x-flash />
 
+            @if ($generatedInvoices->isNotEmpty())
+                <section class="rounded-2xl bg-white p-6 shadow-card" aria-labelledby="generated-title">
+                    <h3 id="generated-title" class="text-sm font-semibold text-gray-800">Factures créées</h3>
+                    <ul class="mt-3 divide-y divide-gray-100 text-sm">
+                        @foreach ($generatedInvoices as $generated)
+                            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                                <div class="min-w-0">
+                                    <a href="{{ route('invoices.show', $generated) }}" class="link font-medium">{{ $generated->number }}</a>
+                                    <span class="text-ink-600">· {{ $generated->items->pluck('company_name')->unique()->take(2)->implode(', ') }} — {{ $generated->items->pluck('assured_name')->unique()->take(3)->implode(', ') }}{{ $generated->items->pluck('assured_name')->unique()->count() > 3 ? '…' : '' }}</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="whitespace-nowrap font-medium">{{ number_format((float) $generated->total, 0, ',', ' ') }} FCFA</span>
+                                    @can('print invoice')
+                                        <a href="{{ route('invoices.print', $generated) }}" target="_blank" rel="noopener" class="link">Imprimer</a>
+                                    @endcan
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
             <div class="bg-white shadow-card rounded-2xl p-6">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                     <div>
@@ -70,6 +92,13 @@
                             class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     </div>
                 </div>
+                <x-period-shortcuts start="start_date" end="end_date" class="mt-4" />
+                @can('print invoice')
+                    <p class="mt-3 text-xs text-gray-500">
+                        Besoin d'un relevé sur des prestations de services déjà facturées ?
+                        <a :href="reportUrl()" href="{{ route('invoices.report.index') }}" class="link">Relevé des prestations</a>
+                    </p>
+                @endcan
                 <p class="text-xs text-gray-500 mt-3">
                     Certification SFEC : une facture périodique d'assureur ou d'entreprise peut être certifiée ; pour les visites assurées, la facture de visite (net = part patient) et la facture périodique de l'assureur (net = part assureur) sont toutes deux certifiables. Les factures de visite des particuliers non assurés sont certifiées directement et ne doivent pas être regroupées pour être certifiées.
                 </p>
@@ -86,11 +115,45 @@
                     <input type="hidden" name="start_date" :value="startDate">
                     <input type="hidden" name="end_date" :value="endDate">
 
+                    {{-- Filtres : sans choix, tout est affiché --}}
+                    <template x-if="items.length && recipientType !== 'particulier'">
+                        <div class="space-y-4 rounded-2xl bg-white p-6 shadow-card">
+                            <template x-if="recipientType === 'assureur'">
+                                <fieldset>
+                                    <legend class="text-sm font-medium text-gray-700">Entreprises et clients assurés <span class="text-xs font-normal text-gray-400">— aucun choix : tous</span></legend>
+                                    <div class="mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+                                        <template x-for="option in companyOptions" :key="option.key">
+                                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" :class="companyFilter.includes(option.key) ? 'border-brand-600 bg-brand-50' : 'border-gray-200'">
+                                                <input type="checkbox" :value="option.key" x-model="companyFilter" @change="pruneBeneficiaries()" data-filter="company" class="rounded border-gray-300">
+                                                <span x-text="option.label"></span>
+                                                <span class="text-xs text-gray-500" x-text="option.count + ' · ' + fmt(option.amount)"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </fieldset>
+                            </template>
+                            <fieldset>
+                                <legend class="text-sm font-medium text-gray-700"><span x-text="recipientType === 'assureur' ? 'Assurés' : 'Employés'"></span> <span class="text-xs font-normal text-gray-400">— aucun choix : tous</span></legend>
+                                <input type="text" x-show="beneficiaryOptions.length > 8" x-model="beneficiarySearch" placeholder="Rechercher un nom…" aria-label="Rechercher un nom dans le filtre"
+                                    @keydown.enter.prevent class="mt-2 w-full rounded-lg border-gray-300 text-sm shadow-sm sm:w-72">
+                                <div class="mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+                                    <template x-for="option in shownBeneficiaryOptions" :key="option.key">
+                                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" :class="beneficiaryFilter.includes(option.key) ? 'border-brand-600 bg-brand-50' : 'border-gray-200'">
+                                            <input type="checkbox" :value="option.key" x-model="beneficiaryFilter" data-filter="beneficiary" class="rounded border-gray-300">
+                                            <span x-text="option.label"></span>
+                                            <span class="text-xs text-gray-500" x-text="option.count + ' · ' + fmt(option.amount)"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </fieldset>
+                        </div>
+                    </template>
+
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </div>
-                        <input type="text" x-model="search"
+                        <input type="text" x-model="search" @keydown.enter.prevent
                             placeholder="Rechercher une facture, un assuré, un client..."
                             class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
                     </div>
@@ -106,13 +169,17 @@
                             <div class="px-6 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 bg-gray-50">
                                 <div>
                                     <span class="text-sm font-semibold text-gray-800">Factures de visite</span>
-                                    <span class="ml-2 text-xs text-gray-500" x-text="items.length + ' facture(s) éligible(s)'"></span>
+                                    <span class="ml-2 text-xs text-gray-500" x-text="filteredItems.length + ' affichée(s) sur ' + items.length + ' · ' + count + ' cochée(s)'" role="status"></span>
                                 </div>
                                 <label class="inline-flex items-center gap-1.5 text-xs text-gray-600">
                                     <input type="checkbox" :checked="allSelected" @change="toggleAll()" class="rounded border-gray-300">
                                     Tout sélectionner
                                 </label>
                             </div>
+                            <p x-show="hiddenCount > 0" class="border-b border-amber-200 bg-warning-soft px-6 py-2 text-xs text-warning">
+                                <span x-text="hiddenCount"></span> facture(s) cochée(s) masquée(s) par les filtres ou la recherche : elles ne seront pas facturées.
+                            </p>
+                            <p x-show="!filteredItems.length" class="px-6 py-6 text-center text-sm text-gray-500">Aucune facture ne correspond aux filtres.</p>
                             <div class="overflow-x-auto">
                                 <table class="min-w-full divide-y divide-gray-200 text-sm">
                                     <thead class="bg-gray-50">
@@ -139,6 +206,7 @@
                                                 <td class="px-4 py-2 whitespace-nowrap">
                                                     <div class="text-gray-700" x-text="v.visit_date"></div>
                                                     <div class="text-xs text-gray-400" x-text="v.assured_name"></div>
+                                                    <template x-if="v.collective"><span class="badge badge-warning" title="Le montant ne peut pas être réparti entre les employés">Visite collective, reprise en entier</span></template>
                                                 </td>
                                                 <td class="px-4 py-2">
                                                     <div class="font-medium text-gray-900" x-text="v.objet"></div>
@@ -216,18 +284,46 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <label for="preauthorization_code" class="block text-sm font-medium text-gray-700">Code de pré-autorisation</label>
-                                <input type="text" name="preauthorization_code" id="preauthorization_code"
+                                <input type="text" name="preauthorization_code" id="preauthorization_code" :disabled="groups.length > 1"
                                     placeholder="Ex. numéro de facture transmis par le client"
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                             <div>
                                 <label for="preauthorization_total" class="block text-sm font-medium text-gray-700">Prix total (P.T)</label>
-                                <input type="number" step="0.01" min="0" name="preauthorization_total" id="preauthorization_total"
+                                <input type="number" step="0.01" min="0" name="preauthorization_total" id="preauthorization_total" :disabled="groups.length > 1"
                                     placeholder="Ex. 150000"
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
                         </div>
                     </div>
+
+                    {{-- Regroupement --}}
+                    <template x-if="recipientType !== 'particulier'">
+                        <fieldset class="rounded-2xl bg-white p-6 shadow-card">
+                            <legend class="float-left text-sm font-semibold text-gray-700">Regroupement</legend>
+                            <div class="clear-both flex flex-wrap gap-x-6 gap-y-2 pt-3 text-sm text-gray-700">
+                                <label class="inline-flex items-center gap-2"><input type="radio" name="group_by" value="none" x-model="groupBy" class="border-gray-300"> Une seule facture</label>
+                                <template x-if="recipientType === 'assureur'">
+                                    <label class="inline-flex items-center gap-2"><input type="radio" name="group_by" value="company" x-model="groupBy" class="border-gray-300"> Une facture par entreprise</label>
+                                </template>
+                                <label class="inline-flex items-center gap-2"><input type="radio" name="group_by" value="beneficiary" x-model="groupBy" class="border-gray-300"> <span x-text="recipientType === 'assureur' ? 'Une facture par assuré' : 'Une facture par employé'"></span></label>
+                            </div>
+                            <template x-if="groups.length > 1">
+                                <div class="mt-4 text-sm">
+                                    <p class="font-medium text-gray-800"><span x-text="groups.length"></span> factures seront créées, toutes adressées à <span x-text="recipientName"></span> :</p>
+                                    <ul class="mt-2 max-h-48 divide-y divide-gray-100 overflow-y-auto">
+                                        <template x-for="group in groups" :key="group.key">
+                                            <li class="flex justify-between gap-3 py-1.5" data-group>
+                                                <span><span x-text="group.label"></span> <span class="text-xs text-gray-500" x-text="group.count + ' visite(s)'"></span></span>
+                                                <span class="whitespace-nowrap" x-text="fmt(group.net) + ' FCFA'"></span>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <p class="mt-2 text-xs text-gray-500">Le code et le montant de pré-autorisation ne valent que pour une seule facture : ils sont désactivés.</p>
+                                </div>
+                            </template>
+                        </fieldset>
+                    </template>
 
                     {{-- Options & totaux --}}
                     <div class="bg-white shadow-card rounded-2xl p-6">
@@ -266,7 +362,8 @@
                                     <button type="submit" :disabled="!count"
                                         :class="count ? 'bg-primary-600 hover:bg-primary-700' : 'bg-gray-300 cursor-not-allowed'"
                                         class="w-full mt-2 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition">
-                                        Générer la facture (<span x-text="count"></span> facture(s))
+                                        <span x-text="groups.length > 1 ? 'Générer ' + groups.length + ' factures' : 'Générer la facture'"></span>
+                                        (<span x-text="count"></span> visite(s))
                                     </button>
                                 </div>
                             </div>
@@ -281,11 +378,17 @@
         function statementWizard() {
             return {
                 recipientDiscounts: @json($recipientDiscounts),
+                recipients: @js($clients->mapWithKeys(fn ($client) => [$client->id => ['type' => $client->type, 'name' => $client->name]])),
                 recipientId: @json((string) ($selectedRecipientId ?? '')),
                 startDate: @json($selectedStart),
                 endDate: @json($selectedEnd),
                 items: [],
                 search: '',
+                companyFilter: [],
+                beneficiaryFilter: [],
+                beneficiarySearch: '',
+                groupBy: 'none',
+                request: 0,
                 selectedIds: [],
                 discountValue: 0,
                 defaultDiscount: 0,
@@ -301,6 +404,7 @@
                     if (client.scope && client.scope !== 'statement') return;
 
                     this.recipientDiscounts[client.id] = parseFloat(client.discount_rate || 0);
+                    this.recipients[client.id] = { type: client.type, name: client.name };
                     this.addRecipientOption(client);
                     this.recipientId = String(client.id);
                     this.applyDefaultDiscount();
@@ -344,19 +448,87 @@
                     this.discountValue = rate;
                 },
 
+                get recipientType() {
+                    return this.recipients[this.recipientId]?.type || '';
+                },
+                get recipientName() {
+                    return this.recipients[this.recipientId]?.name || '';
+                },
+
+                // Choix d'un filtre, avec le nombre de visites et le montant concernés.
+                options(items, choices) {
+                    const options = {};
+                    for (const item of items) {
+                        for (const [key, label] of Object.entries(choices(item))) {
+                            options[key] ??= { key, label, count: 0, amount: 0 };
+                            options[key].count++;
+                            options[key].amount += item.included_amount || 0;
+                        }
+                    }
+                    return Object.values(options).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+                },
+                get companyItems() {
+                    return this.companyFilter.length
+                        ? this.items.filter(v => this.companyFilter.includes(String(v.company_id)))
+                        : this.items;
+                },
+                get companyOptions() {
+                    return this.options(this.items, v => ({ [v.company_id]: v.client_name }));
+                },
+                get beneficiaryOptions() {
+                    return this.options(this.companyItems, v => v.beneficiary_options);
+                },
+                get shownBeneficiaryOptions() {
+                    const q = this.beneficiarySearch.toLowerCase().trim();
+                    return this.beneficiaryOptions.filter(o => !q || o.label.toLowerCase().includes(q) || this.beneficiaryFilter.includes(o.key));
+                },
+                // Un assuré choisi disparaît du filtre si son entreprise n'est plus retenue.
+                pruneBeneficiaries() {
+                    const keys = this.beneficiaryOptions.map(o => o.key);
+                    this.beneficiaryFilter = this.beneficiaryFilter.filter(key => keys.includes(key));
+                },
+
                 get filteredItems() {
                     const q = (this.search || '').toLowerCase().trim();
-                    if (!q) return this.items;
-                    return this.items.filter(v =>
-                        [v.number, v.assured_name, v.client_name, v.objet]
-                            .some(field => (field || '').toLowerCase().includes(q))
-                    );
+                    return this.companyItems
+                        .filter(v => !this.beneficiaryFilter.length
+                            || Object.keys(v.beneficiary_options).some(key => this.beneficiaryFilter.includes(key)))
+                        .filter(v => !q || [v.number, v.assured_name, v.client_name, v.objet]
+                            .some(field => (field || '').toLowerCase().includes(q)));
                 },
                 get allSelected() {
-                    return this.items.length > 0 && this.items.every(v => this.selectedIds.includes(v.id));
+                    return this.filteredItems.length > 0 && this.filteredItems.every(v => this.selectedIds.includes(v.id));
                 },
+                // Seules les factures cochées ET affichées sont facturées : ce sont
+                // aussi les seules lignes présentes dans le formulaire.
                 selectedItems() {
-                    return this.items.filter(v => this.selectedIds.includes(v.id));
+                    return this.filteredItems.filter(v => this.selectedIds.includes(v.id));
+                },
+                get hiddenCount() {
+                    return this.selectedIds.length - this.count;
+                },
+                get groups() {
+                    const groups = {};
+                    for (const item of this.selectedItems()) {
+                        const [key, label] = {
+                            company: [item.company_id, item.client_name],
+                            beneficiary: [item.beneficiary_key, item.beneficiary_label],
+                        }[this.groupBy] || ['all', ''];
+                        groups[key] ??= { key, label, count: 0, base: 0 };
+                        groups[key].count++;
+                        groups[key].base += item.included_amount || 0;
+                    }
+                    return Object.values(groups).map(group => ({ ...group, net: this.net(group.base) }));
+                },
+                net(base) {
+                    const discount = Math.round(base * (parseFloat(this.discountValue) || 0)) / 100;
+                    return Math.max(0, base - discount);
+                },
+                reportUrl() {
+                    const params = new URLSearchParams({ recipient_id: this.recipientId, start_date: this.startDate, end_date: this.endDate });
+                    this.companyFilter.forEach(id => params.append('companies[]', id));
+                    this.beneficiaryFilter.forEach(key => params.append('beneficiaries[]', key));
+                    return '{{ route('invoices.report.index') }}?' + params.toString();
                 },
                 get complet() {
                     return this.selectedItems().reduce((s, v) => s + (v.total || 0), 0);
@@ -365,13 +537,13 @@
                     return this.selectedItems().reduce((s, v) => s + (v.included_amount || 0), 0);
                 },
                 get count() {
-                    return this.selectedIds.length;
-                },
-                get discountAmount() {
-                    return this.base * ((parseFloat(this.discountValue) || 0) / 100);
+                    return this.selectedItems().length;
                 },
                 get netToPay() {
-                    return Math.max(0, this.base - this.discountAmount);
+                    return this.groups.reduce((sum, group) => sum + group.net, 0);
+                },
+                get discountAmount() {
+                    return this.base - this.netToPay;
                 },
 
                 isSelected(id) {
@@ -383,11 +555,10 @@
                     else this.selectedIds.push(item.id);
                 },
                 toggleAll() {
-                    if (this.allSelected) {
-                        this.selectedIds = [];
-                    } else {
-                        this.selectedIds = this.items.map(v => v.id);
-                    }
+                    const visible = this.filteredItems.map(v => v.id);
+                    this.selectedIds = this.allSelected
+                        ? this.selectedIds.filter(id => !visible.includes(id))
+                        : [...new Set([...this.selectedIds, ...visible])];
                 },
 
                 fmt(n) {
@@ -399,9 +570,18 @@
                 },
 
                 loadOptions() {
+                    // Autre destinataire ou autre période : la sélection repart de zéro.
+                    this.selectedIds = [];
+                    this.companyFilter = [];
+                    this.beneficiaryFilter = [];
+                    this.beneficiarySearch = '';
+                    this.search = '';
+                    this.groupBy = 'none';
+                    const request = ++this.request;
+
                     if (!this.recipientId || !this.startDate || !this.endDate) {
                         this.items = [];
-                        this.selectedIds = [];
+                        this.loading = false;
                         return;
                     }
                     this.loading = true;
@@ -422,6 +602,8 @@
                             return r.json();
                         })
                         .then(d => {
+                            // Réponse d'une demande remplacée entre-temps.
+                            if (request !== this.request) return;
                             this.items = d.items || [];
                             this.loading = false;
 
@@ -442,7 +624,11 @@
                                 this.selectedVisitInvoiceIds = [];
                             }
                         })
-                        .catch(() => { this.loading = false; });
+                        .catch(() => {
+                            if (request !== this.request) return;
+                            this.items = [];
+                            this.loading = false;
+                        });
                 },
 
                 init() {

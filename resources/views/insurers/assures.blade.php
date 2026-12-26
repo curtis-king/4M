@@ -160,8 +160,14 @@
                                 <div x-show="mode === 'new'" x-cloak class="space-y-2">
                                     <input type="text" name="new_name" value="{{ old('new_name') }}" placeholder="Nom complet *"
                                         class="block w-full rounded-lg border-gray-300 text-sm">
-                                    <input type="text" name="new_phone" value="{{ old('new_phone') }}" placeholder="Téléphone"
-                                        class="block w-full rounded-lg border-gray-300 text-sm">
+                                    @php $assuredRequired = \App\Support\ClientFields::required()['particulier']; @endphp
+                                    @foreach (array_unique(['phone', ...$assuredRequired]) as $field)
+                                        <input type="text" name="new_{{ $field }}" value="{{ old('new_'.$field) }}"
+                                            placeholder="{{ \App\Support\ClientFields::FIELDS[$field]['label'] }}{{ in_array($field, $assuredRequired, true) ? ' *' : '' }}"
+                                            aria-label="{{ \App\Support\ClientFields::FIELDS[$field]['label'] }}"
+                                            :required="mode === 'new' && @js(in_array($field, $assuredRequired, true))"
+                                            class="block w-full rounded-lg border-gray-300 text-sm">
+                                    @endforeach
                                 </div>
 
                                 <input type="text" inputmode="decimal" name="coverage_rate"

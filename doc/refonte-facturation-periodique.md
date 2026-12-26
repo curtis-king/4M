@@ -1118,6 +1118,7 @@ les vues et tests.
   remise de prise en charge), le net (`subtotal`, `amount_after_discount`,
   `net_amount`, `total_amount`). La remise négociée au niveau facture est
   répartie sur les lignes comme auparavant.
+- Le `subtotal` de la **facture** est le total avant toute remise (voir § 18).
 - `assertPayloadConsistency()` est actif : toute incohérence entre somme des
   lignes et totaux de facture lève `SfecException` avant l'appel HTTP.
 - Aucun champ `third_party_coverage` ni `is_third_party_share` n'est émis.
@@ -1191,3 +1192,152 @@ Conséquences appliquées :
   destinataire non particulier.
 
 Tests de non-régression : `tests/Feature/ClientCreateUxTest.php`.
+
+### 16.1 Champs obligatoires configurables (24/12/2026)
+
+Remplace les « Conséquences appliquées » ci-dessus. Règles détaillées :
+`doc/champs-clients-configurables.md`.
+
+- Les champs obligatoires d'un client se règlent par type de client dans
+  **Paramètres du centre → Champs des clients** (`App\Support\ClientFields`).
+  Réglage d'origine : téléphone et e-mail pour les entreprises et les assureurs.
+- Les exigences de la facturation SFEC (`App\Support\SfecRecipient`) déclenchent des
+  avertissements, jamais un blocage à la saisie. Le NIU est exigé pour `business`.
+- `SfecService::certify()` refuse une facture dont le client est incomplet avant
+  tout appel à l'API.
+- La création rapide suit le même réglage : le téléphone d'un particulier n'est
+  plus exigé, l'e-mail d'une entreprise ou d'un assureur l'est.
+- L'import n'enregistre plus « - » à la place d'un téléphone vide.
+
+## 17. Facturation flexible et relevé des prestations (24/12/2026)
+
+Règles détaillées : `doc/facturation-flexible.md`. Les calculs du § 14 sont inchangés.
+
+- L'assistant filtre les factures de visite par entreprise et par assuré ou employé.
+  Seules les factures cochées **et affichées** sont facturées.
+- `StatementService::createPeriodicBatch()` crée une seule facture (par défaut), ou
+  une par entreprise ou par assuré, toutes adressées au même destinataire. Tout ou
+  rien : si une facture échoue, aucune n'est créée.
+- Une facture de visite annulée n'est plus éligible à une facture périodique.
+- Une facture périodique annulée ne peut pas être rétablie si une de ses visites a
+  été reprise dans une autre facture périodique active.
+- Le **relevé des prestations** (`VisitReportService`, `/invoices/releve`) présente
+  les prestations de services facturées ou non, avec leurs factures, leur état de
+  certification SFEC, la couverture, la remise de prise en charge (ticket
+  modérateur) et le net. L'écran et l'impression restent en lecture seule ; la
+  génération de la facture des seules prestations non facturées est décrite au § 20.
+
+Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
+
+## 18. Total avant remise dans la requête SFEC (24/12/2026)
+
+Constat de la recette : la page de vérification officielle affichait un « Total HT »
+déjà net des remises (219 000), suivi de « Total Remises » 73 500 et d'un net à payer
+de 219 000. L'addition ne se lisait pas.
+
+| Champ de la facture | Valeur transmise | Exemple |
+|---|---|---|
+| `subtotal` (« Total HT ») | total **avant** toute remise | 292 500 |
+| `total_line_discount_amount` (« Total Remises ») | remises de ligne, prise en charge comprise | 73 500 |
+| `discount_amount` (« Escompte ») | remise négociée | 0 |
+| `total_amount` (« Total TTC ») et `amount_due` (« Net à payer ») | après remises, TVA comprise | 219 000 |
+
+`subtotal − total_line_discount_amount − discount_amount + TVA = amount_due`
+
+- Seul le `subtotal` de l'en-tête change. Celui des lignes reste « remise déjà
+  déduite », comme le demande la spécification. La TVA et le montant exonéré restent
+  calculés après remise.
+- L'exemple de la spécification donne un `subtotal` d'en-tête déjà net des remises de
+  ligne ; l'API du sandbox accepte aussi le total brut (vérifié le 24/12/2026).
+  Ce point complète `doc/inspection/audit-sfec-remise-globale.md`.
+- Les factures déjà certifiées ne changent pas.
+
+## 19. Suivi du ticket modérateur sur le relevé des prestations (25/12/2026)
+
+Constat : le patient ne règle pas toujours son ticket modérateur au moment de la
+prestation ; le suivi de ce reste dû doit être visible sur le relevé remis ou
+consulté par l'assureur.
+
+- **Suivi en lecture seule** (`VisitReportService::row()` et `totals()`) : pour
+  chaque prestation assurée, le ticket dû (part patient de la facture de visite),
+  le montant encaissé (`payments` avec `payer = patient`, ou à défaut
+  `visites.patient_paid` pour les données historiques), le reste et le statut
+  `payee` (« TICKET PAYÉ »), `partiel` (« PARTIEL »), `impaye` (« IMPAYÉ ») ou
+  `sans_objet` ; lorsque le ticket est payé, la date et le mode du dernier
+  règlement sont affichés. Un récapitulatif par bénéficiaire, par entreprise et en
+  total général (dû / encaissé / reste, nombre de payés, partiels et impayés)
+  figure sur l'écran `/invoices/releve` et sur l'impression.
+- **Aucun blocage de facturation** : comme dans `StatementService::options()`,
+  l'absence de règlement du ticket modérateur ne bloque ni l'inclusion dans la
+  facture périodique, ni sa certification SFEC.
+- **Mise à jour sans recertification** : un encaissement tardif est enregistré
+  depuis la fiche de la facture de visite ; un relevé ou une facture assureur déjà
+  certifiée affiche alors le nouveau statut du ticket sans que son numéro, son
+  total ni sa certification SFEC soient modifiés. Aucun calcul du § 14 n'est touché.
+
+Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
+
+## 20. Relevé : génération des seules prestations non facturées et certification explicite (25/12/2026)
+
+Constat de la recette : sur `/invoices/releve`, des prestations « Non facturée » sans
+facture de visite individuelle déclenchaient un refus de génération, et l'unique
+bouton certifiait SFEC dans la foulée sans étape de vérification. Le bouton ne doit
+cependant jamais reprendre une prestation déjà facturée : le relevé sert d'abord à
+consulter une période passée.
+
+- **Uniquement les prestations non facturées** : le bouton **Générer la facture**
+  (`VisitReportController::generate()`) retient les seules lignes dont la facture
+  qui les porte est absente (`billed_by` null). Si toutes les prestations affichées
+  sont déjà facturées, aucune écriture n'a lieu et un message rappelle l'état de
+  certification (`nothingToBillMessage()`). Dans l'interface, le bouton n'est
+  proposé que si `unbilled_count > 0`, avec le nombre de prestations concernées ;
+  sinon seul **Imprimer le relevé** subsiste.
+- **Prestations sans facture individuelle** : chaque prestation non facturée sans
+  facture de visite en reçoit une au passage
+  (`VisitInvoiceService::createFromVisit()`, même règle que l'assistant historique),
+  avant le regroupement dans la facture périodique via
+  `StatementService::createPeriodic()`. L'ensemble est atomique et les garde-fous
+  `lockedVisitInvoices()` empêchent tout double comptage.
+- **Particulier** : le document définitif est la facture de visite elle-même. La
+  génération pour un particulier émet uniquement les factures de visite
+  manquantes (statut `envoyee`), sans créer de facture périodique supplémentaire,
+  puis ouvre la fiche (ou la liste filtrée si plusieurs factures).
+- **Certification SFEC explicite** : pour un assureur ou une entreprise, la
+  génération crée la facture périodique au statut `envoyee` **sans la certifier**,
+  puis ouvre sa fiche (`/invoices/{id}`) qui propose le bouton **Certifier SFEC**
+  existant (`invoices.certify`). Même parcours que l'assistant de facture
+  périodique (`StatementController::store()`). Une facture certifiée ne se corrige
+  plus.
+- **Impression** : sans `?invoice=`, l'aperçu ne comporte ni numéro ni QR code. Si
+  toutes les prestations sont déjà facturées, le document devient un **relevé des
+  prestations** (titre `RELEVÉ DES PRESTATIONS`, mention « Prestations déjà
+  facturées », numéros de factures repris ligne par ligne) au lieu d'un « Aperçu —
+  à générer pour certification ». Avec `?invoice={id}`, il imprime la facture
+  périodique existante du destinataire, numéro et bloc SFEC compris.
+
+Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
+
+## 21. Relevé : certification visible et fin des impasses (25/12/2026)
+
+- **Certification visible** : chaque ligne du relevé porte `billed_by_id`,
+  `billed_by_certified` et `visit_invoice_certified`
+  (`VisitReportService::row()`). La colonne « Facture » affiche le numéro
+  (cliquable vers la fiche) avec un badge **Certifiée SFEC** (vert) ou
+  **À certifier** (ambre) ; les totaux comptent les prestations facturées,
+  certifiées, à certifier et non facturées (`billed_count`, `certified_count`,
+  `uncertified_count`, `unbilled_count`).
+- **Génération sans impasse** : quand rien n'est à générer, le message
+  (`nothingToBillMessage()`) guide selon l'état réel : rien d'affiché (élargir les
+  filtres), tout facturé dont une partie attend sa certification (certifier depuis
+  la fiche, ou annuler la facture pour reprendre les prestations —
+  `periodicInclusion` ignore déjà les factures annulées), ou tout facturé et
+  certifié (rien à faire).
+- **Menu** : l'entrée par défaut « Relevé des prestations » remplace « Relevé
+  détaillé » dans le groupe Facturation (`PageCatalog::pages()`,
+  `default => true`) ; l'entrée « Factures » ne se surligne plus dessus (`except`
+  mis à jour). Les menus déjà personnalisés (sandbox/production) doivent l'ajouter
+  depuis « Apparence et menu » s'ils ont été figés avant le 24/12.
+
+Aucun calcul du § 14 n'est touché ; l'écran et l'impression restent en lecture
+seule. Tests : `tests/Feature/FlexibleBillingTest.php` (badges, bouton
+conditionnel, mode relevé de l'impression, messages).

@@ -35,12 +35,20 @@
                 <nav aria-label="Types de clients" class="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pt-6 pb-4">
                     @foreach (['' => ['Tous', $total], 'particulier' => ['Particuliers', $nbParticuliers], 'entreprise' => ['Entreprises', $nbEntreprises], 'assureur' => ['Assureurs', $nbAssureurs]] as $typeKey => [$typeLabel, $typeCount])
                         @php $active = (string) request('type', '') === (string) $typeKey; @endphp
-                        <a href="{{ route('clients.index', array_filter(['type' => $typeKey ?: null, 'search' => request('search')])) }}"
+                        <a href="{{ route('clients.index', array_filter(['type' => $typeKey ?: null, 'search' => request('search'), 'sfec' => request('sfec')])) }}"
                             @if ($active) aria-current="page" @endif
                             class="rounded-full px-3 py-1 text-sm font-medium transition {{ $active ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
                             {{ $typeLabel }} <span class="ml-0.5 text-xs opacity-75">{{ $typeCount }}</span>
                         </a>
                     @endforeach
+                    @if ($incompleteCount > 0 || request('sfec') === 'incomplet')
+                        @php $sfecActive = request('sfec') === 'incomplet'; @endphp
+                        <a href="{{ route('clients.index', array_filter(['type' => request('type'), 'search' => request('search'), 'sfec' => $sfecActive ? null : 'incomplet'])) }}"
+                            @if ($sfecActive) aria-current="true" title="Retirer ce filtre" @endif
+                            class="rounded-full px-3 py-1 text-sm font-medium transition {{ $sfecActive ? 'bg-brand-600 text-white' : 'bg-warning-soft text-warning hover:bg-ink-200' }}">
+                            Incomplets pour la facturation SFEC <span class="ml-0.5 text-xs opacity-75">{{ $incompleteCount }}</span>
+                        </a>
+                    @endif
                 </nav>
 
                 {{-- Recherche --}}
@@ -49,11 +57,14 @@
                         @if (request('type'))
                             <input type="hidden" name="type" value="{{ request('type') }}">
                         @endif
+                        @if (request('sfec') === 'incomplet')
+                            <input type="hidden" name="sfec" value="incomplet">
+                        @endif
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Nom, téléphone, e-mail…"
                             class="flex-1 min-w-[220px] rounded-lg border-gray-300 shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                         <button type="submit" class="btn btn-primary">Rechercher</button>
                         @if (request()->filled('search'))
-                            <a href="{{ route('clients.index', request()->filled('type') ? ['type' => request('type')] : []) }}" class="btn btn-ghost">Réinitialiser</a>
+                            <a href="{{ route('clients.index', array_filter(['type' => request('type'), 'sfec' => request('sfec')])) }}" class="btn btn-ghost">Réinitialiser</a>
                         @endif
                     </form>
                 </div>
@@ -89,6 +100,9 @@
                                     </td>
                                     <td class="px-6 py-3 whitespace-nowrap">
                                         <span class="badge {{ $typeBadges[$client->type] ?? 'badge-neutral' }}">{{ $client->display_type }}</span>
+                                        @if ($sfecIssues = \App\Support\SfecRecipient::clientIssues($client))
+                                            <span class="badge badge-warning mt-1 block w-fit" title="{{ ucfirst(implode(', ', $sfecIssues)) }}">Incomplet pour la facturation SFEC</span>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-3 text-sm text-ink-600">
                                         <div>{{ $client->phone }}</div>

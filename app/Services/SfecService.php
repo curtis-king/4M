@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\Invoice;
+use App\Support\SfecRecipient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,14 @@ class SfecService
     {
         if ($reason = $invoice->sfecCertificationBlockReason()) {
             throw new SfecException($reason);
+        }
+
+        if ($issues = SfecRecipient::invoiceIssues($invoice)) {
+            throw new SfecException(sprintf(
+                'Certification impossible : %s pour « %s ». Complétez sa fiche client puis réessayez.',
+                implode(', ', $issues),
+                $invoice->client?->name ?? $invoice->walk_in_name ?? 'le destinataire'
+            ));
         }
 
         $company = CompanySetting::instance();
@@ -76,7 +85,7 @@ class SfecService
                         ]);
 
                         throw new SfecException(
-                            "Le numéro de facture {$invoice->number} est déjà utilisé chez SFEC par une autre facture ({$mismatch}). "
+                            "Le numéro de facture {$invoice->number} est déjà utilisé dans la facturation SFEC par une autre facture ({$mismatch}). "
                             .'La facture locale n\'a pas été marquée certifiée : attribuez-lui un nouveau numéro.'
                         );
                     }
@@ -254,7 +263,7 @@ class SfecService
 
             if ($quantity < 1) {
                 throw new SfecException(sprintf(
-                    'La ligne « %s » a une quantité de %s : SFEC exige une quantité minimale de 1.',
+                    'La ligne « %s » a une quantité de %s : la facturation SFEC exige une quantité minimale de 1.',
                     $item->description,
                     $quantity
                 ));
@@ -262,7 +271,7 @@ class SfecService
 
             if ($unitPrice < 1) {
                 throw new SfecException(sprintf(
-                    'La ligne « %s » a un prix unitaire de %s : SFEC exige un prix unitaire minimal de 1.',
+                    'La ligne « %s » a un prix unitaire de %s : la facturation SFEC exige un prix unitaire minimal de 1.',
                     $item->description,
                     $unitPrice
                 ));
@@ -365,11 +374,7 @@ class SfecService
             : $this->cleanString($invoice->walk_in_name);
         $recipientName = $this->limit($recipientName ?: 'Client de passage', 100);
 
-        $recipientEmail = $client ? $this->cleanString($client->email) : null;
-        if ($recipientEmail !== null
-            && (mb_strlen($recipientEmail) > 50 || filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false)) {
-            $recipientEmail = null;
-        }
+        $recipientEmail = $client ? SfecRecipient::usable('email', $client->email) : null;
 
         $currency = strtoupper((string) ($invoice->currency ?: 'XAF'));
 
@@ -391,7 +396,10 @@ class SfecService
             'is_recipient_taxable' => (bool) ($client->is_taxable ?? false),
             'invoice_due_date' => optional($invoice->due_date)->toIso8601String(),
             'notes' => $this->limit($this->cleanString($invoice->notes), 500),
-            'subtotal' => $subtotal,
+            // Total avant toute remise : la facture certifiée doit se lire
+            // « total − remises = net à payer ». Les lignes, elles, portent
+            // un sous-total remise déduite, comme l'exige la spécification.
+            'subtotal' => round($subtotal + $totalLineDiscount, 2),
             'total_tax_t_amount' => $taxT,
             'total_tax_r_amount' => $taxR,
             'total_exempt_amount' => $exempt,
@@ -425,18 +433,24 @@ class SfecService
     {
         $sum = fn (string $key): float => round(array_sum(array_column($payload['items'], $key)), 2);
 
+        $afterLineDiscounts = round($payload['subtotal'] - $payload['total_line_discount_amount'], 2);
+
         $checks = [
-            'somme des sous-totaux ≠ sous-total facture' => [$sum('subtotal'), $payload['subtotal']],
-            'somme des montants après remise ≠ sous-total − remise globale' => [
+            'somme des remises de ligne ≠ total des remises de ligne' => [
+                $sum('discount_amount'),
+                $payload['total_line_discount_amount'],
+            ],
+            'somme des sous-totaux ≠ sous-total facture − remises de ligne' => [$sum('subtotal'), $afterLineDiscounts],
+            'somme des montants après remise ≠ sous-total − remises' => [
                 $sum('amount_after_discount'),
-                round($payload['subtotal'] - $payload['discount_amount'], 2),
+                round($afterLineDiscounts - $payload['discount_amount'], 2),
             ],
             'somme des TVA de ligne ≠ TVA totale' => [$sum('tax_amount'), $payload['total_tax_amount']],
             'somme des nets de ligne ≠ total facture' => [$sum('net_amount'), $payload['total_amount']],
-            'total ≠ sous-total − remise + taxes + centimes + timbre' => [
+            'total ≠ sous-total − remises + taxes + centimes + timbre' => [
                 $payload['total_amount'],
                 round(
-                    $payload['subtotal'] - $payload['discount_amount']
+                    $afterLineDiscounts - $payload['discount_amount']
                     + $payload['total_tax_amount']
                     + $payload['additional_cent_tax']
                     + $payload['electronic_stamp_duty'],
@@ -528,20 +542,12 @@ class SfecService
 
     protected function normalizeNiu($value): ?string
     {
-        $niu = $this->cleanString($value);
-
-        if (! $niu) {
-            return null;
-        }
-
-        $niu = strtoupper($niu);
-
-        return preg_match('/^[MP][A-Z0-9]{15,16}$/', $niu) === 1 ? $niu : null;
+        return SfecRecipient::usable('niu', $value);
     }
 
     protected function normalizePhone($value): ?string
     {
-        $phone = $this->cleanString($value);
+        $phone = SfecRecipient::usable('phone', $value);
 
         if (! $phone) {
             return null;

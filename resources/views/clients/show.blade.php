@@ -5,6 +5,7 @@
         'entreprise' => 'badge-patient',
         'particulier' => 'badge-neutral',
     ];
+    $sfecIssues = \App\Support\SfecRecipient::clientIssues($client);
     $showAgentsTab = $client->type === 'entreprise' || $client->agents->count() > 0;
     $showSitesTab = $client->type === 'entreprise' || $client->sites->count() > 0;
     $showContractsTab = $client->type !== 'assureur' || $client->insuranceContracts->count() > 0;
@@ -18,8 +19,11 @@
                 </a>
                 <div>
                     <h2 class="font-semibold text-xl text-gray-900 leading-tight">{{ $client->name }}</h2>
-                    <div class="flex items-center gap-2 mt-0.5">
+                    <div class="mt-0.5 flex flex-wrap items-center gap-2">
                         <span class="badge {{ $typeBadges[$client->type] ?? 'badge-neutral' }}">{{ $client->display_type }}</span>
+                        @if ($sfecIssues)
+                            <span class="badge badge-warning">Incomplet pour la facturation SFEC</span>
+                        @endif
                         <span class="text-ink-400">·</span>
                         <span class="text-xs text-ink-600">{{ $client->phone }}</span>
                     </div>
@@ -29,6 +33,11 @@
                 @if ($canFin && $balanceDue > 0.01)
                     <span class="badge badge-warning">Solde dû : {{ \App\Support\Ui::money($balanceDue) }} FCFA</span>
                 @endif
+                @can('view invoices')
+                    @can('print invoice')
+                    <a href="{{ route('invoices.report.index', ['recipient_id' => $client->id]) }}" class="btn btn-secondary">Relevé des prestations</a>
+                    @endcan
+                @endcan
                 @can('edit client')
                 <a href="{{ route('clients.edit', $client) }}" class="btn btn-secondary">Modifier</a>
                 @endcan
@@ -44,6 +53,15 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <x-flash class="mb-4" />
+
+            @if ($sfecIssues)
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-warning-soft px-4 py-3 text-sm text-warning">
+                    <p><span class="font-medium">Facturation SFEC impossible :</span> {{ implode(', ', $sfecIssues) }}.</p>
+                    @can('edit client')
+                        <a href="{{ route('clients.edit', $client) }}" class="link">Compléter la fiche</a>
+                    @endcan
+                </div>
+            @endif
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {{-- Sidebar --}}

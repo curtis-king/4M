@@ -9,6 +9,7 @@ use App\Models\Insurer;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Services\FormDraftService;
 use App\Services\PaymentRecorder;
 use App\Services\VisitInvoiceService;
 use App\Support\Ui;
@@ -21,6 +22,8 @@ use InvalidArgumentException;
 
 class VisitController extends Controller
 {
+    public function __construct(private readonly FormDraftService $drafts) {}
+
     public function index(Request $request)
     {
         $query = Visit::with([
@@ -76,24 +79,30 @@ class VisitController extends Controller
         return view('visits.index', compact('visits'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $clients = Client::whereIn('type', ['entreprise', 'particulier'])->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
         $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.create', compact('clients', 'services', 'serviceOptions', 'insurers'));
+        $formKey = 'visits.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('visits.create', compact('clients', 'services', 'serviceOptions', 'insurers', 'formKey', 'draftMeta'));
     }
 
-    public function groupedCreate()
+    public function groupedCreate(Request $request)
     {
         $clients = Client::where('type', 'entreprise')->orderBy('name')->get();
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
         $insurers = Insurer::orderBy('name')->get(['id', 'name']);
 
-        return view('visits.grouped-create', compact('clients', 'serviceOptions', 'insurers'));
+        $formKey = 'visits.grouped.create';
+        $draftMeta = $this->drafts->metaFor($request->user(), $formKey);
+
+        return view('visits.grouped-create', compact('clients', 'serviceOptions', 'insurers', 'formKey', 'draftMeta'));
     }
 
     public function store(Request $request)
@@ -129,6 +138,9 @@ class VisitController extends Controller
         $this->syncExamLines($visit, $examItems);
 
         $visit->recalculate();
+
+        $this->drafts->deleteFor($request->user(), 'visits.create');
+        session()->flash('draft_cleared', 'visits.create');
 
         if ($checkout === null) {
             return redirect()->route('visits.show', $visit)->with('success', 'Visite enregistrée.');
@@ -339,10 +351,13 @@ class VisitController extends Controller
 
         $count = count($visits);
 
+        $this->drafts->deleteFor($request->user(), 'visits.grouped.create');
+
         return redirect()->route('visits.batch.show', $batchId)
             ->with('success', $count > 1
                 ? "Prestation groupée enregistrée : {$count} employés."
-                : 'Prestation enregistrée.');
+                : 'Prestation enregistrée.')
+            ->with('draft_cleared', 'visits.grouped.create');
     }
 
     public function batchShow(string $batch)
@@ -459,7 +474,10 @@ class VisitController extends Controller
         $services = Service::with('category')->where('is_active', true)->orderBy(ServiceCategory::select('sort_order')->whereColumn('service_categories.id', 'services.category_id'))->orderBy('name')->get();
         $serviceOptions = $this->servicePayload($services);
 
-        return view('visits.edit', compact('visit', 'clients', 'agents', 'services', 'serviceOptions'));
+        $formKey = 'visits.edit.'.$visit->id;
+        $draftMeta = $this->drafts->metaFor(request()->user(), $formKey);
+
+        return view('visits.edit', compact('visit', 'clients', 'agents', 'services', 'serviceOptions', 'formKey', 'draftMeta'));
     }
 
     public function update(Request $request, Visit $visit)
@@ -500,7 +518,11 @@ class VisitController extends Controller
         $this->syncExamLines($visit, $examItems);
         $visit->recalculate();
 
-        return redirect()->route('visits.show', $visit)->with('success', 'Prestation mise à jour.');
+        $this->drafts->deleteFor($request->user(), 'visits.edit.'.$visit->id);
+
+        return redirect()->route('visits.show', $visit)
+            ->with('success', 'Prestation mise à jour.')
+            ->with('draft_cleared', 'visits.edit.'.$visit->id);
     }
 
     public function destroy(Visit $visit)

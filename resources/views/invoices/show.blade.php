@@ -289,12 +289,24 @@
                             @endcan
 
                             @can('print invoice')
-                            @php $certificationBlock = $invoice->sfecCertificationBlockReason(); @endphp
-                            @if (!$invoice->sfec_certified && !$certificationBlock && !in_array($invoice->status, ['brouillon', 'annulee']))
+                            @php
+                                $certificationBlock = $invoice->sfecCertificationBlockReason();
+                                $recipientIssues = \App\Support\SfecRecipient::invoiceIssues($invoice);
+                            @endphp
+                            @if (!$invoice->sfec_certified && !$certificationBlock && $recipientIssues && $invoice->status !== 'annulee')
+                                <div class="rounded-lg border border-amber-200 bg-warning-soft px-3 py-2 text-xs text-warning">
+                                    <p>Certification SFEC impossible : {{ implode(', ', $recipientIssues) }}.</p>
+                                    @if (! $invoice->client)
+                                        <p class="mt-1">Rattachez la facture à une fiche client.</p>
+                                    @elsecan('edit client')
+                                        <a href="{{ route('clients.edit', $invoice->client) }}" class="link">Compléter la fiche client</a>
+                                    @endif
+                                </div>
+                            @elseif (!$invoice->sfec_certified && !$certificationBlock && !in_array($invoice->status, ['brouillon', 'annulee']))
                                 <form method="POST" action="{{ route('invoices.certify', $invoice) }}">
                                     @csrf
                                     <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
-                                        data-confirm="La facture sera transmise à la SFEC. Après certification, elle ne pourra plus être modifiée ni changer de statut." data-confirm-action="Certifier" data-confirm-tone="primary" data-confirm-title="Certifier cette facture ?">
+                                        data-confirm="La facture sera transmise pour la facturation SFEC. Après certification, elle ne pourra plus être modifiée ni changer de statut." data-confirm-action="Certifier" data-confirm-tone="primary" data-confirm-title="Certifier cette facture ?">
                                         Certifier SFEC
                                     </button>
                                 </form>
@@ -306,6 +318,7 @@
                                     {{ $certificationBlock }}
                                 </p>
                             @endif
+                            <p class="text-center text-xs"><a href="{{ route('guide.index') }}#comprendre-sfec" class="link">Comprendre la facturation SFEC</a></p>
                             @endcan
 
                             @can('delete invoice')

@@ -3,6 +3,8 @@
 namespace App\Services\Import;
 
 use App\Models\Client;
+use App\Support\ClientFields;
+use App\Support\SfecRecipient;
 
 class ClientImporter extends BaseImporter
 {
@@ -44,13 +46,14 @@ class ClientImporter extends BaseImporter
 
     protected function import(array $rows): ImportResult
     {
-        $result = new ImportResult();
+        $result = new ImportResult;
 
         foreach ($rows as $index => $row) {
             $line = $index + 2;
             $name = trim((string) ($row['name'] ?? ''));
             if ($name === '') {
                 $result->addError($line, 'Nom du client manquant.');
+
                 continue;
             }
 
@@ -60,6 +63,7 @@ class ClientImporter extends BaseImporter
             if ($exists) {
                 $result->addWarning($line, "Client « {$name} » déjà existant, ignoré.");
                 $result->skipped++;
+
                 continue;
             }
 
@@ -77,18 +81,33 @@ class ClientImporter extends BaseImporter
                 $recipientType = $type === 'entreprise' || $type === 'assureur' ? 'business' : 'individual';
             }
 
+            $phone = trim((string) ($row['phone'] ?? ''));
+            $phone = ClientFields::isBlank('phone', $phone) ? null : $phone;
+            $email = trim((string) ($row['email'] ?? '')) ?: null;
+            $niu = strtoupper(trim((string) ($row['niu'] ?? ''))) ?: null;
+
+            if ($email !== null && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $result->addWarning($line, "E-mail « {$email} » mal formé, non enregistré.");
+                $email = null;
+            }
+
+            if ($niu !== null && SfecRecipient::usable('niu', $niu) === null) {
+                $result->addWarning($line, "NIU « {$niu} » invalide (16 ou 17 caractères commençant par M ou P), non enregistré.");
+                $niu = null;
+            }
+
             try {
                 $client = Client::create([
                     'type' => $type,
                     'recipient_type' => $recipientType,
                     'name' => $name,
-                    'email' => trim((string) ($row['email'] ?? '')) ?: null,
-                    'phone' => trim((string) ($row['phone'] ?? '')) ?: '-',
+                    'email' => $email,
+                    'phone' => $phone,
                     'address' => trim((string) ($row['address'] ?? '')) ?: null,
                     'city' => trim((string) ($row['city'] ?? '')) ?: null,
                     'company_name' => trim((string) ($row['company_name'] ?? '')) ?: null,
                     'company_nif' => trim((string) ($row['nif'] ?? '')) ?: null,
-                    'niu' => trim((string) ($row['niu'] ?? '')) ?: null,
+                    'niu' => $niu,
                     'rccm' => trim((string) ($row['rccm'] ?? '')) ?: null,
                     'contact_name' => trim((string) ($row['contact_name'] ?? '')) ?: null,
                     'discount_rate' => FieldHelper::parseNumber($row['discount_rate'] ?? null),
@@ -98,11 +117,34 @@ class ClientImporter extends BaseImporter
 
                 $result->imported++;
                 $result->created++;
+
+                $this->warnIfIncomplete($result, $line, $client);
             } catch (\Throwable $e) {
                 $result->addError($line, 'Erreur technique : '.$e->getMessage());
             }
         }
 
         return $result;
+    }
+
+    /** La ligne est importée ; ce qui manque est signalé. */
+    private function warnIfIncomplete(ImportResult $result, int $line, Client $client): void
+    {
+        $labels = ClientFields::attributes();
+        $missing = array_map(
+            fn (string $field) => $labels[$field],
+            array_filter(
+                ClientFields::required()[$client->type],
+                fn (string $field) => ClientFields::isBlank($field, $client->{$field})
+            )
+        );
+
+        if ($missing !== []) {
+            $result->addWarning($line, "« {$client->name} » : champ(s) obligatoire(s) à compléter — ".implode(', ', $missing).'.');
+        }
+
+        if ($issues = SfecRecipient::clientIssues($client)) {
+            $result->addWarning($line, "« {$client->name} » : fiche incomplète pour la facturation SFEC — ".implode(', ', $issues).'.');
+        }
     }
 }

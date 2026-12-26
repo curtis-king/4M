@@ -24,8 +24,9 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('devis.update', $devis) }}" x-data="devisForm()" class="space-y-6">
+            <form method="POST" action="{{ route('devis.update', $devis) }}" x-data="devisForm()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="space-y-6">
                 @csrf @method('PUT')
+                <x-form-draft-banner />
 
                 <div class="bg-white shadow-card rounded-2xl p-6">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">Informations générales</h3>
@@ -297,6 +298,58 @@
                 discount_type: '{{ $devis->discount_type }}',
                 discount_value: {{ $devis->discount_value }},
                 tax_rate: {{ $devis->tax_rate }},
+                ...autoDraft({
+                    formKey: @json($formKey),
+                    collect() {
+                        const f = window.formDraftFields;
+                        return {
+                            selectedClientId: f.str(this.selectedClientId),
+                            clientSearch: f.str(this.clientSearch),
+                            isWalkIn: !!this.isWalkIn,
+                            walkInName: f.str(this.walkInName),
+                            catFilter: f.str(this.catFilter),
+                            items: f.clone(this.items || []),
+                            discount_type: f.str(this.discount_type),
+                            discount_value: f.num(this.discount_value, 0),
+                            tax_rate: f.num(this.tax_rate, 0),
+                            fields: f.readAll(this.$el, ['agent_id', 'date', 'due_date', 'currency', 'subject', 'sample_nature', 'company_site', 'notes']),
+                        };
+                    },
+                    async apply(payload) {
+                        const f = window.formDraftFields;
+                        const itemTemplate = { service_id: '', service_search: '', description: '', type: 'analyse', quantity: 1, unit_price: 0, discount_type: 'aucun', discount_value: 0, net_amount: 0 };
+                        this.selectedClientId = f.str(payload.selectedClientId);
+                        const client = this.clients.find(c => String(c.id) === String(this.selectedClientId));
+                        this.clientSearch = f.str(payload.clientSearch) || (client ? client.name : '');
+                        this.isWalkIn = !!payload.isWalkIn;
+                        this.walkInName = f.str(payload.walkInName);
+                        this.catFilter = ['tous', 'medical', 'alimentaire'].includes(payload.catFilter) ? payload.catFilter : 'tous';
+                        this.items = f.normalizeItems(payload.items, itemTemplate);
+                        if (!this.items.length) this.items = [{ ...itemTemplate }];
+                        this.items.forEach((item, index) => {
+                            if (!['analyse', 'consultation', 'prelevement', 'frais'].includes(item.type)) item.type = 'analyse';
+                            if (!['aucun', 'pourcentage', 'montant'].includes(item.discount_type)) item.discount_type = 'aucun';
+                            this.calcLine(index);
+                        });
+                        this.discount_type = ['aucun', 'pourcentage', 'montant'].includes(payload.discount_type) ? payload.discount_type : 'aucun';
+                        this.discount_value = f.num(payload.discount_value, 0);
+                        this.tax_rate = f.num(payload.tax_rate, 0);
+                        const fieldsData = payload.fields || {};
+                        f.writeAll(this.$el, fieldsData, ['date', 'due_date', 'currency', 'subject', 'sample_nature', 'company_site', 'notes']);
+                        if (this.selectedClientId) {
+                            try { await this.loadClientData(); } catch (e) {}
+                        } else {
+                            this.agents = [];
+                        }
+                        await this.$nextTick();
+                        const desiredAgent = f.str(fieldsData.agent_id);
+                        if (desiredAgent && f.hasOption(this.$el, 'agent_id', desiredAgent)) {
+                            f.write(this.$el, 'agent_id', desiredAgent);
+                        } else {
+                            f.write(this.$el, 'agent_id', '');
+                        }
+                    },
+                }),
 
                 get filteredClients() {
                     const q = (this.clientSearch || '').toLowerCase().trim();
@@ -369,10 +422,12 @@
                     item.net_amount = lineTotal - discount;
                 },
                 loadClientData() {
-                    if (!this.selectedClientId) { this.agents = []; return; }
-                    fetch(`/devis/api/client/${this.selectedClientId}`)
+                    if (!this.selectedClientId) { this.agents = []; return Promise.resolve(); }
+                    const requestedId = String(this.selectedClientId);
+                    return fetch(`/devis/api/client/${this.selectedClientId}`)
                         .then(r => r.json())
                         .then(data => {
+                            if (String(this.selectedClientId) !== requestedId) return;
                             this.agents = data.client.agents || [];
                         });
                 },
@@ -382,6 +437,7 @@
                 init() {
                     this.items = (this.items || []).map(i => ({ service_search: '', ...i }));
                     this.initServicePicker();
+                    this.initAutoDraft();
                 },
             }
         }
