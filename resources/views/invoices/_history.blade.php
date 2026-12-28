@@ -54,6 +54,43 @@
             'url' => null,
         ]);
     }
+    $canAudit = auth()->check() && auth()->user()->can('view audit log');
+    $auditUrl = $canAudit
+        ? route('activity.index', ['type' => \App\Models\Invoice::class, 'entity_id' => $invoice->id])
+        : null;
+
+    if ($canAudit) {
+        $auditLogs = \App\Models\AuditLog::query()
+            ->forSubject($invoice)
+            ->whereIn('event', ['updated', 'action'])
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->reverse();
+
+        foreach ($auditLogs as $log) {
+            $changes = $log->changes ?? [];
+
+            // Déjà présenté dans l'historique fonctionnel ci-dessus.
+            if ($log->event === 'action' && array_keys($changes) === ['sfec_certification_number']) {
+                continue;
+            }
+            if (($changes['status']['new'] ?? null) === 'annulee') {
+                continue;
+            }
+
+            $summary = \App\Support\AuditFormatter::summary($changes);
+
+            $events->push([
+                'at' => $log->created_at,
+                'tone' => \App\Support\AuditFormatter::eventTone($log->event),
+                'title' => \App\Support\AuditFormatter::eventLabel($log->event).' par '.($log->causer_name ?? 'Système'),
+                'detail' => $summary ?: null,
+                'url' => null,
+            ]);
+        }
+    }
+
     $events = $events->sortBy(fn ($e) => $e['at']?->timestamp ?? 0)->values();
     $dot = [
         'neutral' => 'bg-gray-400',
@@ -64,7 +101,12 @@
 @endphp
 
 <section class="rounded-2xl bg-white p-6 shadow-card" aria-labelledby="invoice-history-title">
-    <h3 id="invoice-history-title" class="mb-4 text-lg font-semibold text-gray-800">Historique</h3>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="invoice-history-title" class="text-lg font-semibold text-gray-800">Historique</h3>
+        @if ($auditUrl)
+            <a href="{{ $auditUrl }}" class="text-xs font-medium text-primary-700 hover:underline">Tout l'historique →</a>
+        @endif
+    </div>
     <ol class="relative space-y-4 border-l border-ink-100 pl-5">
         @foreach ($events as $event)
             <li class="relative">

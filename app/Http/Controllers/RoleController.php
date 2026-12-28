@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
@@ -38,6 +39,8 @@ class RoleController extends Controller
 
         $role->syncPermissions($validated['permissions'] ?? []);
 
+        Audit::log('created', $role, $this->roleAuditChanges(null, $this->roleAuditSnapshot($role)));
+
         return redirect()->route('roles.index')->with('success', 'Rôle créé avec succès.');
     }
 
@@ -52,6 +55,7 @@ class RoleController extends Controller
     public function update(Request $request, Role $role)
     {
         $guard = $role->name === 'administrateur';
+        $before = $this->roleAuditSnapshot($role);
 
         $validated = $this->validateRole($request, $role);
 
@@ -63,6 +67,11 @@ class RoleController extends Controller
 
         $role->save();
         $role->syncPermissions($validated['permissions'] ?? []);
+
+        $changes = $this->roleAuditChanges($before, $this->roleAuditSnapshot($role));
+        if ($changes !== []) {
+            Audit::log('updated', $role, $changes);
+        }
 
         return redirect()->route('roles.index')->with('success', 'Rôle mis à jour avec succès.');
     }
@@ -77,8 +86,11 @@ class RoleController extends Controller
             return back()->with('error', 'Impossible de supprimer un rôle encore attribué à des utilisateurs.');
         }
 
+        $before = $this->roleAuditSnapshot($role);
         $role->permissions()->detach();
         $role->delete();
+
+        Audit::log('deleted', $role, $this->roleAuditChanges($before, null));
 
         return redirect()->route('roles.index')->with('success', 'Rôle supprimé avec succès.');
     }
@@ -122,5 +134,38 @@ class RoleController extends Controller
     public static function allPermissions(): array
     {
         return Permission::orderBy('name')->pluck('name')->all();
+    }
+
+    /**
+     * @return array{name: string, label: string, permissions: string}
+     */
+    protected function roleAuditSnapshot(Role $role): array
+    {
+        return [
+            'name' => (string) $role->name,
+            'label' => (string) $role->label,
+            'permissions' => implode(', ', $role->permissions()->pluck('name')->sort()->values()->all()),
+        ];
+    }
+
+    /**
+     * @param  array{name: string, label: string, permissions: string}|null  $before
+     * @param  array{name: string, label: string, permissions: string}|null  $after
+     * @return array<string, array{old: mixed, new: mixed}>
+     */
+    protected function roleAuditChanges(?array $before, ?array $after): array
+    {
+        $changes = [];
+
+        foreach (['name', 'label', 'permissions'] as $field) {
+            $old = $before[$field] ?? null;
+            $new = $after[$field] ?? null;
+
+            if ($old !== $new) {
+                $changes[$field] = ['old' => $old, 'new' => $new];
+            }
+        }
+
+        return $changes;
     }
 }

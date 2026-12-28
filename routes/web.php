@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\ClientController;
@@ -281,6 +282,11 @@ Route::middleware('auth')->group(function () {
         Route::put('/{reagent}', [ReagentController::class, 'update'])->name('update');
         Route::delete('/{reagent}', [ReagentController::class, 'destroy'])->name('destroy');
     });
+
+    // Journal d'activité (permission dédiée, attribuable aux autres rôles)
+    Route::middleware('permission:view audit log')
+        ->get('/settings/activity', [ActivityController::class, 'index'])
+        ->name('activity.index');
 
     // Parametres (directeur uniquement)
     Route::middleware('permission:manage settings')->prefix('settings')->name('settings.')->group(function () {

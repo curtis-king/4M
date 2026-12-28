@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Services\InvoiceNumberGenerator;
 use App\Support\InvoiceTemplate;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Invoice extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'client_id',
         'walk_in_name',

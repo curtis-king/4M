@@ -48,6 +48,10 @@
                     </div>
                 </form>
             </div>
+
+            <div class="mt-6">
+                <x-audit-timeline :subject="$reagent" />
+            </div>
         </div>
     </div>
 </x-app-layout>

@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Services\FormDraftService;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -330,6 +331,8 @@ class DevisController extends Controller
                 'status' => 'converti',
                 'invoice_id' => $invoice->id,
             ]);
+
+            Audit::log('action', $devis, ['facture' => $invoice->number]);
 
             return $invoice;
         });

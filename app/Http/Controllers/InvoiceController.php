@@ -11,6 +11,7 @@ use App\Models\Visit;
 use App\Services\FormDraftService;
 use App\Services\SfecException;
 use App\Services\SfecService;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -430,6 +431,10 @@ class InvoiceController extends Controller
         } catch (SfecException $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        Audit::log('action', $invoice->fresh(), [
+            'sfec_certification_number' => $invoice->fresh()->sfec_certification_number,
+        ]);
 
         return back()->with('success', 'Facture certifiée SFEC avec succès.');
     }

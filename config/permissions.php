@@ -51,6 +51,7 @@ return [
     'manage users' => ['label' => 'Gérer les utilisateurs', 'group' => 'Utilisateurs & rôles'],
     'view roles' => ['label' => 'Voir les rôles', 'group' => 'Utilisateurs & rôles'],
     'manage roles' => ['label' => 'Gérer les rôles et permissions', 'group' => 'Utilisateurs & rôles'],
+    'view audit log' => ['label' => "Consulter le journal d'activité", 'group' => 'Utilisateurs & rôles'],
 
     'manage settings' => ['label' => 'Gérer les paramètres', 'group' => 'Paramètres'],
 

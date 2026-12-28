@@ -559,6 +559,10 @@
                     @endif
                 </div>
             </div>
+
+            <div class="mt-6">
+                <x-audit-timeline :subject="$client" />
+            </div>
         </div>
     </div>
 

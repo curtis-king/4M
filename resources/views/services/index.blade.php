@@ -100,6 +100,7 @@
                                         <th class="px-6 py-3 text-right text-xs font-medium text-ink-600 uppercase tracking-wider">Comptant</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-ink-600 uppercase tracking-wider">Crédit</th>
                                         <th class="px-6 py-3 text-center text-xs font-medium text-ink-600 uppercase tracking-wider">Statut</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Dernière modification</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-ink-600 uppercase tracking-wider">Actions</th>
                                         
                                     </tr>
@@ -115,6 +116,15 @@
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">{{ number_format($service->credit, 0, ',', ' ') }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-center">
                                                 <span class="badge {{ $service->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $service->is_active ? 'Actif' : 'Inactif' }}</span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">
+                                                @php $audit = $lastAudits[$service->id] ?? null; @endphp
+                                                @if ($audit)
+                                                    {{ $audit->event === 'created' ? 'Créé' : 'Modifié' }} le {{ $audit->created_at?->format('d/m/Y H:i') }}<br>
+                                                    <span class="text-gray-400">par {{ $audit->causer_name ?? 'Système' }}</span>
+                                                @else
+                                                    —
+                                                @endif
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
                                                 <a href="{{ route('services.edit', $service) }}" class="link">Modifier</a>

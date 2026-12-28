@@ -9,6 +9,7 @@ use App\Models\Visit;
 use App\Services\StatementService;
 use App\Services\VisitInvoiceService;
 use App\Services\VisitReportService;
+use App\Support\Audit;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,6 +110,7 @@ class VisitReportController extends Controller
                             ->findOrFail($row['visit_id']);
                         $invoice = $visitInvoices->createFromVisit($visit);
                         $invoice->update(['status' => 'envoyee']);
+                        Audit::log('action', $invoice, ['origine' => 'Relevé des prestations']);
                         $created[] = $invoice;
                     }
 
@@ -151,6 +153,11 @@ class VisitReportController extends Controller
                     'custom'
                 );
                 $invoice->update(['status' => 'envoyee']);
+                Audit::log('action', $invoice, [
+                    'origine' => 'Relevé des prestations',
+                    'periode' => $filters['start_date'].' → '.$filters['end_date'],
+                    'prestations' => $rows->count(),
+                ]);
 
                 return $invoice;
             });
