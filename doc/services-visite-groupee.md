@@ -1,6 +1,6 @@
 # Modifier un service depuis une visite groupée
 
-> Statut : **validée le 28/12/2026 — lot 1 livré, lot 2 à venir** (voir § 13 bis)
+> Statut : **validée et en ligne sur le site de test le 28/12/2026 — recette de la cliente en attente** (voir § 13 bis)
 > Date : 28 décembre 2026
 > Périmètre : écran de création d'une visite groupée (Laravel 13 / PHP 8.3)
 > Objet : proposer « Modifier » et « Nouvel onglet » sous chaque service choisi, comme
@@ -124,6 +124,9 @@ Sandbox d'abord, sans migration ; production sur validation explicite.
   la visite groupée comme dans la visite simple, la facture et le devis. `form-drafts.js`
   appelle `collect` sans le contexte du formulaire : l'état relevé est toujours vide. Le point
   « brouillon » du § 9 n'est donc pas vérifiable avant cette correction, à traiter à part.
+- 28/12/2026 : **Lot 2 (mise en service)** : fusion dans `develop`, avec le journal d'activité
+  déjà présent sur le site de test, puis déploiement sur ce site (`e79ea21`), sans migration.
+  Liens présents avec le droit `manage services`, absents sans ce droit. Reste la recette.
 
 ## 14. Évolutions possibles (hors périmètre)
 
