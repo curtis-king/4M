@@ -194,22 +194,21 @@ facturation. Il est aussi disponible dans le catalogue du menu.
 Le document imprimé reprend le modèle de la facture de sommation
 (`invoices/print.blade.php` et `_statement_print.blade.php`) :
 
-- en-tête du centre, titre **FACTURE ASSUREUR / ENTREPRISE / PATIENT** (ou
+- en-tête du centre, titre **FACTURE DE VENTE** (assureur) / **ENTREPRISE** / **PATIENT** (ou
   **RELEVÉ DES PRESTATIONS** si toutes les lignes sont déjà facturées et qu'aucune
   facture précise n'est demandée) ;
 - date, période, destinataire et filtres choisis ;
-- pour chaque prestation : date, assuré, libellé, montant complet, **couverture (%)**,
-  **remise de prise en charge (ticket modérateur)** en montant et en taux,
+- pour chaque prestation : date, assuré, libellé, montant, **couverture (%)**,
+  **acompte (part patient)** en montant et en taux,
   **net (part assureur)** ; le numéro de facture existant est rappelé sous le libellé ;
 - un sous-total lisible par entreprise **et** par assuré, puis la ligne de détail
-  de la remise de prise en charge (taux de remise et taux de couverture) ;
-- un **total général** mis en évidence : montant complet, remise prise en charge,
+  de l'acompte (part patient) (taux de remise et taux de couverture) ;
+- un **total général** mis en évidence : montant, acompte (part patient),
   part assureur, remise négociée éventuelle, **NET À PAYER** ;
 - le **statut détaillé de paiement du ticket modérateur** par prestation
   (`TICKET PAYÉ`, `PARTIEL`, `IMPAYÉ`, montant encaissé, reste à encaisser, et
-  date + mode du dernier règlement quand il est payé), plus un récapitulatif par
-  entreprise et en total général (dû / encaissé / reste, nombre de payés,
-  partiels et impayés) ;
+  date + mode du dernier règlement quand il est payé) ; le récapitulatif (dû / encaissé / reste) reste à l'écran
+  et n'est plus imprimé (§ 22 de `refonte-facturation-periodique.md`) ;
 - le **bloc de certification SFEC** (QR code, N° de certification, signature,
   date/heure) uniquement avec `?invoice={id}` lorsque la facture est certifiée.
 

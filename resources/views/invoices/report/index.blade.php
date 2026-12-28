@@ -114,7 +114,7 @@
                 @if ($report['totals']['unbilled_count'] > 0)
                     <p class="text-xs text-gray-500">
                         « Générer la facture » ne facture que les {{ $report['totals']['unbilled_count'] }} prestation(s) non facturée(s) affichée(s), soit {{ $money($report['totals']['unbilled']) }} FCFA ;
-                        les prestations déjà facturées ne sont jamais reprises.
+                        les prestations déjà facturées ne sont jamais reprises, ni dans la facture ni dans l'aperçu imprimé.
                     </p>
                 @else
                     <p class="text-xs text-gray-500">
@@ -136,9 +136,9 @@
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Date</th>
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Prestation de services</th>
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Facture</th>
-                                        <th scope="col" class="px-4 py-2 text-right font-medium">Montant complet</th>
+                                        <th scope="col" class="px-4 py-2 text-right font-medium">Montant</th>
                                         <th scope="col" class="px-4 py-2 text-center font-medium">Couv.</th>
-                                        <th scope="col" class="px-4 py-2 text-right font-medium">Remise prise en charge</th>
+                                        <th scope="col" class="px-4 py-2 text-right font-medium">Acompte (part patient)</th>
                                         <th scope="col" class="px-4 py-2 text-left font-medium">Ticket modérateur</th>
                                         <th scope="col" class="px-4 py-2 text-right font-medium">Net (part assureur)</th>
                                     </tr>
@@ -183,7 +183,7 @@
                                                 </tr>
                                             @endforeach
                                             <tr class="bg-gray-50 font-semibold">
-                                                <th scope="rowgroup" colspan="4" class="px-4 py-2 text-left text-gray-800">
+                                                <th scope="rowgroup" colspan="3" class="px-4 py-2 text-left text-gray-800">
                                                     Sous-total {{ $type === 'assureur' && $company['name'] !== $beneficiary['name'] ? $company['name'].' — ' : '' }}{{ $beneficiary['name'] }}
                                                 </th>
                                                 <td class="whitespace-nowrap px-4 py-2 text-right">{{ $money($beneficiary['totals']['total']) }}</td>
@@ -199,7 +199,7 @@
                                 @endforeach
                                 <tfoot class="border-t-2 border-gray-300 font-semibold">
                                     <tr>
-                                        <th scope="row" colspan="4" class="px-4 py-3 text-left">
+                                        <th scope="row" colspan="3" class="px-4 py-3 text-left">
                                             Total général — {{ $report['totals']['count'] }} prestation(s) de services
                                             <span class="block text-xs font-normal text-gray-600">
                                                 {{ $report['totals']['billed_count'] }} facturée(s) : {{ $report['totals']['certified_count'] }} certifiée(s) SFEC · {{ $report['totals']['uncertified_count'] }} à certifier · {{ $report['totals']['unbilled_count'] }} non facturée(s)

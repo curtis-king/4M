@@ -504,12 +504,12 @@ class PeriodicInvoiceTest extends TestCase
             ->assertSee('2 000');
         $this->actingAs($viewer)->get(route('invoices.show', $periodic))
             ->assertOk()
-            ->assertSee('Remise prise en charge')
+            ->assertSee('Acompte (part patient)')
             ->assertSee('Net (part assureur)')
             ->assertSee('15 000');
         $this->actingAs($viewer)->get(route('invoices.print', $periodic))
             ->assertOk()
-            ->assertSee('Remise prise en charge')
+            ->assertSee('Acompte (part patient)')
             ->assertSee('Net (part assureur)')
             ->assertSee('15 000');
 

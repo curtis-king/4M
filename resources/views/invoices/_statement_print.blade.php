@@ -1,5 +1,6 @@
 @php
     $statementGroups = $invoice->items->groupBy(fn ($item) => $item->company_name ?: 'Divers');
+    $amountSpan = 2 + (int) $template->shows('col_rate') + (int) $template->shows('col_deposit');
 @endphp
 
 @foreach ($statementGroups as $company => $items)
@@ -8,15 +9,15 @@
         <table class="items">
             <thead>
                 <tr>
-                    <th>Assuré</th>
-                    <th>Objet / prestation</th>
+                    <th>{{ $template->label('col_assured') }}</th>
+                    <th>{{ $template->label('col_service', 'Objet / prestation') }}</th>
                     @if ($invoice->preauthorization_code)
                         <th>Code pré-auto</th>
                     @endif
-                    <th class="right">Montant complet</th>
-                    <th class="center">Couv.</th>
-                    <th class="right">Remise prise en charge</th>
-                    <th class="right">Net (part assureur)</th>
+                    <th class="right">{{ $template->label('col_amount') }}</th>
+                    @if ($template->shows('col_rate'))<th class="center">{{ $template->label('col_rate') }}</th>@endif
+                    @if ($template->shows('col_deposit'))<th class="right">{{ $template->label('col_deposit') }}</th>@endif
+                    <th class="right">{{ $template->label('col_net') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -55,7 +56,7 @@
                                 @else
                                     {{ $item->description }}<br>
                                 @endif
-                                @if ($sourceVisit?->id && $sourceVisit->visit_date)
+                                @if ($sourceVisit?->id && $sourceVisit->visit_date && $template->shows('col_date'))
                                     <span class="muted">{{ $sourceVisit->visit_date->format('d/m/Y') }}</span>
                                 @endif
                             </td>
@@ -63,7 +64,8 @@
                                 <td>{{ $invoice->preauthorization_code }}</td>
                             @endif
                             <td class="right">{{ number_format($lineFull, 0, ',', ' ') }}</td>
-                            <td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>
+                            @if ($template->shows('col_rate'))<td class="center">{{ $item->coverage_rate !== null ? number_format((float) $item->coverage_rate, 0, ',', ' ').'%' : '—' }}</td>@endif
+                            @if ($template->shows('col_deposit'))
                             <td class="right">
                                 @if ($lineCoverageDiscount > 0)
                                     -{{ number_format($lineCoverageDiscount, 0, ',', ' ') }}
@@ -74,6 +76,7 @@
                                     —
                                 @endif
                             </td>
+                            @endif
                             <td class="right"><strong>{{ number_format($lineNet, 0, ',', ' ') }}</strong></td>
                         </tr>
                     @endforeach
@@ -101,15 +104,16 @@
                     $fmtRate = fn ($v) => $v !== null ? rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ',') : null;
                 @endphp
                 <tr>
-                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}">Sous-total {{ $company }}</td>
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}">{{ $template->label('subtotal') }} {{ $company }}</td>
                     <td class="right">{{ number_format($groupFull, 0, ',', ' ') }}</td>
-                    <td></td>
-                    <td class="right">-{{ number_format($groupCoverage, 0, ',', ' ') }}</td>
+                    @if ($template->shows('col_rate'))<td></td>@endif
+                    @if ($template->shows('col_deposit'))<td class="right">-{{ number_format($groupCoverage, 0, ',', ' ') }}</td>@endif
                     <td class="right">{{ number_format($groupIns, 0, ',', ' ') }}</td>
                 </tr>
+                @if ($template->shows('deposit_line'))
                 <tr>
-                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Remise prise en charge</strong></td>
-                    <td colspan="4" class="right">
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>{{ $template->label('col_deposit') }}</strong></td>
+                    <td colspan="{{ $amountSpan }}" class="right">
                         <strong>{{ number_format($groupCoverage, 0, ',', ' ') }}</strong>
                         @if ($coverageRate !== null)
                             — Taux : {{ $fmtRate($coverageRate) }}%
@@ -119,6 +123,7 @@
                         @endif
                     </td>
                 </tr>
+                @endif
             </tfoot>
         </table>
     </div>
