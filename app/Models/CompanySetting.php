@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 class CompanySetting extends Model
 {
+    use Auditable;
+
     public const DEFAULT_APP_NAME = '4M Santé';
 
     public const DEFAULT_APP_TAGLINE = 'Diagnostic & expertise';

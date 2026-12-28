@@ -289,3 +289,18 @@ Règles :
   connexion/déconnexion/échec, rollback transactionnel.
 - Reste : généraliser le trait aux autres modèles (lot 2), page et historiques
   (lots 3 et 4), vérifications et déploiement (lot 5).
+
+### Lot 2 — Couverture des entités et actions métier (28/12/2026) — FAIT
+
+- Trait `Auditable` généralisé à tous les modèles métier : clients, agents,
+  sites, prises en charge, factures et lignes, factures assureur, encaissements,
+  devis et lignes, visites et examens, catalogue, catégories, réactifs,
+  utilisateurs et paramètres du centre. `FormDraft` reste exclu.
+- Actions explicites ajoutées : création/modification/suppression de rôle et de
+  permissions (`RoleController`), attribution de rôle utilisateur
+  (`UserController`), agents d'une visite (`visit_agents`), certification SFEC
+  (`InvoiceController`), conversion devis → facture (`DevisController`),
+  génération depuis le relevé (`VisitReportController`), imports Excel
+  (`FinanceController`).
+- Masquage vérifié sur `company_settings` (clés SFEC) en plus des mots de passe.
+- Tests : `AuditCoverageTest` 4/4 ; suite complète **371/371** (3 115 assertions).

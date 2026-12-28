@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class Reagent extends Model
 {
+    use Auditable;
+
     protected $fillable = ['name', 'reference', 'unit', 'quantity', 'min_quantity', 'max_quantity'];
 
     protected function casts(): array

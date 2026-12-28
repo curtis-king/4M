@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Finance\AccountExportService;
 use App\Services\Import\ImportManager;
 use App\Services\Import\TemplateGenerator;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -73,6 +74,7 @@ class FinanceController extends Controller
             'file' => ['required', 'file', 'max:10240'],
         ]);
 
+        $originalName = $request->file('file')->getClientOriginalName();
         $extension = strtolower($request->file('file')->getClientOriginalExtension());
         if (! in_array($extension, ['xlsx', 'xls', 'csv'], true)) {
             return back()->with('error', 'Format de fichier non supporté. Utilisez un fichier .xlsx, .xls ou .csv.');
@@ -99,6 +101,17 @@ class FinanceController extends Controller
         }
 
         $result = $importer->importFile($data['header'], $data['rows']);
+        $summary = $result->summary();
+
+        Audit::log('action', null, [
+            'type_import' => $importer->label(),
+            'fichier' => $originalName,
+            'importees' => $summary['imported'],
+            'creees' => $summary['created'],
+            'mises_a_jour' => $summary['updated'],
+            'ignorees' => $summary['skipped'],
+            'erreurs' => $summary['errors'],
+        ], 'Import Excel — '.$importer->label());
 
         return view('finance.import-report', [
             'type' => $type,
