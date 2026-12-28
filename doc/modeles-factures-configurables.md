@@ -316,6 +316,12 @@ commit, la mise à jour du § 13 bis et un court compte rendu, avant de passer a
 - 28/12/2026 : **Lot 4 (certification) livré** : `Invoice::storeSfecCertification()`, seul
   point de certification, fige le modèle et le type de facture. Une certification refusée
   ne fige rien. Réimpression comparée avant / après changement de modèle : identique.
+- 28/12/2026 : **Lot 5 (mise en service), partie locale** : rubrique « Modèles de factures »
+  du guide avec capture. Impression PDF vérifiée sur 90 prestations (un patient, puis 30
+  patients), aperçu et facture enregistrée : toutes les lignes présentes et dans l'ordre,
+  en-têtes répétés, aucune ligne coupée. Défaut antérieur au moteur corrigé à cette
+  occasion : la cellule du patient (`rowspan`) empêchait de couper son tableau, qui sautait
+  en page 2 en laissant la première presque vide.
 
 ---
 
