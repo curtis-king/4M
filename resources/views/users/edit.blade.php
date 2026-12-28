@@ -58,6 +58,10 @@
                     </button>
                 </div>
             </form>
+
+            <div class="mt-6">
+                <x-audit-timeline :subject="$user" title="Connexions et modifications" />
+            </div>
         </div>
     </div>
 </x-app-layout>

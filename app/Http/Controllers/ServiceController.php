@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Models\Visit;
 use App\Support\ServiceOptions;
 use Illuminate\Http\Request;
 
@@ -20,7 +22,7 @@ class ServiceController extends Controller
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('code', 'like', "%{$request->search}%");
+                    ->orWhere('code', 'like', "%{$request->search}%");
             });
         }
 
@@ -33,20 +35,28 @@ class ServiceController extends Controller
         }
 
         $services = $query->orderBy('category_id')->orderBy('name')->get();
+        $lastAudits = AuditLog::query()
+            ->where('auditable_type', Service::class)
+            ->whereIn('auditable_id', $services->pluck('id'))
+            ->whereIn('event', ['created', 'updated'])
+            ->latest('id')
+            ->get()
+            ->unique('auditable_id')
+            ->keyBy('auditable_id');
         $grouped = $services->groupBy('category_id');
         $categories = ServiceCategory::ordered()->whereIn('id', $grouped->keys())->get();
         $allCategories = ServiceCategory::ordered()->get();
 
         $visits = collect();
         if ($group === 'alimentaire') {
-            $visits = \App\Models\Visit::with('client')
+            $visits = Visit::with('client')
                 ->whereNotNull('produit_alimentaire')
                 ->latest('visit_date')
                 ->limit($request->get('limit', 20))
                 ->get();
         }
 
-        return view('services.index', compact('services', 'grouped', 'categories', 'allCategories', 'group', 'visits'));
+        return view('services.index', compact('services', 'grouped', 'categories', 'allCategories', 'group', 'visits', 'lastAudits'));
     }
 
     /**
@@ -84,16 +94,15 @@ class ServiceController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        
-    $validated['price'] = $validated['price'] ?? 0;
+        $validated['price'] = $validated['price'] ?? 0;
 
-    $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
-        ? $validated['comptant']
+        $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
+            ? $validated['comptant']
+            : $validated['price'];
+
+        $validated['credit'] = ($validated['credit'] ?? 0) > 0
+        ? $validated['credit']
         : $validated['price'];
-
-    $validated['credit'] = ($validated['credit'] ?? 0) > 0
-    ? $validated['credit']
-    : $validated['price'];
 
         $validated['is_active'] = $request->boolean('is_active');
 
@@ -123,8 +132,7 @@ class ServiceController extends Controller
             'is_active' => 'boolean',
         ]);
 
-    
-    $validated['price'] = $validated['price'] ?? 0;
+        $validated['price'] = $validated['price'] ?? 0;
         $validated['comptant'] = ($validated['comptant'] ?? 0) > 0
             ? $validated['comptant']
             : $validated['price'];
@@ -132,15 +140,14 @@ class ServiceController extends Controller
         $validated['credit'] = ($validated['credit'] ?? 0) > 0
             ? $validated['credit']
             : $validated['price'];
-    $validated['is_active'] = $request->boolean('is_active');
-       
+        $validated['is_active'] = $request->boolean('is_active');
 
         $service->update($validated);
 
         if ($request->boolean('from_picker')) {
             // Ouvert depuis un combo de facture/devis : on revient sur la fiche
             // avec un drapeau qui prévient la fenêtre d'origine (postMessage).
-            return redirect()->to(route('services.edit', $service) . '?from_picker=1&updated=1')
+            return redirect()->to(route('services.edit', $service).'?from_picker=1&updated=1')
                 ->with('success', 'Service mis à jour — le document va être actualisé.');
         }
 

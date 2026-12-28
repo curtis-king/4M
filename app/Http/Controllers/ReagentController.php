@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Reagent;
 use Illuminate\Http\Request;
 
@@ -14,7 +15,7 @@ class ReagentController extends Controller
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('reference', 'like', "%{$request->search}%");
+                    ->orWhere('reference', 'like', "%{$request->search}%");
             });
         }
 
@@ -24,8 +25,16 @@ class ReagentController extends Controller
 
         $reagents = $query->orderBy('name')->paginate(20);
         $lowStockCount = Reagent::whereColumn('quantity', '<=', 'min_quantity')->count();
+        $lastAudits = AuditLog::query()
+            ->where('auditable_type', Reagent::class)
+            ->whereIn('auditable_id', $reagents->getCollection()->pluck('id'))
+            ->whereIn('event', ['created', 'updated'])
+            ->latest('id')
+            ->get()
+            ->unique('auditable_id')
+            ->keyBy('auditable_id');
 
-        return view('reagents.index', compact('reagents', 'lowStockCount'));
+        return view('reagents.index', compact('reagents', 'lowStockCount', 'lastAudits'));
     }
 
     public function create()

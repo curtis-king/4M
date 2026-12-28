@@ -19,7 +19,9 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = User::factory()->create();
+        $this->travelTo('2026-12-28 10:15:00');
+
+        $user = User::factory()->create(['last_login_at' => null]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -28,11 +30,12 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertSame('2026-12-28 10:15:00', $user->fresh()->last_login_at?->format('Y-m-d H:i:s'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['last_login_at' => null]);
 
         $this->post('/login', [
             'email' => $user->email,
@@ -40,6 +43,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+        $this->assertNull($user->fresh()->last_login_at);
     }
 
     public function test_users_can_logout(): void
