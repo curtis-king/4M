@@ -17,6 +17,7 @@ use App\Services\SfecService;
 use App\Services\StatementService;
 use App\Services\VisitInvoiceService;
 use App\Services\VisitReportService;
+use App\Support\InvoiceTemplate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -569,6 +570,112 @@ class FlexibleBillingTest extends TestCase
             ->assertSee('TOTAL DÉJÀ FACTURÉ')
             ->assertSee('Sous-total Société A')
             ->assertDontSee('NET À PAYER');
+    }
+
+    private function useTemplate(string $type, array $changes): void
+    {
+        $template = InvoiceTemplate::make($type, array_replace(InvoiceTemplate::make($type, null)->toArray(), $changes));
+        CompanySetting::instance()->update(['invoice_templates' => [$type => $template->toArray()]]);
+    }
+
+    /** Chaque ligne d'un tableau de prestations doit couvrir exactement les colonnes de l'en-tête. */
+    private function assertItemTablesAligned(string $html): void
+    {
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="utf-8">'.$html);
+        $xpath = new \DOMXPath($document);
+        $tables = $xpath->query('//table[@class="items"]');
+        $this->assertGreaterThan(0, $tables->length);
+
+        foreach ($tables as $table) {
+            $columns = $xpath->query('.//thead/tr/th', $table)->length;
+            $carried = 0; // Cellule « Assuré » étendue sur les lignes suivantes.
+
+            foreach ($xpath->query('.//tbody/tr|.//tfoot/tr', $table) as $row) {
+                $width = $carried > 0 ? 1 : 0;
+                $carried = max(0, $carried - 1);
+
+                foreach ($xpath->query('./td', $row) as $cell) {
+                    $width += (int) ($cell->getAttribute('colspan') ?: 1);
+                    $carried = max($carried, (int) $cell->getAttribute('rowspan') - 1);
+                }
+                $this->assertSame($columns, $width, trim($row->textContent));
+            }
+        }
+    }
+
+    public function test_ticket_block_shows_the_same_amounts_on_preview_and_saved_invoice(): void
+    {
+        ['insurer' => $insurer, 'visits' => $visits] = $this->insurerWithTwoCompanies();
+        $visits[0]->visitInvoice->payments()->create(['amount' => 2000, 'payment_date' => '2031-03-20', 'method' => 'especes', 'payer' => 'patient']);
+        $visits[1]->visitInvoice->payments()->create(['amount' => 300, 'payment_date' => '2031-03-20', 'method' => 'especes', 'payer' => 'patient']);
+        CompanySetting::instance();
+        $this->actingAs($this->user());
+        $query = ['recipient_id' => $insurer->id, 'start_date' => self::PERIOD[0], 'end_date' => self::PERIOD[1]];
+        $title = 'Situation du ticket modérateur (part patient)';
+        $blocks = InvoiceTemplate::make('assureur', null)->blocks();
+
+        $preview = $this->report($insurer);
+        $this->get(route('invoices.report.print', $query))->assertOk()->assertDontSee($title);
+
+        // Remis en tête du document, avec un texte libre.
+        $this->useTemplate('assureur', ['blocks' => [['type' => 'ticket'], ...$blocks, ['type' => 'text', 'title' => 'Merci', 'body' => '<b>Confiance</b>', 'boxed' => true]]]);
+        $this->get(route('invoices.report.print', $query))->assertOk()
+            ->assertSeeInOrder([$title, 'Références de facturation', 'NET À PAYER', 'Merci'])
+            ->assertSee('&lt;b&gt;Confiance&lt;/b&gt;', false);
+
+        $this->post(route('invoices.report.generate'), $query);
+        $invoice = Invoice::where('document_type', 'periodic')->firstOrFail();
+        $summary = app(VisitReportService::class)->ticketSummary($invoice);
+        $this->assertSame(['Société A', 'Société B'], array_column($summary['rows'], 'name'));
+
+        foreach (['count', 'ticket_due', 'ticket_paid', 'ticket_remaining', 'ticket_paid_count', 'ticket_partial_count', 'ticket_unpaid_count'] as $key) {
+            $this->assertEqualsWithDelta($preview['totals'][$key], $summary['total'][$key], 0.01, $key);
+        }
+        $this->get(route('invoices.print', $invoice))->assertOk()
+            ->assertSeeInOrder([$title, '1 / 1 / 2', 'Références de facturation', 'NET À PAYER', 'Merci']);
+
+        // Supprimé à nouveau.
+        $this->useTemplate('assureur', ['blocks' => $blocks]);
+        $this->get(route('invoices.print', $invoice))->assertOk()->assertDontSee($title);
+    }
+
+    public function test_hidden_columns_keep_tables_aligned_and_amounts_unchanged(): void
+    {
+        ['insurer' => $insurer, 'visits' => $visits] = $this->insurerWithTwoCompanies();
+        CompanySetting::instance();
+        $this->actingAs($this->user());
+        $query = ['recipient_id' => $insurer->id, 'start_date' => self::PERIOD[0], 'end_date' => self::PERIOD[1]];
+        $invoice = $this->batch($insurer, [$visits[0], $visits[1]])[0];
+        $periodic = array_keys(InvoiceTemplate::elementsFor('assureur'));
+        $detail = array_keys(InvoiceTemplate::elementsFor('patient'));
+
+        foreach ([[], ['col_date'], ['col_rate'], ['col_deposit'], ['deposit_line'], $periodic] as $hidden) {
+            $this->useTemplate('assureur', ['hidden' => $hidden]);
+            $this->assertItemTablesAligned($this->get(route('invoices.report.print', $query))->assertOk()->assertSee('10 000')->getContent());
+            $this->assertItemTablesAligned($this->get(route('invoices.print', $invoice))->assertOk()->assertSee('10 666')->getContent());
+        }
+        $this->get(route('invoices.print', $invoice))->assertDontSee('Signature et cachet')->assertDontSee('iso 9001.jpg');
+
+        foreach ([[], ['col_discount'], ['col_coverage'], $detail] as $hidden) {
+            $this->useTemplate('patient', ['hidden' => $hidden]);
+            $this->assertItemTablesAligned($this->get(route('invoices.print', $visits[0]->visitInvoice))->assertOk()->assertSee('2 000')->getContent());
+        }
+    }
+
+    public function test_labels_apply_only_to_their_type_of_invoice(): void
+    {
+        ['insurer' => $insurer, 'visits' => $visits] = $this->insurerWithTwoCompanies();
+        CompanySetting::instance();
+        $this->actingAs($this->user());
+        $invoice = $this->batch($insurer, [$visits[0]])[0];
+        $this->useTemplate('assureur', ['labels' => ['title' => 'NOTE ASSUREUR', 'col_net' => 'À votre charge', 'total_due' => 'À RÉGLER']]);
+
+        $this->get(route('invoices.print', $invoice))->assertOk()
+            ->assertSee('NOTE ASSUREUR')->assertSee('À votre charge')->assertSee('À RÉGLER')
+            ->assertDontSee('FACTURE DE VENTE')->assertDontSee('NET À PAYER');
+        $this->get(route('invoices.print', $visits[0]->visitInvoice))->assertOk()
+            ->assertSee('FACTURE PATIENT')->assertSee('TOTAL TTC')->assertDontSee('NOTE ASSUREUR');
     }
 
     public function test_generating_for_individual_creates_only_missing_visit_invoices(): void

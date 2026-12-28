@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Client;
 use App\Models\Invoice;
+use App\Models\InvoicePeriodItem;
 use App\Models\Visit;
 use App\Support\VisitBeneficiary;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,11 +114,7 @@ class VisitReportService
             : round(min(max(0, (float) $visit->patient_paid), $ticketDue), 2);
         $ticketPaid = min($ticketPaid, $ticketDue);
         $ticketRemaining = round(max(0, $ticketDue - $ticketPaid), 2);
-        $ticketStatus = $ticketDue <= 0.01
-            ? 'sans_objet'
-            : ($ticketPaid >= $ticketDue - 0.01
-                ? 'payee'
-                : ($ticketPaid > 0.01 ? 'partiel' : 'impaye'));
+        $ticketStatus = $this->ticketStatus($ticketDue, $ticketPaid);
         $lastPatientPayment = $patientPayments?->sortByDesc('payment_date')->first();
         $carrier = $this->billedBy($visit, $visitInvoice, $recipient);
 
@@ -258,6 +255,61 @@ class VisitReportService
             'has_collective' => $rows->contains(fn (array $row) => $row['beneficiary']->collective),
             'totals' => $this->totals($rows),
         ]);
+    }
+
+    /**
+     * Suivi du ticket modérateur d'une facture périodique, par entreprise
+     * (bloc facultatif des modèles de factures).
+     *
+     * @return array{rows: array<int, array{name: string, totals: array<string, float|int>}>, total: array<string, float|int>}
+     */
+    public function ticketSummary(Invoice $invoice): array
+    {
+        $lines = $invoice->periodicItems()->with('visitInvoice.client', 'visitInvoice.payments')->get()
+            ->map(fn (InvoicePeriodItem $item) => $item->visitInvoice)
+            ->filter()
+            ->map(function (Invoice $visitInvoice) {
+                // Même règle que row() : sans assurance, le patient doit le total.
+                $due = round((float) ($visitInvoice->insurance_contract_id
+                    ? $visitInvoice->patient_amount
+                    : ($visitInvoice->patient_amount ?: $visitInvoice->total)), 2);
+                $paid = min($due, round((float) $visitInvoice->payments->where('payer', 'patient')->sum('amount'), 2));
+
+                return [
+                    'name' => $visitInvoice->client?->name ?? 'Client',
+                    'due' => $due,
+                    'paid' => $paid,
+                    'status' => $this->ticketStatus($due, $paid),
+                ];
+            })
+            ->toBase();
+
+        $totals = fn (Collection $lines) => [
+            'count' => $lines->count(),
+            'ticket_due' => round((float) $lines->sum('due'), 2),
+            'ticket_paid' => round((float) $lines->sum('paid'), 2),
+            'ticket_remaining' => round((float) $lines->sum('due') - (float) $lines->sum('paid'), 2),
+            'ticket_paid_count' => $lines->where('status', 'payee')->count(),
+            'ticket_partial_count' => $lines->where('status', 'partiel')->count(),
+            'ticket_unpaid_count' => $lines->where('status', 'impaye')->count(),
+        ];
+
+        return [
+            'rows' => $lines->groupBy('name')->sortKeys()
+                ->map(fn (Collection $group, string $name) => ['name' => $name, 'totals' => $totals($group)])
+                ->values()->all(),
+            'total' => $totals($lines),
+        ];
+    }
+
+    private function ticketStatus(float $due, float $paid): string
+    {
+        return match (true) {
+            $due <= 0.01 => 'sans_objet',
+            $paid >= $due - 0.01 => 'payee',
+            $paid > 0.01 => 'partiel',
+            default => 'impaye',
+        };
     }
 
     /**

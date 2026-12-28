@@ -303,6 +303,11 @@ commit, la mise à jour du § 13 bis et un court compte rendu, avant de passer a
   `2026_12_28_000001_add_invoice_templates`, colonne `invoice_templates` de
   `CompanySetting`, tests `InvoiceTemplateCatalogTest`. Aucune facture ne lit encore le
   modèle : rien ne change à l'impression.
+- 28/12/2026 : **Lot 2 (impression) livré** : les trois vues lisent le modèle ; bloc du
+  ticket modérateur (aperçu et facture enregistrée), textes libres et séparations.
+  Sans réglage, 11 documents comparés avant / après : identiques. Sur une ancienne
+  facture sans visites liées, le bloc du ticket modérateur ne s'affiche pas. Pas encore
+  d'écran : un modèle ne se règle qu'à partir du lot 3.
 
 ---
 
