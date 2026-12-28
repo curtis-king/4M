@@ -321,3 +321,24 @@ Règles :
   `Navigation` (groupe Administration, menu personnalisable).
 - Tests : `ActivityPageTest` 4/4 (permission 403/200, filtres, diffs formatés,
   lecture seule, catalogue et attribution admin).
+
+### Lot 4 — Historiques par fiche, tableau de bord et catalogues (28/12/2026) — FAIT
+
+- Composant `resources/views/components/audit-timeline.blade.php` : N derniers
+  événements d'une entité avec auteur, date, résumé du diff et lien
+  « Tout l'historique » filtré sur la fiche, affiché uniquement avec
+  `view audit log`.
+- Intégré sur les fiches facture (fusionné dans `invoices/_history.blade.php`
+  sans doublon et avec lien vers le journal), devis, visite, client, examen
+  (`services/edit`), réactif (`reagents/edit`) et utilisateur
+  (« Connexions et modifications »).
+- Encart « Dernières modifications » ajouté aux tableaux de bord
+  administrateur, comptabilité et accueil, conditionné par `view audit log`.
+- Colonne « Dernière modification » ajoutée aux listes `/services` et
+  `/reagents` (création/modification, date et auteur).
+- Tests : `AuditHistoryTest` 5/5 ; suite complète **380/380**
+  (3 200 assertions).
+- Fichiers PHP touchés vérifiés par Pint ; aucune migration versionnée
+  modifiée ; `resources/css/app.css` et `resources/js/app.js` inchangés,
+  `public/build` non reconstruit.
+

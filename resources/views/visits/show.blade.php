@@ -324,6 +324,8 @@
             </div>
             @endif
             @endcan
+
+            <x-audit-timeline :subject="$visit" />
         </div>
     </div>
 </x-app-layout>

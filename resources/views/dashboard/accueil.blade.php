@@ -14,6 +14,8 @@
 
         @include('dashboard.partials.a-traiter')
 
+        @include('dashboard.partials.activity')
+
         {{-- Actions rapides --}}
         <div class="rounded-2xl bg-white shadow-card p-5">
             <h3 class="text-sm font-semibold text-gray-800 mb-3">Actions rapides</h3>
