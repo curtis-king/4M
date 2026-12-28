@@ -50,6 +50,7 @@
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nom</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rôle</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Dernière connexion</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase"></th>
                             </tr>
                         </thead>
@@ -68,6 +69,9 @@
                                             <span class="text-xs text-gray-300">Aucun rôle</span>
                                         @endif
                                     </td>
+                                    <td class="px-6 py-3 text-sm text-gray-600">
+                                        {{ $user->last_login_at?->format('d/m/Y H:i') ?? 'Jamais' }}
+                                    </td>
                                     <td class="px-6 py-3 text-right text-sm">
                                         <a href="{{ route('users.edit', $user) }}" class="text-gray-400 hover:text-gray-600 mr-3">Modifier</a>
                                         @if ($user->id !== auth()->id())
@@ -81,7 +85,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-16 text-center">
+                                    <td colspan="5" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucun utilisateur trouvé.</p>
                                     </td>
                                 </tr>
