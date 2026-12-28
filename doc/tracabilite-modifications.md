@@ -304,3 +304,20 @@ Règles :
   (`FinanceController`).
 - Masquage vérifié sur `company_settings` (clés SFEC) en plus des mots de passe.
 - Tests : `AuditCoverageTest` 4/4 ; suite complète **371/371** (3 115 assertions).
+
+### Lot 3 — Page « Journal d'activité » (28/12/2026) — FAIT
+
+- Permission `view audit log` ajoutée à `config/permissions.php` et accordée
+  au rôle `administrateur` par la migration additive
+  `2026_12_28_000003_add_view_audit_log_permission.php` (réversible).
+- Route `GET /settings/activity` (`activity.index`) protégée par
+  `permission:view audit log`, `ActivityController`, vue
+  `resources/views/activity/index.blade.php` en lecture seule.
+- Filtres GET : période (`from`/`to`), auteur (`causer_id`), entité (`type`),
+  action (`event`), recherche (`search`) et fiche (`entity_id`) ; pagination
+  25 lignes avec conservation des filtres ; tableau avant/après formaté via
+  `AuditFormatter` ; états vides ; aucun bouton de modification/suppression.
+- Entrée `activity.index` dans `PageCatalog` et icône `activity` dans
+  `Navigation` (groupe Administration, menu personnalisable).
+- Tests : `ActivityPageTest` 4/4 (permission 403/200, filtres, diffs formatés,
+  lecture seule, catalogue et attribution admin).
