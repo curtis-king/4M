@@ -149,9 +149,15 @@ class InvoiceTemplate
      */
     public static function forInvoice(Invoice $invoice): self
     {
-        return $invoice->sfec_certified
-            ? self::make(self::typeFor($invoice), $invoice->print_template)
-            : self::for(self::typeFor($invoice));
+        if (! $invoice->sfec_certified) {
+            return self::for(self::typeFor($invoice));
+        }
+
+        $snapshot = $invoice->print_template;
+        // Le type figé prime : celui du client a pu changer depuis.
+        $type = is_array($snapshot) ? ($snapshot['type'] ?? null) : null;
+
+        return self::make(is_string($type) && isset(self::TYPES[$type]) ? $type : self::typeFor($invoice), $snapshot);
     }
 
     public static function typeFor(Invoice $invoice): string
@@ -201,6 +207,12 @@ class InvoiceTemplate
     public function toArray(): array
     {
         return $this->config;
+    }
+
+    /** Modèle à figer sur une facture certifiée, avec son type. */
+    public function snapshot(): array
+    {
+        return ['type' => $this->type] + $this->config;
     }
 
     public static function defaultLabel(string $type, string $key): string

@@ -163,7 +163,7 @@ remet, « Monter » le place où l'on veut, « Supprimer » le retire. Aucun dé
 | Colonne | Contenu |
 |---|---|
 | `company_settings.invoice_templates` (JSON, vide par défaut) | Réglages par type ; vide = modèle d'origine |
-| `invoices.print_template` (JSON, vide par défaut) | Modèle figé à la certification |
+| `invoices.print_template` (JSON, vide par défaut) | Modèle et type de facture figés à la certification |
 
 Forme d'un modèle :
 
@@ -313,6 +313,9 @@ commit, la mise à jour du § 13 bis et un court compte rendu, avant de passer a
   Vérifié dans un navigateur Chromium à 1366 px et 390 px avec une base jetable : ajout,
   aperçu, enregistrement, suppression, rétablissement, sans erreur JavaScript.
   Reste à vérifier au lot 5 : impression PDF d'une facture longue.
+- 28/12/2026 : **Lot 4 (certification) livré** : `Invoice::storeSfecCertification()`, seul
+  point de certification, fige le modèle et le type de facture. Une certification refusée
+  ne fige rien. Réimpression comparée avant / après changement de modèle : identique.
 
 ---
 

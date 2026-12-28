@@ -678,6 +678,56 @@ class FlexibleBillingTest extends TestCase
             ->assertSee('FACTURE PATIENT')->assertSee('TOTAL TTC')->assertDontSee('NOTE ASSUREUR');
     }
 
+    public function test_certified_invoice_is_reprinted_with_the_template_of_its_certification(): void
+    {
+        ['insurer' => $insurer, 'visits' => $visits] = $this->insurerWithTwoCompanies();
+        CompanySetting::instance()->update(['sfec_api_key_sandbox' => 'test-key']);
+        $certified = Http::response(['certification_number' => 'CERT-MODELE', 'signature' => 'sig', 'short_signature' => 'S', 'certification_date' => '2031-03-31T10:00:00Z', 'qr_code' => 'data:image/png;base64,AAAA'], 200);
+        Http::fake(['https://sandbox.api.sfec.gouv.cg/*' => Http::sequence()->push(['message' => 'refus'], 422)->pushResponse($certified)->pushResponse($certified)]);
+        $this->actingAs($this->user());
+        $invoices = [$this->batch($insurer, [$visits[0]])[0], $this->batch($insurer, [$visits[1]])[0], $visits[2]->visitInvoice];
+        foreach ($invoices as $invoice) {
+            $invoice->update(['status' => 'envoyee']);
+        }
+        [$invoice, $older, $visitInvoice] = $invoices;
+        $older->update(['sfec_certified' => true, 'sfec_certification_number' => 'CERT-ANCIEN']); // Avant les modèles.
+        $print = fn (Invoice $invoice) => $this->get(route('invoices.print', $invoice))->assertOk();
+        $normalize = fn (string $html) => preg_replace('/\s+/', ' ', $html);
+
+        $blocks = [['type' => 'ticket'], ...InvoiceTemplate::make('assureur', null)->blocks()];
+        $this->useTemplate('assureur', ['labels' => ['title' => 'PREMIER TITRE'], 'hidden' => ['iso'], 'blocks' => $blocks]);
+
+        // Une certification refusée ne fige rien.
+        $this->post(route('invoices.certify', $invoice));
+        $this->assertFalse((bool) $invoice->fresh()->sfec_certified);
+        $this->assertNull($invoice->fresh()->print_template);
+
+        $this->post(route('invoices.certify', $invoice));
+        $this->assertTrue($invoice->fresh()->sfec_certified);
+        $this->assertSame('assureur', $invoice->fresh()->print_template['type']);
+        $before = $normalize($print($invoice)->assertSee('PREMIER TITRE')->assertSee('CERT-MODELE')->getContent());
+
+        // Certifiée sans aucun réglage : la présentation d'origine est figée.
+        $this->post(route('invoices.certify', $visitInvoice));
+        $this->assertTrue($visitInvoice->fresh()->sfec_certified);
+
+        // Nouveaux modèles, et destinataire devenu une entreprise.
+        $labels = fn (string $title) => InvoiceTemplate::make('assureur', ['labels' => ['title' => $title]])->toArray();
+        CompanySetting::instance()->update(['invoice_templates' => [
+            'assureur' => $labels('SECOND TITRE'), 'entreprise' => $labels('SECOND TITRE'), 'patient' => $labels('SECOND TITRE'),
+        ]]);
+        $query = ['recipient_id' => $insurer->id, 'start_date' => self::PERIOD[0], 'end_date' => self::PERIOD[1], 'invoice' => $invoice->id];
+
+        $this->assertSame($before, $normalize($print($invoice)->getContent()));
+        $this->get(route('invoices.report.print', $query))->assertOk()->assertSee('PREMIER TITRE')->assertDontSee('SECOND TITRE');
+        $print($older)->assertSee('FACTURE DE VENTE')->assertDontSee('SECOND TITRE');
+        $print($visitInvoice)->assertSee('FACTURE PATIENT')->assertDontSee('SECOND TITRE');
+        $print($this->batch($insurer, [$visits[3]])[0])->assertSee('SECOND TITRE');
+
+        $insurer->update(['type' => 'entreprise']);
+        $print($invoice)->assertSee('PREMIER TITRE')->assertDontSee('SECOND TITRE');
+    }
+
     public function test_generating_for_individual_creates_only_missing_visit_invoices(): void
     {
         $person = $this->client('particulier', 'Awa');
