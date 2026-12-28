@@ -268,3 +268,24 @@ Règles :
   `last_login_at` null) restent affichées comme aujourd'hui.
 - **Dépendances** : aucune nouvelle dépendance (pas de package d'audit externe) ;
   implémentation Laravel native.
+
+---
+
+## 7. Avancement
+
+### Lot 1 — Socle du journal d'audit (28/12/2026) — FAIT
+
+- Migration `2026_12_28_000002_create_audit_logs_table.php`, modèle `AuditLog`
+  immuable, service `AuditLogger`, helper `Audit`, trait `Auditable`,
+  catalogue `AuditCatalog` et formateur `AuditFormatter`.
+- Écouteurs `Login`, `Logout`, `Failed` dans `AppServiceProvider` : la
+  connexion met à jour `last_login_at` et journalise `login`, la déconnexion
+  `logout`, un échec `login_failed` (e-mail tenté uniquement, jamais le mot de
+  passe).
+- Masquage des champs sensibles (`password`, tokens, clés API SFEC, signatures
+  et QR SFEC) vérifié par test.
+- Tests : `AuditLogTest` 8/8 (39 assertions) : création, modification,
+  suppression, champs sensibles, `withoutAuditing`, action explicite,
+  connexion/déconnexion/échec, rollback transactionnel.
+- Reste : généraliser le trait aux autres modèles (lot 2), page et historiques
+  (lots 3 et 4), vérifications et déploiement (lot 5).
