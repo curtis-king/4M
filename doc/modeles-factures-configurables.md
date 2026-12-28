@@ -308,6 +308,11 @@ commit, la mise à jour du § 13 bis et un court compte rendu, avant de passer a
   Sans réglage, 11 documents comparés avant / après : identiques. Sur une ancienne
   facture sans visites liées, le bloc du ticket modérateur ne s'affiche pas. Pas encore
   d'écran : un modèle ne se règle qu'à partir du lot 3.
+- 28/12/2026 : **Lot 3 (écran) livré** : blocs, éléments, désignations, aperçu et
+  rétablissement ; accès depuis « Paramètres du centre » et le catalogue du menu.
+  Vérifié dans un navigateur Chromium à 1366 px et 390 px avec une base jetable : ajout,
+  aperçu, enregistrement, suppression, rétablissement, sans erreur JavaScript.
+  Reste à vérifier au lot 5 : impression PDF d'une facture longue.
 
 ---
 

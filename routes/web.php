@@ -12,6 +12,7 @@ use App\Http\Controllers\FormDraftController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\InsurerController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoiceTemplateController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReagentController;
@@ -295,6 +296,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/champs-clients', [ClientFieldsController::class, 'edit'])->name('client-fields.edit');
         Route::put('/champs-clients', [ClientFieldsController::class, 'update'])->name('client-fields.update');
         Route::delete('/champs-clients', [ClientFieldsController::class, 'reset'])->name('client-fields.reset');
+
+        Route::get('/modeles-factures', [InvoiceTemplateController::class, 'edit'])->name('invoice-templates.index');
+        Route::get('/modeles-factures/{type}', [InvoiceTemplateController::class, 'edit'])->name('invoice-templates.edit');
+        Route::put('/modeles-factures/{type}', [InvoiceTemplateController::class, 'update'])->name('invoice-templates.update');
+        Route::delete('/modeles-factures/{type}', [InvoiceTemplateController::class, 'reset'])->name('invoice-templates.reset');
+        Route::post('/modeles-factures/{type}/apercu', [InvoiceTemplateController::class, 'preview'])->name('invoice-templates.preview');
     });
 
     // Utilisateurs (directeur uniquement)

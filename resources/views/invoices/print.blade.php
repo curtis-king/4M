@@ -604,7 +604,7 @@
     @endif
 
     @if ($block['type'] === 'ticket')
-    @php $ticket = $ticketSummary ?? app(\App\Services\VisitReportService::class)->ticketSummary($invoice); @endphp
+    @php $ticket = app(\App\Services\VisitReportService::class)->ticketSummary($invoice); @endphp
     @if ($ticket['total']['count'] > 0)
         @include('invoices._ticket_summary', ['rows' => $ticket['rows'], 'total' => $ticket['total']])
     @endif
