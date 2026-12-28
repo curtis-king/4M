@@ -196,4 +196,24 @@ class ServicePickerEditTest extends TestCase
             ->assertSee("exam_items[' + i + '][service_id]", false)
             ->assertDontSee('<select x-model="row.service_id"', false);
     }
+
+    public function test_grouped_visit_offers_service_edit_actions_only_with_the_permission(): void
+    {
+        $user = $this->userWithPermissions();
+
+        $this->actingAs($user)->get(route('visits.grouped.create'))
+            ->assertOk()
+            ->assertSee('openServiceEditor(pickerIndex(ei, ri))', false)
+            ->assertSee('openServiceTab(pickerIndex(ei, ri))', false)
+            ->assertSee('keepManualPrice: true', false)
+            ->assertSee('Corriger le service sélectionné');
+
+        $user->revokePermissionTo('manage services');
+
+        $this->actingAs($user->fresh())->get(route('visits.grouped.create'))
+            ->assertOk()
+            ->assertDontSee('openServiceEditor(pickerIndex(ei, ri))', false)
+            ->assertDontSee('openServiceTab(pickerIndex(ei, ri))', false)
+            ->assertDontSee('Corriger le service sélectionné');
+    }
 }
