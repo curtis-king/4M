@@ -7,7 +7,7 @@
         : null;
     $chosen = fn (string $list, string $selected) => collect($report[$list])->only($report[$selected])->pluck('label')->implode(', ');
     $invoiceTitle = match ($recipient->type) {
-        'assureur' => 'FACTURE ASSUREUR',
+        'assureur' => 'FACTURE DE VENTE',
         'entreprise' => 'FACTURE ENTREPRISE',
         default => 'FACTURE PATIENT',
     };
@@ -70,12 +70,6 @@
         .ticket-status--impaye { color: #b91c1c; background: #fee2e2; border: 1px solid #fca5a5; }
         .ticket-status--sans_objet { color: #4b5563; background: #f1f5f9; border: 1px solid #cbd5e1; }
         .ticket-detail { margin-top: 2px; font-size: 7.5px; color: #475569; font-weight: normal; white-space: normal; }
-        .ticket-summary { margin-top: 12px; border: 1px solid #94a3b8; }
-        .ticket-summary .totals { width: 100%; margin: 0; border: 0; }
-        .ticket-summary td, .ticket-summary th { padding: 5px 8px; border-bottom: 1px solid #cbd5e1; font-size: 9px; }
-        .ticket-summary th { color: #14532d; background: #f1f5f9; text-align: left; text-transform: uppercase; letter-spacing: .3px; }
-        .ticket-summary td.right, .ticket-summary th.right { text-align: right; font-weight: bold; }
-        .ticket-summary tr:last-child td { border-bottom: 0; }
         .info-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; margin: 10px 0; }
         .box { border: 1px solid #94a3b8; }
         .box-title { padding: 5px 8px; color: #fff; background: #14532d; font-size: 8px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; }
@@ -216,9 +210,9 @@
                             <th style="width: 105px;">Assuré</th>
                             <th>Prestation de services</th>
                             <th class="center" style="width: 48px;">Date</th>
-                            <th class="right" style="width: 65px;">Montant complet</th>
+                            <th class="right" style="width: 65px;">Montant</th>
                             <th class="center" style="width: 40px;">Couv.</th>
-                            <th class="right" style="width: 75px;">Remise prise en charge</th>
+                            <th class="right" style="width: 75px;">Acompte (part patient)</th>
                             <th class="right" style="width: 65px;">Net (part assureur)</th>
                         </tr>
                     </thead>
@@ -277,7 +271,7 @@
                             <td class="right">{{ $money($companyGroup['totals']['net']) }}</td>
                         </tr>
                         <tr class="subtotal-detail">
-                            <td colspan="3">Remise prise en charge (ticket modérateur)</td>
+                            <td colspan="3">Acompte (part patient)</td>
                             <td colspan="4" class="right">
                                 <strong>{{ $money($companyGroup['totals']['coverage_discount']) }} FCFA</strong>
                                 @if ($fmtRate($companyGroup['totals']['coverage_discount_rate']) !== null)
@@ -299,12 +293,12 @@
 
         <table class="totals">
             <tr>
-                <td>Montant complet</td>
+                <td>Montant</td>
                 <td>{{ $money($totals['total']) }}</td>
             </tr>
             @if ($coverageDiscount > 0)
                 <tr>
-                    <td>Remise prise en charge (ticket modérateur)@if ($coverageDiscountRate !== null) — {{ $coverageDiscountRate }}%@endif</td>
+                    <td>Acompte (part patient)@if ($coverageDiscountRate !== null) — {{ $coverageDiscountRate }}%@endif</td>
                     <td>- {{ $money($coverageDiscount) }}</td>
                 </tr>
             @endif
@@ -325,44 +319,10 @@
                 </tr>
             @endif
             <tr class="due">
-                <td>NET À PAYER</td>
+                <td>{{ $isStatementOnly ? 'TOTAL DÉJÀ FACTURÉ' : 'NET À PAYER' }}</td>
                 <td>{{ $money($grandTotal) }} {{ \App\Support\Ui::currency($invoice?->currency ?: 'XAF') }}</td>
             </tr>
         </table>
-
-        {{-- SUIVI DÉTAILLÉ DU TICKET MODÉRATEUR (PART PATIENT) --}}
-        <section class="ticket-summary">
-            <div class="box-title">Situation du ticket modérateur (part patient)</div>
-            <table class="totals">
-                <thead>
-                    <tr>
-                        <th>Prestations de services</th>
-                        <th class="right">Ticket dû</th>
-                        <th class="right">Encaissé</th>
-                        <th class="right">Reste à encaisser</th>
-                        <th class="right">Payé / Partiel / Impayé</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($report['groups'] as $companyGroup)
-                        <tr>
-                            <td>{{ $companyGroup['name'] }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_due']) }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_paid']) }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_remaining']) }}</td>
-                            <td class="right">{{ $companyGroup['totals']['ticket_paid_count'] }} / {{ $companyGroup['totals']['ticket_partial_count'] }} / {{ $companyGroup['totals']['ticket_unpaid_count'] }}</td>
-                        </tr>
-                    @endforeach
-                    <tr>
-                        <td>Total général — {{ $totals['count'] }} prestation(s) de services</td>
-                        <td class="right">{{ $money($totals['ticket_due']) }}</td>
-                        <td class="right">{{ $money($totals['ticket_paid']) }}</td>
-                        <td class="right">{{ $money($totals['ticket_remaining']) }}</td>
-                        <td class="right">{{ $totals['ticket_paid_count'] }} / {{ $totals['ticket_partial_count'] }} / {{ $totals['ticket_unpaid_count'] }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
 
         {{-- CERTIFICATION SFEC --}}
         @if ($invoice?->sfec_certified)
@@ -398,6 +358,11 @@
                     Montants des prestations de services avant la remise négociée éventuelle appliquée à la facture et sans tenir compte des règlements.
                     @if ($report['has_collective']) Une prestation collective est reprise en entier : son montant ne peut pas être réparti entre les assurés. @endif
                 </div>
+                @if ($excluded['count'] > 0)
+                    <div class="muted" style="margin-top:3px;">
+                        {{ $excluded['count'] }} prestation(s) de la période déjà facturée(s), non reprise(s) ici : {{ implode(', ', $excluded['numbers']) }}.
+                    </div>
+                @endif
                 @if ($isStatementOnly)
                     <div class="muted" style="margin-top:3px;">
                         Relevé des prestations déjà facturées : les documents certifiables SFEC sont les factures numérotées reprises ci-dessus.

@@ -426,12 +426,12 @@
                                 @php $coverageDiscountTotal = (float) $invoice->items->sum('coverage_discount_amount'); @endphp
                                 @if ($invoice->is_statement)
                                 <div class="flex justify-between">
-                                    <span class="text-gray-500">Montant complet (prestations) :</span>
+                                    <span class="text-gray-500">Montant (prestations) :</span>
                                     <span class="font-medium">{{ number_format($invoice->subtotal, 0, ',', ' ') }} FCFA</span>
                                 </div>
                                 @if ($coverageDiscountTotal > 0)
                                 <div class="flex justify-between text-blue-700">
-                                    <span>Remise prise en charge :</span>
+                                    <span>Acompte (part patient) :</span>
                                     <span class="font-medium">- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }} FCFA</span>
                                 </div>
                                 @endif

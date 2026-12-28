@@ -75,7 +75,7 @@
 
         <div class="document-title">
             @if ($invoice->is_statement)
-                {{ $invoice->client?->type === 'assureur' ? 'FACTURE ASSUREUR' : 'FACTURE ENTREPRISE' }}
+                {{ $invoice->client?->type === 'assureur' ? 'FACTURE DE VENTE' : 'FACTURE ENTREPRISE' }}
             @elseif ($invoice->is_controle_alimentaire)
                 FACTURE — CONTRÔLE ALIMENTAIRE
             @elseif ($invoice->isVisitInvoice())
@@ -391,13 +391,13 @@
         @if ($invoice->is_statement)
 
             <tr>
-                <td>Montant complet</td>
+                <td>Montant</td>
                 <td>{{ number_format($invoice->subtotal, 0, ',', ' ') }}</td>
             </tr>
 
             @if ($coverageDiscountTotal > 0)
                 <tr>
-                    <td>Remise prise en charge</td>
+                    <td>Acompte (part patient)</td>
                     <td>- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }}</td>
                 </tr>
             @endif

@@ -176,12 +176,46 @@ class VisitReportService
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $groups = collect($report['groups'])->map(function (array $company) use ($included) {
-            $beneficiaries = collect($company['beneficiaries'])->map(function (array $beneficiary) use ($included) {
-                $rows = collect($beneficiary['rows'])
-                    ->filter(fn (array $row) => $row['visit_invoice_id'] !== null
-                        && in_array((int) $row['visit_invoice_id'], $included, true))
-                    ->values();
+        return $this->restrict($report, fn (array $row) => $row['visit_invoice_id'] !== null
+            && in_array((int) $row['visit_invoice_id'], $included, true));
+    }
+
+    /**
+     * Restreint un aperçu aux prestations encore à facturer, comme le fera la
+     * génération. Un relevé entièrement facturé est rendu tel quel.
+     *
+     * @param  array<string, mixed>  $report
+     * @return array{0: array<string, mixed>, 1: array{count: int, numbers: array<int, string>}}
+     */
+    public function restrictToUnbilled(array $report): array
+    {
+        if ($report['totals']['unbilled_count'] === 0 || $report['totals']['billed_count'] === 0) {
+            return [$report, ['count' => 0, 'numbers' => []]];
+        }
+
+        $numbers = collect($report['groups'])
+            ->flatMap(fn (array $company) => $company['beneficiaries'])
+            ->flatMap(fn (array $beneficiary) => $beneficiary['rows'])
+            ->pluck('billed_by')->filter()->unique()->values()->all();
+
+        return [
+            $this->restrict($report, fn (array $row) => $row['billed_by'] === null),
+            ['count' => $report['totals']['billed_count'], 'numbers' => $numbers],
+        ];
+    }
+
+    /**
+     * Ne garde que les lignes voulues et recalcule les totaux.
+     *
+     * @param  array<string, mixed>  $report
+     * @param  callable(array<string, mixed>): bool  $keep
+     * @return array<string, mixed>
+     */
+    private function restrict(array $report, callable $keep): array
+    {
+        $groups = collect($report['groups'])->map(function (array $company) use ($keep) {
+            $beneficiaries = collect($company['beneficiaries'])->map(function (array $beneficiary) use ($keep) {
+                $rows = collect($beneficiary['rows'])->filter($keep)->values();
 
                 if ($rows->isEmpty()) {
                     return null;
@@ -212,6 +246,14 @@ class VisitReportService
             ->flatMap(fn (array $beneficiary) => $beneficiary['rows']);
 
         return array_merge($report, [
+            // L'en-tête imprimé ne cite que les choix encore présents.
+            'selected_companies' => array_values(array_intersect(
+                $report['selected_companies'], $rows->pluck('company_id')->all()
+            )),
+            'selected_beneficiaries' => array_values(array_intersect(
+                $report['selected_beneficiaries'],
+                $rows->flatMap(fn (array $row) => array_keys($row['beneficiary']->options))->all()
+            )),
             'groups' => $groups,
             'has_collective' => $rows->contains(fn (array $row) => $row['beneficiary']->collective),
             'totals' => $this->totals($rows),

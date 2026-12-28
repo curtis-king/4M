@@ -17,9 +17,9 @@
                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code pré-auto</th>
                             @endif
                             @if ($canFin)
-                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Montant complet</th>
+                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Montant</th>
                                 <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Couv.</th>
-                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Remise prise en charge</th>
+                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Acompte (part patient)</th>
                                 <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Net (part assureur)</th>
                             @endif
                         </tr>
@@ -132,7 +132,7 @@
                         </tr>
                         @if ($canFin)
                         <tr class="bg-amber-50/60">
-                            <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}" class="px-4 py-2 text-right text-xs font-medium text-amber-800 uppercase">Remise prise en charge</td>
+                            <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}" class="px-4 py-2 text-right text-xs font-medium text-amber-800 uppercase">Acompte (part patient)</td>
                             <td colspan="4" class="px-4 py-2 text-right text-sm font-semibold text-amber-800">
                                 {{ number_format($groupCoverage, 0, ',', ' ') }} FCFA
                                 @if ($coverageRate !== null)

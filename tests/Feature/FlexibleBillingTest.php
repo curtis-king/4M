@@ -393,12 +393,15 @@ class FlexibleBillingTest extends TestCase
             ->assertSee("Imprimer l'aperçu", false)
             ->assertSee('2 prestation(s) non facturée(s) affichée(s)', false)
             ->assertSee('Total général')
-            ->assertSee('Remise prise en charge')
+            ->assertSee('Acompte (part patient)')
             ->assertSee('Non facturée');
         $this->get(route('invoices.report.print', $query))->assertOk()
-            ->assertSee('FACTURE ASSUREUR')
+            ->assertSee('FACTURE DE VENTE')
+            ->assertDontSee('FACTURE ASSUREUR')
             ->assertSee('Sous-total Société A')
-            ->assertSee('Remise prise en charge (ticket modérateur)')
+            ->assertSee('Acompte (part patient)')
+            ->assertDontSee('Remise prise en charge')
+            ->assertDontSee('Montant complet')
             ->assertSee('NET À PAYER')
             ->assertSee('Aperçu — 2 prestation(s) non facturée(s) à générer pour certification', false)
             ->assertSee('Clients : Société A')
@@ -461,7 +464,8 @@ class FlexibleBillingTest extends TestCase
             ->assertSee('4 facturée(s) : 3 certifiée(s) SFEC · 1 à certifier · 0 non facturée(s)');
 
         $this->get(route('invoices.report.print', $query + ['invoice' => $invoice->id]))->assertOk()
-            ->assertSee('FACTURE ASSUREUR')
+            ->assertSee('FACTURE DE VENTE')
+            ->assertDontSee('FACTURE ASSUREUR')
             ->assertSee($invoice->number)
             ->assertSee('Facture certifiée SFEC')
             ->assertSee('CERT-RELEVE-001')
@@ -530,6 +534,41 @@ class FlexibleBillingTest extends TestCase
         $this->post(route('invoices.report.generate'), $allQuery)
             ->assertRedirect(route('invoices.report.index', $allQuery))
             ->assertSessionHas('error', 'Toutes les prestations affichées sont déjà facturées : 0 certifiée(s) SFEC, 2 en attente de certification — certifiez leur facture depuis sa fiche, ou annulez-la pour reprendre ces prestations.');
+    }
+
+    public function test_preview_leaves_out_services_already_billed(): void
+    {
+        ['insurer' => $insurer, 'a' => $a, 'b' => $b, 'visits' => $visits] = $this->insurerWithTwoCompanies();
+        CompanySetting::instance();
+        $service = app(VisitReportService::class);
+        $before = $service->build($insurer, ...self::PERIOD);
+        $companyA = array_values(array_filter($before['groups']->all(), fn (array $group) => $group['name'] === 'Société A'))[0];
+        $billed = $this->batch($insurer, collect($visits)->where('client_id', $a->id)->all());
+        $this->actingAs($this->user());
+        $query = ['recipient_id' => $insurer->id, 'start_date' => self::PERIOD[0], 'end_date' => self::PERIOD[1], 'companies' => [$a->id, $b->id]];
+
+        // L'aperçu ne réclame que ce que la génération facturera.
+        $response = $this->get(route('invoices.report.print', $query))->assertOk()
+            ->assertSee('FACTURE DE VENTE')
+            ->assertSee('NET À PAYER')
+            ->assertSee('Sous-total Société B')
+            ->assertSee('Clients : Société B')
+            ->assertDontSee('Société A')
+            ->assertSee($companyA['totals']['count'].' prestation(s) de la période déjà facturée(s), non reprise(s) ici : '.$billed[0]->number);
+        $preview = $response->viewData('report')['totals'];
+        $this->assertSame(0, $preview['billed_count']);
+        $this->assertEqualsWithDelta($before['totals']['net'] - $companyA['totals']['net'], $preview['net'], 0.01);
+
+        $this->post(route('invoices.report.generate'), $query);
+        $invoice = Invoice::where('document_type', 'periodic')->where('status', 'envoyee')->firstOrFail();
+        $this->assertEqualsWithDelta($preview['net'], (float) $invoice->total, 0.01);
+
+        // Tout est facturé : un relevé, sans montant à payer.
+        $this->get(route('invoices.report.print', $query))->assertOk()
+            ->assertSee('RELEVÉ DES PRESTATIONS')
+            ->assertSee('TOTAL DÉJÀ FACTURÉ')
+            ->assertSee('Sous-total Société A')
+            ->assertDontSee('NET À PAYER');
     }
 
     public function test_generating_for_individual_creates_only_missing_visit_invoices(): void
@@ -670,8 +709,9 @@ class FlexibleBillingTest extends TestCase
         $this->actingAs($this->user());
         $query = ['recipient_id' => $insurer->id, 'start_date' => self::PERIOD[0], 'end_date' => self::PERIOD[1]];
         $this->get(route('invoices.report.print', $query))->assertOk()
-            ->assertSee('FACTURE ASSUREUR')
-            ->assertSee('Situation du ticket modérateur (part patient)')
+            ->assertSee('FACTURE DE VENTE')
+            ->assertDontSee('FACTURE ASSUREUR')
+            ->assertDontSee('Situation du ticket modérateur')
             ->assertSee('TICKET PAYÉ')
             ->assertSee('PARTIEL')
             ->assertSee('IMPAYÉ')

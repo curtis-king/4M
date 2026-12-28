@@ -13,9 +13,9 @@
                     @if ($invoice->preauthorization_code)
                         <th>Code pré-auto</th>
                     @endif
-                    <th class="right">Montant complet</th>
+                    <th class="right">Montant</th>
                     <th class="center">Couv.</th>
-                    <th class="right">Remise prise en charge</th>
+                    <th class="right">Acompte (part patient)</th>
                     <th class="right">Net (part assureur)</th>
                 </tr>
             </thead>
@@ -108,7 +108,7 @@
                     <td class="right">{{ number_format($groupIns, 0, ',', ' ') }}</td>
                 </tr>
                 <tr>
-                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Remise prise en charge</strong></td>
+                    <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}"><strong>Acompte (part patient)</strong></td>
                     <td colspan="4" class="right">
                         <strong>{{ number_format($groupCoverage, 0, ',', ' ') }}</strong>
                         @if ($coverageRate !== null)

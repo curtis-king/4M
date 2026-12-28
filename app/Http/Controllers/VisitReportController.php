@@ -47,6 +47,7 @@ class VisitReportController extends Controller
         [$filters, $report] = $this->report($request, 'required');
 
         $invoice = null;
+        $excluded = ['count' => 0, 'numbers' => []];
         $invoiceId = $request->integer('invoice');
         if ($invoiceId > 0) {
             $invoice = Invoice::query()
@@ -57,6 +58,10 @@ class VisitReportController extends Controller
                 ->firstOrFail();
 
             $report = $this->reports->restrictToInvoice($report, $invoice);
+        } else {
+            // Même périmètre que la facture à générer : une prestation déjà
+            // facturée ne doit pas être réclamée une seconde fois.
+            [$report, $excluded] = $this->reports->restrictToUnbilled($report);
         }
 
         return view('invoices.report.print', [
@@ -65,6 +70,7 @@ class VisitReportController extends Controller
             'end' => Carbon::parse($filters['end_date']),
             'report' => $report,
             'invoice' => $invoice,
+            'excluded' => $excluded,
             'printIp' => $request->ip(),
         ]);
     }
