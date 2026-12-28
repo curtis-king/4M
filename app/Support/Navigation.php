@@ -258,6 +258,8 @@ class Navigation
             'assureurs.index' => 'Assureurs',
             'settings.appearance.edit' => 'Apparence et menu',
             'settings.client-fields.edit' => 'Champs des clients',
+            'settings.invoice-templates.edit' => 'Modèles de factures',
+            'settings.invoice-templates.index' => 'Modèles de factures',
         ];
 
         if (isset($specific[$routeName])) {

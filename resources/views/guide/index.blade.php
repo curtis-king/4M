@@ -638,6 +638,26 @@
                             </a>
                             <figcaption><strong>Champs des clients.</strong> Une case cochée rend le champ obligatoire ; <em>Appliquer les exigences SFEC</em> coche tout ce qui est nécessaire pour certifier.</figcaption>
                         </figure>
+                        <h4>Modèles de factures</h4>
+                        <p>
+                            Depuis <strong>Paramètres du centre</strong>, cliquez sur <strong>Modifier</strong> pour adapter les factures
+                            imprimées. Choisissez d'abord le <strong>type de facture</strong> : chaque type a son propre modèle. Vous pouvez
+                            monter, descendre, supprimer ou remettre des blocs (par exemple la <em>Situation du ticket modérateur</em>),
+                            ajouter des textes libres, masquer des colonnes et renommer les désignations. Un champ laissé vide garde le
+                            texte d'origine. L'aperçu suit vos changements ; ils ne s'appliquent aux factures qu'après
+                            <strong>Enregistrer le modèle</strong>. <strong>Rétablir le modèle d'origine</strong> annule les réglages du type affiché.
+                        </p>
+                        <div class="guide-note guide-note-info">
+                            Un modèle ne change jamais les montants. Les blocs marqués <strong>Obligatoire</strong> se déplacent mais ne se
+                            suppriment pas. Une facture certifiée garde le modèle en vigueur le jour de sa certification ; les autres suivent
+                            toujours le dernier modèle enregistré.
+                        </div>
+                        <figure class="guide-figure">
+                            <a href="{{ asset('img/guide/28-modeles-factures.png') }}" target="_blank" rel="noopener">
+                                <img src="{{ asset('img/guide/28-modeles-factures.png') }}" alt="Écran Modèles de factures avec les blocs et l'aperçu" width="1440" height="960" loading="lazy">
+                            </a>
+                            <figcaption><strong>Modèles de factures.</strong> Organisez les blocs, renommez les désignations et contrôlez l'aperçu avant d'enregistrer.</figcaption>
+                        </figure>
                         <h4>Utilisateurs</h4>
                         <p>
                             Créez un utilisateur, attribuez-lui un ou plusieurs rôles, modifiez ses informations ou supprimez-le

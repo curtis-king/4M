@@ -45,11 +45,13 @@ class CompanySetting extends Model
         'logo_path',
         'navigation',
         'client_required_fields',
+        'invoice_templates',
     ];
 
     protected $casts = [
         'navigation' => 'array',
         'client_required_fields' => 'array',
+        'invoice_templates' => 'array',
     ];
 
     protected static function booted(): void

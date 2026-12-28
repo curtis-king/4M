@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\InvoiceNumberGenerator;
+use App\Support\InvoiceTemplate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,6 +58,7 @@ class Invoice extends Model
         'sfec_qr_code',
         'sfec_certification_date',
         'sfec_identifier',
+        'print_template',
     ];
 
     protected function casts(): array
@@ -76,6 +78,7 @@ class Invoice extends Model
             'preauthorization_total' => 'decimal:2',
             'sfec_certified' => 'boolean',
             'sfec_certification_date' => 'datetime',
+            'print_template' => 'array',
             'is_statement' => 'boolean',
             'statement_start_date' => 'date',
             'statement_end_date' => 'date',
@@ -253,6 +256,8 @@ class Invoice extends Model
             'sfec_short_signature' => $data['short_signature'] ?? null,
             'sfec_qr_code' => $qrCode,
             'sfec_identifier' => $data['identifier'] ?? null,
+            // Une réimpression doit rester identique au document remis.
+            'print_template' => InvoiceTemplate::for(InvoiceTemplate::typeFor($this))->snapshot(),
         ]);
     }
 
@@ -332,7 +337,7 @@ class Invoice extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function recalculate(): void

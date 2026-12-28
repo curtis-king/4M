@@ -18,6 +18,21 @@ s'appliquent à toute intervention automatisée.
   modifié, puis conserver les fichiers générés. Ne pas lancer `npm run dev`
   (créerait `public/hot`).
 
+## Méthode : documenter d'abord, puis livrer par lots
+
+Règle permanente, valable pour chaque session et chaque nouvelle fonctionnalité :
+
+1. **Écrire d'abord le document de la solution** dans `doc/`, avant tout code, sur le
+   modèle de `doc/champs-clients-configurables.md` : statut, contexte, décisions,
+   situation actuelle, règles, architecture, fichiers concernés, tests, critères
+   d'acceptation, déploiement, risques, plan d'implémentation et avancement (§ 13 bis).
+2. **Attendre la validation explicite** de ce document par l'utilisateur.
+3. **Découper le travail en lots courts** dans le plan d'implémentation et n'en
+   livrer **qu'un seul à la fois**, en suivant le document.
+4. **Terminer chaque lot** par ses tests, un commit, la mise à jour du § 13 bis et un
+   court compte rendu, avant de passer au suivant.
+5. Si le code doit s'écarter du document, corriger d'abord le document et le signaler.
+
 ## Déploiement : toujours le sandbox d'abord
 
 Règle permanente, valable pour chaque session : **tout déploiement se fait

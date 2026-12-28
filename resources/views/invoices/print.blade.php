@@ -1,3 +1,4 @@
+@php $template ??= \App\Support\InvoiceTemplate::forInvoice($invoice); @endphp
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -12,7 +13,7 @@
         .logo { max-height: 55px; max-width: 115px; object-fit: contain; } .logo-badge { max-height: 48px; max-width: 50px; object-fit: contain; } .iso-9001 { max-height: 68px; max-width: 170px; object-fit: contain; display: block; margin-bottom: 5px; } .company-name { margin: 0 0 3px; color: #14532d; font-size: 16px; letter-spacing: .2px; text-transform: uppercase; }
         .company-details { color: #4b5563; font-size: 8.5px; } .document-title { border: 1px solid #14532d; text-align: center; padding: 8px 6px; color: #14532d; font-size: 14px; font-weight: 800; }
         .document-title small { display: block; margin-top: 3px; color: #374151; font-size: 8px; font-weight: normal; }
-        .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 10px; border: 1px solid #94a3b8; } .meta > div { padding: 7px 9px; } .meta > div + div { border-left: 1px solid #94a3b8; }
+        .meta { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 10px; border: 1px solid #94a3b8; } .meta > div { padding: 7px 9px; } .meta > div + div { border-left: 1px solid #94a3b8; }
         .payment-status { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 9px; font-weight: bold; text-transform: uppercase; }
         .payment-status--payee, .payment-status--paye { color: #14532d; background: #dcfce7; border: 1px solid #86efac; }
         .payment-status--acompte, .payment-status--partiel { color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; }
@@ -45,6 +46,8 @@
         /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
         .brand { box-shadow: 0 1.5pt 0 #C8102E; }
         thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        /* La cellule d'un patient couvre toutes ses lignes : le tableau se coupe entre deux lignes, jamais dedans. */
+        tr:has(> td[rowspan]) { break-inside: auto; page-break-inside: auto; } td:not([rowspan]) { break-inside: avoid; page-break-inside: avoid; }
         @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
@@ -75,45 +78,53 @@
 
         <div class="document-title">
             @if ($invoice->is_statement)
-                {{ $invoice->client?->type === 'assureur' ? 'FACTURE DE VENTE' : 'FACTURE ENTREPRISE' }}
+                {{ $template->label('title') }}
             @elseif ($invoice->is_controle_alimentaire)
-                FACTURE — CONTRÔLE ALIMENTAIRE
-            @elseif ($invoice->isVisitInvoice())
-                FACTURE PATIENT
+                {{ $template->label('title_food') }}
             @else
-                FACTURE
+                {{ $template->label('title') }}
             @endif
             <small>{{ $invoice->number }}</small>
         </div>
 
         <div>
+            @if ($template->shows('badge'))
             <img src="{{ asset('img/ROUGE.png') }}"
                  alt="Logo {{ $company->name }}" class="logo-badge">
+            @endif
         </div>
     </header>
 
+    @foreach ($template->blocks() as $block)
+    @if ($block['type'] === 'meta')
     {{-- DATE ET RÉFÉRENCE --}}
     <section class="meta">
         <div>
-            <span class="label">Date</span>
+            <span class="label">{{ $template->label('date') }}</span>
             <span class="value">{{ $invoice->date->format('d/m/Y') }}</span>
         </div>
 
+        @if ($template->shows('voucher'))
         <div>
-            <span class="label">Bon / Référence</span>
+            <span class="label">{{ $template->label('voucher') }}</span>
             <span class="value">{{ $invoice->voucher_number ?: '—' }}</span>
         </div>
+        @endif
 
+        @if ($template->shows('payment_state'))
         <div>
-            <span class="label">État du paiement</span>
+            <span class="label">{{ $template->label('payment_state') }}</span>
             <span class="value">
                 <span class="payment-status payment-status--{{ $invoice->payment_status }}">
                     {{ $invoice->payment_status_label }}
                 </span>
             </span>
         </div>
+        @endif
     </section>
+    @endif
 
+    @if ($block['type'] === 'parties')
     {{-- INFORMATIONS CLIENT --}}
    
 {{-- INFORMATIONS CLIENT SELON LE TYPE --}}
@@ -200,11 +211,11 @@
     </div>
 
     <div class="box">
-        <div class="box-title">Références de facturation</div>
+        <div class="box-title">{{ $template->label('references') }}</div>
 
         <div class="box-content">
 
-            <span class="label">N° facture</span>
+            <span class="label">{{ $template->label('number') }}</span>
             <span class="value">{{ $invoice->number }}</span>
 
             @if ($invoice->pec_number)
@@ -225,14 +236,15 @@
     </div>
 
 </section>
+    @endif
 
-
+    @if ($block['type'] === 'object')
     {{-- FACTURE MENSUELLE --}}
     @if ($invoice->is_statement)
 
         <div class="mission-line company-list">
 
-            <span class="label">Objet / prestation :</span>
+            <span class="label">{{ $template->label('object', 'Objet / prestation :') }}</span>
 
             Facture périodique du
             {{ $invoice->statement_start_date?->format('d/m/Y') }}
@@ -255,7 +267,7 @@
         <div class="mission-line">
 
             @if ($invoice->subject)
-                <span class="label">Objet :</span>
+                <span class="label">{{ $invoice->is_statement ? 'Objet :' : $template->label('object') }}</span>
                 {{ $invoice->subject }}
             @endif
 
@@ -278,7 +290,9 @@
         </div>
 
     @endif
+    @endif
 
+    @if ($block['type'] === 'items')
     {{-- DÉTAILS DES PRESTATIONS --}}
     @if ($invoice->is_statement)
 
@@ -290,12 +304,12 @@
     <table class="items">
         <thead>
             <tr>
-                <th style="width: 42%;">Désignation</th>
-                <th class="center" style="width: 8%;">Qté</th>
-                <th class="right" style="width: 12%;">P.U.</th>
-                <th class="right" style="width: 11%;">Remise</th>
-                <th class="right" style="width: 13%;">Prise en charge</th>
-                <th class="right" style="width: 14%;">P.T.</th>
+                <th style="width: 42%;">{{ $template->label('col_designation') }}</th>
+                <th class="center" style="width: 8%;">{{ $template->label('col_quantity') }}</th>
+                <th class="right" style="width: 12%;">{{ $template->label('col_unit_price') }}</th>
+                @if ($template->shows('col_discount'))<th class="right" style="width: 11%;">{{ $template->label('col_discount') }}</th>@endif
+                @if ($template->shows('col_coverage'))<th class="right" style="width: 13%;">{{ $template->label('col_coverage') }}</th>@endif
+                <th class="right" style="width: 14%;">{{ $template->label('col_total') }}</th>
             </tr>
         </thead>
 
@@ -306,7 +320,7 @@
             @forelse ($groupedItems as $category => $categoryItems)
                 {{-- CATÉGORIE DE SERVICES --}}
                 <tr class="category-row">
-                    <td colspan="6">{{ $category }}</td>
+                    <td colspan="{{ 4 + (int) $template->shows('col_discount') + (int) $template->shows('col_coverage') }}">{{ $category }}</td>
                 </tr>
 
                 @foreach ($categoryItems as $item)
@@ -337,6 +351,7 @@
                         </td>
 
                         {{-- REMISE COMMERCIALE --}}
+                        @if ($template->shows('col_discount'))
                         <td class="right">
                             @if ($item->discount_amount > 0)
                                 <span style="color: #dc2626;">
@@ -347,7 +362,10 @@
                             @endif
                         </td>
 
+                        @endif
+
                         {{-- REMISE DE PRISE EN CHARGE --}}
+                        @if ($template->shows('col_coverage'))
                         <td class="right">
                             @if ($item->coverage_discount_amount > 0)
                                 <span style="color: #1d4ed8;">
@@ -363,6 +381,8 @@
                             @endif
                         </td>
 
+                        @endif
+
                         {{-- TOTAL --}}
                         <td class="right">
                             <strong>
@@ -373,7 +393,7 @@
                 @endforeach
             @empty
                 <tr>
-                    <td colspan="6" class="center muted">
+                    <td colspan="{{ 4 + (int) $template->shows('col_discount') + (int) $template->shows('col_coverage') }}" class="center muted">
                         Aucune prestation enregistrée.
                     </td>
                 </tr>
@@ -383,7 +403,9 @@
 
 
     @endif
+    @endif
 
+    @if ($block['type'] === 'totals')
     {{-- TOTAUX --}}
     @php $coverageDiscountTotal = (float) $invoice->items->sum('coverage_discount_amount'); @endphp
     <table class="totals">
@@ -391,25 +413,25 @@
         @if ($invoice->is_statement)
 
             <tr>
-                <td>Montant</td>
+                <td>{{ $template->label('total_amount') }}</td>
                 <td>{{ number_format($invoice->subtotal, 0, ',', ' ') }}</td>
             </tr>
 
             @if ($coverageDiscountTotal > 0)
                 <tr>
-                    <td>Acompte (part patient)</td>
+                    <td>{{ $template->label('total_deposit') }}</td>
                     <td>- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }}</td>
                 </tr>
             @endif
 
             <tr>
-                <td>Part assureur</td>
+                <td>{{ $template->label('total_insurer') }}</td>
                 <td>{{ number_format($invoice->insurance_covered, 0, ',', ' ') }}</td>
             </tr>
 
             @if ($invoice->discount_amount > 0)
                 <tr>
-                    <td>Remise négociée</td>
+                    <td>{{ $template->label('total_negotiated') }}</td>
                     <td>- {{ number_format($invoice->discount_amount, 0, ',', ' ') }}</td>
                 </tr>
             @endif
@@ -417,20 +439,20 @@
         @else
 
             <tr>
-                <td>Sous-total HT</td>
+                <td>{{ $template->label('total_subtotal') }}</td>
                 <td>{{ number_format($invoice->subtotal, 0, ',', ' ') }}</td>
             </tr>
 
             @if ($coverageDiscountTotal > 0)
                 <tr>
-                    <td>Remise prise en charge</td>
+                    <td>{{ $template->label('total_coverage') }}</td>
                     <td>- {{ number_format($coverageDiscountTotal, 0, ',', ' ') }}</td>
                 </tr>
             @endif
 
             @if ($invoice->discount_amount > 0)
                 <tr>
-                    <td>Remise</td>
+                    <td>{{ $template->label('total_discount') }}</td>
                     <td>
                         - {{ number_format($invoice->discount_amount, 0, ',', ' ') }}
                     </td>
@@ -438,7 +460,7 @@
             @endif
 
             <tr>
-                <td>TVA ({{ $invoice->tax_rate }}%)</td>
+                <td>{{ $template->label('total_tax') }} ({{ $invoice->tax_rate }}%)</td>
                 <td>{{ number_format($invoice->tax_amount, 0, ',', ' ') }}</td>
             </tr>
 
@@ -446,33 +468,33 @@
 
         @if (! $invoice->is_statement && $invoice->insurance_covered > 0)
             <tr>
-                <td>Assurance</td>
+                <td>{{ $template->label('total_insurance') }}</td>
                 <td>{{ number_format($invoice->insurance_covered, 0, ',', ' ') }}</td>
             </tr>
 
             <tr>
-                <td>Part patient — Ticket modérateur</td>
+                <td>{{ $template->label('total_patient') }}</td>
                 <td>{{ number_format($invoice->patient_amount, 0, ',', ' ') }}</td>
             </tr>
         @endif
 
         @if ($invoice->paid_amount > 0 || (! $invoice->is_statement && $invoice->insurance_covered > 0))
             <tr>
-                <td>Déjà payé</td>
+                <td>{{ $template->label('total_paid') }}</td>
                 <td>{{ number_format($invoice->paid_amount, 0, ',', ' ') }}</td>
             </tr>
         @endif
 
         @if (!in_array($invoice->payment_status, ['payee', 'paye', 'annulee'], true))
             <tr>
-                <td>Reste à payer</td>
+                <td>{{ $template->label('total_remaining') }}</td>
                 <td>{{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }}</td>
             </tr>
         @endif
 
         <tr class="due">
             <td>
-                {{ $invoice->is_statement ? 'NET À PAYER' : 'TOTAL TTC' }}
+                {{ $template->label('total_due') }}
             </td>
             <td>
                 {{ number_format($invoice->total, 0, ',', ' ') }}
@@ -481,7 +503,9 @@
         </tr>
 
     </table>
+    @endif
 
+    @if ($block['type'] === 'sfec')
     {{-- CERTIFICATION SFEC --}}
     @if ($invoice->sfec_certified)
 
@@ -526,18 +550,23 @@
         </section>
 
     @endif
+    @endif
 
+    @if ($block['type'] === 'footer')
     {{-- PIED DE PAGE --}}
     <footer class="footer">
 
         <div>
 
+            @if ($template->shows('iso'))
             <img src="{{ asset('img/iso 9001.jpg') }}"
                  alt="Certifié ISO 9001" class="iso-9001">
+            @endif
 
+            @if ($template->shows('payment'))
             <div class="payment">
-                <strong>Mode de paiement :</strong>
-                Espèces, chèque ou virement bancaire.
+                <strong>{{ $template->label('payment_title') }}</strong>
+                {{ $template->label('payment_text') }}
 
                 @if($company->bank_name)
                     Banque : {{ $company->bank_name }}
@@ -548,14 +577,16 @@
                 @endif
             </div>
 
-            @if($invoice->notes)
+            @endif
+
+            @if($invoice->notes && $template->shows('notes'))
                 <div style="margin-top:5px;">
-                    <strong>Observations :</strong>
+                    <strong>{{ $template->label('notes') }}</strong>
                     {{ $invoice->notes }}
                 </div>
             @endif
 
-            @if($printIp)
+            @if($printIp && $template->shows('print_ip'))
                 <div style="margin-top:5px;">
                     Imprimé depuis l'adresse IP : <strong>{{ $printIp }}</strong>
                 </div>
@@ -563,13 +594,26 @@
 
         </div>
 
+        @if ($template->shows('signature'))
         <div class="signature">
-            Le service comptabilité
+            {{ $template->label('signature_by') }}
             <br><br>
-            Signature et cachet
+            {{ $template->label('signature_text') }}
         </div>
+        @endif
 
     </footer>
+    @endif
+
+    @if ($block['type'] === 'ticket')
+    @php $ticket = app(\App\Services\VisitReportService::class)->ticketSummary($invoice); @endphp
+    @if ($ticket['total']['count'] > 0)
+        @include('invoices._ticket_summary', ['rows' => $ticket['rows'], 'total' => $ticket['total']])
+    @endif
+    @endif
+
+    @include('invoices._template_block')
+    @endforeach
 
 </main>
 @if (request()->boolean('auto'))
