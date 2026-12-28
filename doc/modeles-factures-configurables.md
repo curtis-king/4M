@@ -322,6 +322,10 @@ commit, la mise à jour du § 13 bis et un court compte rendu, avant de passer a
   en-têtes répétés, aucune ligne coupée. Défaut antérieur au moteur corrigé à cette
   occasion : la cellule du patient (`rowspan`) empêchait de couper son tableau, qui sautait
   en page 2 en laissant la première presque vide.
+- 28/12/2026 : **Lot 5 déployé sur le site de test** (`develop`, `9e3b5c6`), après sauvegarde
+  de sa base. Les 69 factures existantes gardent un contenu identique avant / après ; les
+  5 écrans de modèles, le guide et l'impression répondent, sans nouvelle erreur au journal.
+  **En attente : recette de la cliente**, puis accord avant la production et le lot 6.
 
 ---
 
