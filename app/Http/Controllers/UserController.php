@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -51,6 +52,8 @@ class UserController extends Controller
 
         $user->assignRole($validated['role']);
 
+        Audit::log('action', $user, ['roles' => ['old' => null, 'new' => $validated['role']]]);
+
         return redirect()->route('users.index')->with('success', 'Utilisateur créé avec succès.');
     }
 
@@ -70,6 +73,8 @@ class UserController extends Controller
             'role' => ['required', Rule::exists('roles', 'name')],
         ]);
 
+        $beforeRoles = $user->getRoleNames()->sort()->values()->implode(', ');
+
         $user->name = $validated['name'];
         $user->email = $validated['email'];
 
@@ -79,6 +84,10 @@ class UserController extends Controller
 
         $user->save();
         $user->syncRoles([$validated['role']]);
+
+        if ($beforeRoles !== $validated['role']) {
+            Audit::log('action', $user, ['roles' => ['old' => $beforeRoles ?: null, 'new' => $validated['role']]]);
+        }
 
         return redirect()->route('users.index')->with('success', 'Utilisateur mis à jour avec succès.');
     }

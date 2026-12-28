@@ -12,6 +12,7 @@ use App\Models\Visit;
 use App\Services\FormDraftService;
 use App\Services\PaymentRecorder;
 use App\Services\VisitInvoiceService;
+use App\Support\Audit;
 use App\Support\Ui;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +135,7 @@ class VisitController extends Controller
         $visit = Visit::create($validated);
 
         $this->syncAgents($visit, $agentIds);
+        $this->auditAgents($visit, [], $agentIds);
 
         $this->syncExamLines($visit, $examItems);
 
@@ -513,8 +515,10 @@ class VisitController extends Controller
         }
         $this->normalizeAgents($validated, $agentIds);
 
+        $oldAgentIds = $visit->agents()->pluck('agents.id')->all();
         $visit->update($validated);
         $this->syncAgents($visit, $agentIds);
+        $this->auditAgents($visit, $oldAgentIds, $agentIds);
         $this->syncExamLines($visit, $examItems);
         $visit->recalculate();
 
@@ -703,6 +707,35 @@ class VisitController extends Controller
 
         $validated['agent_id'] = $ids[0] ?? null;
         unset($validated['agent_ids']);
+    }
+
+    protected function auditAgents(Visit $visit, array $oldIds, array $newIds): void
+    {
+        $normalize = function (array $ids): array {
+            $ids = array_values(array_unique(array_map('intval', $ids)));
+            sort($ids);
+
+            return $ids;
+        };
+
+        $old = $normalize($oldIds);
+        $new = $normalize($newIds);
+
+        if ($old === $new) {
+            return;
+        }
+
+        $names = function (array $ids): string {
+            if ($ids === []) {
+                return '—';
+            }
+
+            return Agent::whereIn('id', $ids)->orderBy('name')->pluck('name')->implode(', ');
+        };
+
+        Audit::log('action', $visit, [
+            'agents' => ['old' => $names($old), 'new' => $names($new)],
+        ]);
     }
 
     protected function syncAgents(Visit $visit, array $agentIds): void

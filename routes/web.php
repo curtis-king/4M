@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\ClientController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\FormDraftController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\InsurerController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoiceTemplateController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReagentController;
@@ -281,6 +283,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{reagent}', [ReagentController::class, 'destroy'])->name('destroy');
     });
 
+    // Journal d'activité (permission dédiée, attribuable aux autres rôles)
+    Route::middleware('permission:view audit log')
+        ->get('/settings/activity', [ActivityController::class, 'index'])
+        ->name('activity.index');
+
     // Parametres (directeur uniquement)
     Route::middleware('permission:manage settings')->prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [CompanySettingController::class, 'edit'])->name('edit');
@@ -295,6 +302,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/champs-clients', [ClientFieldsController::class, 'edit'])->name('client-fields.edit');
         Route::put('/champs-clients', [ClientFieldsController::class, 'update'])->name('client-fields.update');
         Route::delete('/champs-clients', [ClientFieldsController::class, 'reset'])->name('client-fields.reset');
+
+        Route::get('/modeles-factures', [InvoiceTemplateController::class, 'edit'])->name('invoice-templates.index');
+        Route::get('/modeles-factures/{type}', [InvoiceTemplateController::class, 'edit'])->name('invoice-templates.edit');
+        Route::put('/modeles-factures/{type}', [InvoiceTemplateController::class, 'update'])->name('invoice-templates.update');
+        Route::delete('/modeles-factures/{type}', [InvoiceTemplateController::class, 'reset'])->name('invoice-templates.reset');
+        Route::post('/modeles-factures/{type}/apercu', [InvoiceTemplateController::class, 'preview'])->name('invoice-templates.preview');
     });
 
     // Utilisateurs (directeur uniquement)

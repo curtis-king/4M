@@ -44,6 +44,7 @@
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Stock</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Seuil min.</th>
                                 <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Statut</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Dernière modification</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
                             </tr>
                         </thead>
@@ -65,6 +66,15 @@
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">OK</span>
                                         @endif
                                     </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">
+                                        @php $audit = $lastAudits[$reagent->id] ?? null; @endphp
+                                        @if ($audit)
+                                            {{ $audit->event === 'created' ? 'Créé' : 'Modifié' }} le {{ $audit->created_at?->format('d/m/Y H:i') }}<br>
+                                            <span class="text-gray-400">par {{ $audit->causer_name ?? 'Système' }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
                                         <a href="{{ route('reagents.edit', $reagent) }}" class="text-primary-700 hover:text-primary-900">Modifier</a>
                                         <form method="POST" action="{{ route('reagents.destroy', $reagent) }}" class="inline"
@@ -76,7 +86,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-6 py-12 text-center text-gray-500">Aucun réactif trouvé.</td>
+                                    <td colspan="8" class="px-6 py-12 text-center text-gray-500">Aucun réactif trouvé.</td>
                                 </tr>
                             @endforelse
                         </tbody>

@@ -23,6 +23,14 @@
                 <x-ui.button variant="secondary" :href="route('settings.client-fields.edit')">Régler</x-ui.button>
             </div>
 
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-6 shadow-card">
+                <div class="min-w-0">
+                    <h3 class="text-lg font-semibold text-gray-800">Modèles de factures</h3>
+                    <p class="text-sm text-ink-600">Désignations, blocs et éléments affichés sur chaque type de facture.</p>
+                </div>
+                <x-ui.button variant="secondary" :href="route('settings.invoice-templates.index')">Modifier</x-ui.button>
+            </div>
+
             <form method="POST" action="{{ route('settings.update') }}" class="space-y-6">
                 @csrf @method('PUT')
 

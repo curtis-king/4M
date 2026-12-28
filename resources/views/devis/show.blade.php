@@ -303,6 +303,8 @@
                     </div>
                 </div>
             </div>
+
+            <x-audit-timeline :subject="$devis" />
         </div>
     </div>
 </x-app-layout>

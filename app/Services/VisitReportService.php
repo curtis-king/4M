@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Client;
 use App\Models\Invoice;
+use App\Models\InvoicePeriodItem;
 use App\Models\Visit;
 use App\Support\VisitBeneficiary;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,11 +114,7 @@ class VisitReportService
             : round(min(max(0, (float) $visit->patient_paid), $ticketDue), 2);
         $ticketPaid = min($ticketPaid, $ticketDue);
         $ticketRemaining = round(max(0, $ticketDue - $ticketPaid), 2);
-        $ticketStatus = $ticketDue <= 0.01
-            ? 'sans_objet'
-            : ($ticketPaid >= $ticketDue - 0.01
-                ? 'payee'
-                : ($ticketPaid > 0.01 ? 'partiel' : 'impaye'));
+        $ticketStatus = $this->ticketStatus($ticketDue, $ticketPaid);
         $lastPatientPayment = $patientPayments?->sortByDesc('payment_date')->first();
         $carrier = $this->billedBy($visit, $visitInvoice, $recipient);
 
@@ -176,12 +173,46 @@ class VisitReportService
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $groups = collect($report['groups'])->map(function (array $company) use ($included) {
-            $beneficiaries = collect($company['beneficiaries'])->map(function (array $beneficiary) use ($included) {
-                $rows = collect($beneficiary['rows'])
-                    ->filter(fn (array $row) => $row['visit_invoice_id'] !== null
-                        && in_array((int) $row['visit_invoice_id'], $included, true))
-                    ->values();
+        return $this->restrict($report, fn (array $row) => $row['visit_invoice_id'] !== null
+            && in_array((int) $row['visit_invoice_id'], $included, true));
+    }
+
+    /**
+     * Restreint un aperçu aux prestations encore à facturer, comme le fera la
+     * génération. Un relevé entièrement facturé est rendu tel quel.
+     *
+     * @param  array<string, mixed>  $report
+     * @return array{0: array<string, mixed>, 1: array{count: int, numbers: array<int, string>}}
+     */
+    public function restrictToUnbilled(array $report): array
+    {
+        if ($report['totals']['unbilled_count'] === 0 || $report['totals']['billed_count'] === 0) {
+            return [$report, ['count' => 0, 'numbers' => []]];
+        }
+
+        $numbers = collect($report['groups'])
+            ->flatMap(fn (array $company) => $company['beneficiaries'])
+            ->flatMap(fn (array $beneficiary) => $beneficiary['rows'])
+            ->pluck('billed_by')->filter()->unique()->values()->all();
+
+        return [
+            $this->restrict($report, fn (array $row) => $row['billed_by'] === null),
+            ['count' => $report['totals']['billed_count'], 'numbers' => $numbers],
+        ];
+    }
+
+    /**
+     * Ne garde que les lignes voulues et recalcule les totaux.
+     *
+     * @param  array<string, mixed>  $report
+     * @param  callable(array<string, mixed>): bool  $keep
+     * @return array<string, mixed>
+     */
+    private function restrict(array $report, callable $keep): array
+    {
+        $groups = collect($report['groups'])->map(function (array $company) use ($keep) {
+            $beneficiaries = collect($company['beneficiaries'])->map(function (array $beneficiary) use ($keep) {
+                $rows = collect($beneficiary['rows'])->filter($keep)->values();
 
                 if ($rows->isEmpty()) {
                     return null;
@@ -212,10 +243,73 @@ class VisitReportService
             ->flatMap(fn (array $beneficiary) => $beneficiary['rows']);
 
         return array_merge($report, [
+            // L'en-tête imprimé ne cite que les choix encore présents.
+            'selected_companies' => array_values(array_intersect(
+                $report['selected_companies'], $rows->pluck('company_id')->all()
+            )),
+            'selected_beneficiaries' => array_values(array_intersect(
+                $report['selected_beneficiaries'],
+                $rows->flatMap(fn (array $row) => array_keys($row['beneficiary']->options))->all()
+            )),
             'groups' => $groups,
             'has_collective' => $rows->contains(fn (array $row) => $row['beneficiary']->collective),
             'totals' => $this->totals($rows),
         ]);
+    }
+
+    /**
+     * Suivi du ticket modérateur d'une facture périodique, par entreprise
+     * (bloc facultatif des modèles de factures).
+     *
+     * @return array{rows: array<int, array{name: string, totals: array<string, float|int>}>, total: array<string, float|int>}
+     */
+    public function ticketSummary(Invoice $invoice): array
+    {
+        $lines = $invoice->periodicItems()->with('visitInvoice.client', 'visitInvoice.payments')->get()
+            ->map(fn (InvoicePeriodItem $item) => $item->visitInvoice)
+            ->filter()
+            ->map(function (Invoice $visitInvoice) {
+                // Même règle que row() : sans assurance, le patient doit le total.
+                $due = round((float) ($visitInvoice->insurance_contract_id
+                    ? $visitInvoice->patient_amount
+                    : ($visitInvoice->patient_amount ?: $visitInvoice->total)), 2);
+                $paid = min($due, round((float) $visitInvoice->payments->where('payer', 'patient')->sum('amount'), 2));
+
+                return [
+                    'name' => $visitInvoice->client?->name ?? 'Client',
+                    'due' => $due,
+                    'paid' => $paid,
+                    'status' => $this->ticketStatus($due, $paid),
+                ];
+            })
+            ->toBase();
+
+        $totals = fn (Collection $lines) => [
+            'count' => $lines->count(),
+            'ticket_due' => round((float) $lines->sum('due'), 2),
+            'ticket_paid' => round((float) $lines->sum('paid'), 2),
+            'ticket_remaining' => round((float) $lines->sum('due') - (float) $lines->sum('paid'), 2),
+            'ticket_paid_count' => $lines->where('status', 'payee')->count(),
+            'ticket_partial_count' => $lines->where('status', 'partiel')->count(),
+            'ticket_unpaid_count' => $lines->where('status', 'impaye')->count(),
+        ];
+
+        return [
+            'rows' => $lines->groupBy('name')->sortKeys()
+                ->map(fn (Collection $group, string $name) => ['name' => $name, 'totals' => $totals($group)])
+                ->values()->all(),
+            'total' => $totals($lines),
+        ];
+    }
+
+    private function ticketStatus(float $due, float $paid): string
+    {
+        return match (true) {
+            $due <= 0.01 => 'sans_objet',
+            $paid >= $due - 0.01 => 'payee',
+            $paid > 0.01 => 'partiel',
+            default => 'impaye',
+        };
     }
 
     /**

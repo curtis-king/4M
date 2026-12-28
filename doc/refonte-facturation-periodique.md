@@ -1341,3 +1341,27 @@ Tests de non-régression : `tests/Feature/FlexibleBillingTest.php`.
 Aucun calcul du § 14 n'est touché ; l'écran et l'impression restent en lecture
 seule. Tests : `tests/Feature/FlexibleBillingTest.php` (badges, bouton
 conditionnel, mode relevé de l'impression, messages).
+
+## 22. Libellés de la facture assureur et aperçu sans double facturation (28/12/2026)
+
+Demandes de la cliente, annotées sur une impression du 26/12/2026.
+
+- **Libellés** : la facture adressée à un assureur s'intitule **FACTURE DE VENTE** ;
+  « Montant complet » devient « Montant » et « Remise prise en charge (ticket
+  modérateur) » devient « Acompte (part patient) ». Seuls les libellés changent :
+  `coverage_discount_*`, les calculs du § 14 et la requête SFEC sont inchangés.
+- **« Acompte » désigne ici la part patient due**, encaissée ou non : le statut par
+  ligne (`TICKET PAYÉ`, `PARTIEL`, `IMPAYÉ`) indique ce qui a été reçu.
+- La **facture de visite** garde « Remise prise en charge » : elle y désigne la part
+  assureur, pas la part patient.
+- **Tableau « Situation du ticket modérateur » retiré de l'impression.** Le suivi
+  reste disponible sur l'écran `/invoices/releve`.
+- **Aperçu sans double facturation** : s'il reste des prestations à facturer,
+  l'impression sans `?invoice=` ne reprend qu'elles
+  (`VisitReportService::restrictToUnbilled()`), comme la génération. Une mention
+  indique le nombre de prestations écartées et leurs factures. Si tout est déjà
+  facturé, le relevé affiche « TOTAL DÉJÀ FACTURÉ » au lieu de « NET À PAYER ».
+
+Tests : `tests/Feature/FlexibleBillingTest.php`
+(`test_preview_leaves_out_services_already_billed`), `PeriodicInvoiceTest.php`,
+`UiLotFiveTest.php`.

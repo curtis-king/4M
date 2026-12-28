@@ -9,6 +9,7 @@ use App\Models\Visit;
 use App\Services\StatementService;
 use App\Services\VisitInvoiceService;
 use App\Services\VisitReportService;
+use App\Support\Audit;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class VisitReportController extends Controller
         [$filters, $report] = $this->report($request, 'required');
 
         $invoice = null;
+        $excluded = ['count' => 0, 'numbers' => []];
         $invoiceId = $request->integer('invoice');
         if ($invoiceId > 0) {
             $invoice = Invoice::query()
@@ -57,6 +59,10 @@ class VisitReportController extends Controller
                 ->firstOrFail();
 
             $report = $this->reports->restrictToInvoice($report, $invoice);
+        } else {
+            // Même périmètre que la facture à générer : une prestation déjà
+            // facturée ne doit pas être réclamée une seconde fois.
+            [$report, $excluded] = $this->reports->restrictToUnbilled($report);
         }
 
         return view('invoices.report.print', [
@@ -65,6 +71,7 @@ class VisitReportController extends Controller
             'end' => Carbon::parse($filters['end_date']),
             'report' => $report,
             'invoice' => $invoice,
+            'excluded' => $excluded,
             'printIp' => $request->ip(),
         ]);
     }
@@ -103,6 +110,7 @@ class VisitReportController extends Controller
                             ->findOrFail($row['visit_id']);
                         $invoice = $visitInvoices->createFromVisit($visit);
                         $invoice->update(['status' => 'envoyee']);
+                        Audit::log('action', $invoice, ['origine' => 'Relevé des prestations']);
                         $created[] = $invoice;
                     }
 
@@ -145,6 +153,11 @@ class VisitReportController extends Controller
                     'custom'
                 );
                 $invoice->update(['status' => 'envoyee']);
+                Audit::log('action', $invoice, [
+                    'origine' => 'Relevé des prestations',
+                    'periode' => $filters['start_date'].' → '.$filters['end_date'],
+                    'prestations' => $rows->count(),
+                ]);
 
                 return $invoice;
             });

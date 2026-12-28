@@ -6,14 +6,17 @@
         ? rtrim(rtrim(number_format((float) $value, 2, ',', ' '), '0'), ',')
         : null;
     $chosen = fn (string $list, string $selected) => collect($report[$list])->only($report[$selected])->pluck('label')->implode(', ');
-    $invoiceTitle = match ($recipient->type) {
-        'assureur' => 'FACTURE ASSUREUR',
-        'entreprise' => 'FACTURE ENTREPRISE',
-        default => 'FACTURE PATIENT',
-    };
     $unbilledCount = (int) ($totals['unbilled_count'] ?? 0);
     $isStatementOnly = ! $invoice && $totals['count'] > 0 && $unbilledCount === 0;
-    $documentTitle = $isStatementOnly ? 'RELEVÉ DES PRESTATIONS' : $invoiceTitle;
+    $template ??= $invoice
+        ? \App\Support\InvoiceTemplate::forInvoice($invoice)
+        : \App\Support\InvoiceTemplate::for($isStatementOnly
+            ? 'releve'
+            : (['assureur' => 'assureur', 'entreprise' => 'entreprise'][$recipient->type] ?? 'patient'));
+    $documentTitle = $template->label('title');
+    // Colonnes affichées : avant les montants, puis après « Montant ».
+    $leadSpan = 2 + (int) $template->shows('col_date');
+    $amountSpan = 2 + (int) $template->shows('col_rate') + (int) $template->shows('col_deposit');
     $documentSubtitle = $invoice
         ? $invoice->number
         : ($isStatementOnly
@@ -53,7 +56,7 @@
         .company-details { color: #4b5563; font-size: 8.5px; }
         .document-title { border: 1px solid #14532d; text-align: center; padding: 8px 6px; color: #14532d; font-size: 14px; font-weight: 800; }
         .document-title small { display: block; margin-top: 3px; color: #374151; font-size: 8px; font-weight: normal; }
-        .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 10px; border: 1px solid #94a3b8; }
+        .meta { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 10px; border: 1px solid #94a3b8; }
         .meta > div { padding: 7px 9px; }
         .meta > div + div { border-left: 1px solid #94a3b8; }
         .label { display: block; color: #475569; font-size: 8px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; }
@@ -70,12 +73,6 @@
         .ticket-status--impaye { color: #b91c1c; background: #fee2e2; border: 1px solid #fca5a5; }
         .ticket-status--sans_objet { color: #4b5563; background: #f1f5f9; border: 1px solid #cbd5e1; }
         .ticket-detail { margin-top: 2px; font-size: 7.5px; color: #475569; font-weight: normal; white-space: normal; }
-        .ticket-summary { margin-top: 12px; border: 1px solid #94a3b8; }
-        .ticket-summary .totals { width: 100%; margin: 0; border: 0; }
-        .ticket-summary td, .ticket-summary th { padding: 5px 8px; border-bottom: 1px solid #cbd5e1; font-size: 9px; }
-        .ticket-summary th { color: #14532d; background: #f1f5f9; text-align: left; text-transform: uppercase; letter-spacing: .3px; }
-        .ticket-summary td.right, .ticket-summary th.right { text-align: right; font-weight: bold; }
-        .ticket-summary tr:last-child td { border-bottom: 0; }
         .info-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; margin: 10px 0; }
         .box { border: 1px solid #94a3b8; }
         .box-title { padding: 5px 8px; color: #fff; background: #14532d; font-size: 8px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; }
@@ -118,6 +115,8 @@
         /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
         .brand { box-shadow: 0 1.5pt 0 #C8102E; }
         thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        /* La cellule d'un patient couvre toutes ses lignes : le tableau se coupe entre deux lignes, jamais dedans. */
+        tr:has(> td[rowspan]) { break-inside: auto; page-break-inside: auto; } td:not([rowspan]) { break-inside: avoid; page-break-inside: avoid; }
         @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
@@ -138,20 +137,25 @@
                 </div>
             </div>
             <div class="document-title">{{ $documentTitle }}<small>{{ $documentSubtitle }}</small></div>
-            <div><img src="{{ asset('img/ROUGE.png') }}" alt="" class="logo-badge"></div>
+            <div>@if ($template->shows('badge'))<img src="{{ asset('img/ROUGE.png') }}" alt="" class="logo-badge">@endif</div>
         </header>
 
+    @foreach ($template->blocks() as $block)
+    @if ($block['type'] === 'meta')
         <section class="meta">
             <div>
-                <span class="label">Date</span>
+                <span class="label">{{ $template->label('date') }}</span>
                 <span class="value">{{ $invoice?->date?->format('d/m/Y') ?? now()->format('d/m/Y') }}</span>
             </div>
+            @if ($template->shows('voucher'))
             <div>
-                <span class="label">Bon / Référence</span>
+                <span class="label">{{ $template->label('voucher') }}</span>
                 <span class="value">{{ $invoice?->voucher_number ?: '—' }}</span>
             </div>
+            @endif
+            @if ($template->shows('payment_state'))
             <div>
-                <span class="label">État du paiement</span>
+                <span class="label">{{ $template->label('payment_state') }}</span>
                 <span class="value">
                     @if ($invoice)
                         <span class="payment-status payment-status--{{ $invoice->payment_status }}">{{ $invoice->payment_status_label }}</span>
@@ -162,8 +166,11 @@
                     @endif
                 </span>
             </div>
+            @endif
         </section>
+    @endif
 
+    @if ($block['type'] === 'parties')
         <section class="info-grid">
             <div class="box">
                 <div class="box-title">{{ ucfirst($recipient->type) }}</div>
@@ -174,9 +181,9 @@
                 </div>
             </div>
             <div class="box">
-                <div class="box-title">Références de facturation</div>
+                <div class="box-title">{{ $template->label('references') }}</div>
                 <div class="box-content">
-                    <span class="label">N° facture</span>
+                    <span class="label">{{ $template->label('number') }}</span>
                     <span class="value">
                         @if ($invoice)
                             {{ $invoice->number }}
@@ -194,9 +201,11 @@
                 </div>
             </div>
         </section>
+    @endif
 
+    @if ($block['type'] === 'object')
         <div class="mission-line company-list">
-            <span class="label">Objet / prestation de services :</span>
+            <span class="label">{{ $template->label('object', 'Objet / prestation de services :') }}</span>
             @if ($isStatementOnly)
                 Relevé des prestations du {{ $start->format('d/m/Y') }} au {{ $end->format('d/m/Y') }}
             @else
@@ -206,20 +215,22 @@
                 <span class="company-name">{{ $entreprise['name'] }} · {{ $entreprise['totals']['count'] }}</span>
             @endforeach
         </div>
+    @endif
 
+    @if ($block['type'] === 'items')
         @foreach ($report['groups'] as $companyGroup)
             <div class="statement-company">
-                <div class="statement-company-title">{{ $companyGroup['name'] }} <span class="muted">· {{ $companyGroup['totals']['count'] }} prestation(s) de services</span></div>
+                <div class="statement-company-title">{{ $companyGroup['name'] }} <span class="muted">· {{ $companyGroup['totals']['count'] }} {{ $template->label('unit') }}</span></div>
                 <table class="items">
                     <thead>
                         <tr>
-                            <th style="width: 105px;">Assuré</th>
-                            <th>Prestation de services</th>
-                            <th class="center" style="width: 48px;">Date</th>
-                            <th class="right" style="width: 65px;">Montant complet</th>
-                            <th class="center" style="width: 40px;">Couv.</th>
-                            <th class="right" style="width: 75px;">Remise prise en charge</th>
-                            <th class="right" style="width: 65px;">Net (part assureur)</th>
+                            <th style="width: 105px;">{{ $template->label('col_assured') }}</th>
+                            <th>{{ $template->label('col_service') }}</th>
+                            @if ($template->shows('col_date'))<th class="center" style="width: 48px;">{{ $template->label('col_date') }}</th>@endif
+                            <th class="right" style="width: 65px;">{{ $template->label('col_amount') }}</th>
+                            @if ($template->shows('col_rate'))<th class="center" style="width: 40px;">{{ $template->label('col_rate') }}</th>@endif
+                            @if ($template->shows('col_deposit'))<th class="right" style="width: 75px;">{{ $template->label('col_deposit') }}</th>@endif
+                            <th class="right" style="width: 65px;">{{ $template->label('col_net') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -235,15 +246,17 @@
                                         @if ($row['beneficiary']->collective)<br><span class="muted">Prestation collective : {{ $row['assured_name'] }}</span>@endif
                                         @if ($row['billed_by'])<br><span class="muted">Facture : {{ $row['billed_by'] }}</span>@endif
                                     </td>
-                                    <td class="center">{{ $row['date']->format('d/m/Y') }}</td>
+                                    @if ($template->shows('col_date'))<td class="center">{{ $row['date']->format('d/m/Y') }}</td>@endif
                                     <td class="right">{{ $money($row['total']) }}</td>
-                                    <td class="center">{{ $fmtRate($row['coverage_rate']) !== null ? $fmtRate($row['coverage_rate']).'%' : '—' }}</td>
+                                    @if ($template->shows('col_rate'))<td class="center">{{ $fmtRate($row['coverage_rate']) !== null ? $fmtRate($row['coverage_rate']).'%' : '—' }}</td>@endif
+                                    @if ($template->shows('col_deposit'))
                                     <td class="right">
                                         @if ($row['insured'] && $row['patient_part'] > 0)
                                             -{{ $money($row['patient_part']) }}
                                             @if ($fmtRate($row['coverage_discount_rate']) !== null)
                                                 <div class="muted">{{ $fmtRate($row['coverage_discount_rate']) }}%</div>
                                             @endif
+                                            @if ($template->shows('ticket_status'))
                                             <div class="ticket-status ticket-status--{{ $row['ticket_status'] }}">{{ $ticketLabels[$row['ticket_status']] }}</div>
                                             <div class="ticket-detail">
                                                 Encaissé {{ $money($row['ticket_paid']) }} · Reste {{ $money($row['ticket_remaining']) }} FCFA
@@ -252,33 +265,36 @@
                                                     @if ($row['ticket_payment_method']) · {{ \App\Support\Ui::label($row['ticket_payment_method']) }} @endif
                                                 @endif
                                             </div>
+                                            @endif
                                         @else
                                             —
                                         @endif
                                     </td>
+                                    @endif
                                     <td class="right"><strong>{{ $money($row['insured'] ? $row['insurer_part'] : $row['total']) }}</strong></td>
                                 </tr>
                             @endforeach
                             <tr class="beneficiary-subtotal">
-                                <td colspan="3">Sous-total {{ $beneficiary['name'] }} — {{ count($beneficiary['rows']) }} prestation(s) de services</td>
+                                <td colspan="{{ $leadSpan }}">{{ $template->label('subtotal') }} {{ $beneficiary['name'] }} — {{ count($beneficiary['rows']) }} {{ $template->label('unit') }}</td>
                                 <td class="right">{{ $money($beneficiary['totals']['total']) }}</td>
-                                <td class="center">{{ $fmtRate($beneficiary['totals']['coverage_rate']) !== null ? $fmtRate($beneficiary['totals']['coverage_rate']).'%' : '—' }}</td>
-                                <td class="right">{{ $beneficiary['totals']['coverage_discount'] > 0 ? '-'.$money($beneficiary['totals']['coverage_discount']) : '—' }}</td>
+                                @if ($template->shows('col_rate'))<td class="center">{{ $fmtRate($beneficiary['totals']['coverage_rate']) !== null ? $fmtRate($beneficiary['totals']['coverage_rate']).'%' : '—' }}</td>@endif
+                                @if ($template->shows('col_deposit'))<td class="right">{{ $beneficiary['totals']['coverage_discount'] > 0 ? '-'.$money($beneficiary['totals']['coverage_discount']) : '—' }}</td>@endif
                                 <td class="right">{{ $money($beneficiary['totals']['net']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                     <tfoot>
                         <tr class="subtotal">
-                            <td colspan="3">Sous-total {{ $companyGroup['name'] }} — {{ $companyGroup['totals']['count'] }} prestation(s) de services</td>
+                            <td colspan="{{ $leadSpan }}">{{ $template->label('subtotal') }} {{ $companyGroup['name'] }} — {{ $companyGroup['totals']['count'] }} {{ $template->label('unit') }}</td>
                             <td class="right">{{ $money($companyGroup['totals']['total']) }}</td>
-                            <td class="center">{{ $fmtRate($companyGroup['totals']['coverage_rate']) !== null ? $fmtRate($companyGroup['totals']['coverage_rate']).'%' : '—' }}</td>
-                            <td class="right">{{ $companyGroup['totals']['coverage_discount'] > 0 ? '-'.$money($companyGroup['totals']['coverage_discount']) : '—' }}</td>
+                            @if ($template->shows('col_rate'))<td class="center">{{ $fmtRate($companyGroup['totals']['coverage_rate']) !== null ? $fmtRate($companyGroup['totals']['coverage_rate']).'%' : '—' }}</td>@endif
+                            @if ($template->shows('col_deposit'))<td class="right">{{ $companyGroup['totals']['coverage_discount'] > 0 ? '-'.$money($companyGroup['totals']['coverage_discount']) : '—' }}</td>@endif
                             <td class="right">{{ $money($companyGroup['totals']['net']) }}</td>
                         </tr>
+                        @if ($template->shows('deposit_line'))
                         <tr class="subtotal-detail">
-                            <td colspan="3">Remise prise en charge (ticket modérateur)</td>
-                            <td colspan="4" class="right">
+                            <td colspan="{{ $leadSpan }}">{{ $template->label('col_deposit') }}</td>
+                            <td colspan="{{ $amountSpan }}" class="right">
                                 <strong>{{ $money($companyGroup['totals']['coverage_discount']) }} FCFA</strong>
                                 @if ($fmtRate($companyGroup['totals']['coverage_discount_rate']) !== null)
                                     — Taux : {{ $fmtRate($companyGroup['totals']['coverage_discount_rate']) }}%
@@ -288,6 +304,7 @@
                                 @endif
                             </td>
                         </tr>
+                        @endif
                     </tfoot>
                 </table>
             </div>
@@ -296,74 +313,44 @@
         @if ($report['totals']['count'] === 0)
             <p class="muted" style="text-align:center; margin:20px 0;">Aucune prestation de services ne correspond à ces choix.</p>
         @endif
+    @endif
 
+    @if ($block['type'] === 'totals')
         <table class="totals">
             <tr>
-                <td>Montant complet</td>
+                <td>{{ $template->label('total_amount') }}</td>
                 <td>{{ $money($totals['total']) }}</td>
             </tr>
             @if ($coverageDiscount > 0)
                 <tr>
-                    <td>Remise prise en charge (ticket modérateur)@if ($coverageDiscountRate !== null) — {{ $coverageDiscountRate }}%@endif</td>
+                    <td>{{ $template->label('total_deposit') }}@if ($coverageDiscountRate !== null) — {{ $coverageDiscountRate }}%@endif</td>
                     <td>- {{ $money($coverageDiscount) }}</td>
                 </tr>
             @endif
             <tr>
-                <td>Part assureur</td>
+                <td>{{ $template->label('total_insurer') }}</td>
                 <td>{{ $money($totals['insurer_part']) }}</td>
             </tr>
             @if ($discountAmount > 0)
                 <tr>
-                    <td>Remise négociée</td>
+                    <td>{{ $template->label('total_negotiated') }}</td>
                     <td>- {{ $money($discountAmount) }}</td>
                 </tr>
             @endif
             @if ($invoice && $invoice->paid_amount > 0)
                 <tr>
-                    <td>Déjà payé</td>
+                    <td>{{ $template->label('total_paid') }}</td>
                     <td>{{ $money($invoice->paid_amount) }}</td>
                 </tr>
             @endif
             <tr class="due">
-                <td>NET À PAYER</td>
+                <td>{{ $template->label('total_due', $isStatementOnly ? 'TOTAL DÉJÀ FACTURÉ' : 'NET À PAYER') }}</td>
                 <td>{{ $money($grandTotal) }} {{ \App\Support\Ui::currency($invoice?->currency ?: 'XAF') }}</td>
             </tr>
         </table>
+    @endif
 
-        {{-- SUIVI DÉTAILLÉ DU TICKET MODÉRATEUR (PART PATIENT) --}}
-        <section class="ticket-summary">
-            <div class="box-title">Situation du ticket modérateur (part patient)</div>
-            <table class="totals">
-                <thead>
-                    <tr>
-                        <th>Prestations de services</th>
-                        <th class="right">Ticket dû</th>
-                        <th class="right">Encaissé</th>
-                        <th class="right">Reste à encaisser</th>
-                        <th class="right">Payé / Partiel / Impayé</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($report['groups'] as $companyGroup)
-                        <tr>
-                            <td>{{ $companyGroup['name'] }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_due']) }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_paid']) }}</td>
-                            <td class="right">{{ $money($companyGroup['totals']['ticket_remaining']) }}</td>
-                            <td class="right">{{ $companyGroup['totals']['ticket_paid_count'] }} / {{ $companyGroup['totals']['ticket_partial_count'] }} / {{ $companyGroup['totals']['ticket_unpaid_count'] }}</td>
-                        </tr>
-                    @endforeach
-                    <tr>
-                        <td>Total général — {{ $totals['count'] }} prestation(s) de services</td>
-                        <td class="right">{{ $money($totals['ticket_due']) }}</td>
-                        <td class="right">{{ $money($totals['ticket_paid']) }}</td>
-                        <td class="right">{{ $money($totals['ticket_remaining']) }}</td>
-                        <td class="right">{{ $totals['ticket_paid_count'] }} / {{ $totals['ticket_partial_count'] }} / {{ $totals['ticket_unpaid_count'] }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
-
+    @if ($block['type'] === 'sfec')
         {{-- CERTIFICATION SFEC --}}
         @if ($invoice?->sfec_certified)
             <section class="sfec">
@@ -386,30 +373,48 @@
         @elseif ($invoice)
             <div class="pending-sfec">Facture en attente de certification SFEC — à certifier avant remise à l'assureur.</div>
         @endif
+    @endif
 
+    @if ($block['type'] === 'footer')
         <footer class="footer">
             <div>
-                <img src="{{ asset('img/iso 9001.jpg') }}" alt="Certifié ISO 9001" class="iso-9001">
+                @if ($template->shows('iso'))<img src="{{ asset('img/iso 9001.jpg') }}" alt="Certifié ISO 9001" class="iso-9001">@endif
+                @if ($template->shows('payment'))
                 <div class="payment">
-                    <strong>Mode de paiement :</strong> Espèces, chèque ou virement bancaire.
+                    <strong>{{ $template->label('payment_title') }}</strong> {{ $template->label('payment_text') }}
                     @if ($company->bank_name) Banque : {{ $company->bank_name }}@if ($company->bank_rib) — RIB : {{ $company->bank_rib }}@endif @endif
                 </div>
+                @endif
                 <div class="muted" style="margin-top:5px;">
-                    Montants des prestations de services avant la remise négociée éventuelle appliquée à la facture et sans tenir compte des règlements.
+                    @if ($template->shows('notice')) {{ $template->label('notice') }} @endif
                     @if ($report['has_collective']) Une prestation collective est reprise en entier : son montant ne peut pas être réparti entre les assurés. @endif
                 </div>
+                @if ($excluded['count'] > 0)
+                    <div class="muted" style="margin-top:3px;">
+                        {{ $excluded['count'] }} prestation(s) de la période déjà facturée(s), non reprise(s) ici : {{ implode(', ', $excluded['numbers']) }}.
+                    </div>
+                @endif
                 @if ($isStatementOnly)
                     <div class="muted" style="margin-top:3px;">
                         Relevé des prestations déjà facturées : les documents certifiables SFEC sont les factures numérotées reprises ci-dessus.
                     </div>
                 @endif
-                @if ($invoice?->notes)
-                    <div style="margin-top:5px;"><strong>Observations :</strong> {{ $invoice->notes }}</div>
+                @if ($invoice?->notes && $template->shows('notes'))
+                    <div style="margin-top:5px;"><strong>{{ $template->label('notes') }}</strong> {{ $invoice->notes }}</div>
                 @endif
-                @if ($printIp)<div class="muted" style="margin-top:4px;">Imprimé depuis l'adresse IP : <strong>{{ $printIp }}</strong></div>@endif
+                @if ($printIp && $template->shows('print_ip'))<div class="muted" style="margin-top:4px;">Imprimé depuis l'adresse IP : <strong>{{ $printIp }}</strong></div>@endif
             </div>
-            <div class="signature">Le service comptabilité<br><br>Signature et cachet</div>
+            @if ($template->shows('signature'))<div class="signature">{{ $template->label('signature_by') }}<br><br>{{ $template->label('signature_text') }}</div>@endif
         </footer>
+    @endif
+
+    @if ($block['type'] === 'ticket')
+    @include('invoices._ticket_summary', ['rows' => $report['groups'], 'total' => $totals])
+    @endif
+
+    @include('invoices._template_block')
+    @endforeach
+
     </main>
     @if (request()->boolean('auto'))
         <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>

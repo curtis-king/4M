@@ -57,7 +57,7 @@ class UiLotFiveTest extends TestCase
             ->assertOk()->assertSee('FACTURE PATIENT')->assertSee('#C8102E', false);
 
         $this->actingAs($user)->get(route('invoices.print', $this->invoice('assureur', ['document_type' => 'periodic', 'is_statement' => true])))
-            ->assertOk()->assertSee('FACTURE ASSUREUR');
+            ->assertOk()->assertSee('FACTURE DE VENTE');
 
         $this->actingAs($user)->get(route('invoices.print', $this->invoice('entreprise', ['document_type' => 'periodic', 'is_statement' => true])))
             ->assertOk()->assertSee('FACTURE ENTREPRISE');
