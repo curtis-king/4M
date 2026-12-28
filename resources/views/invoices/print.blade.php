@@ -46,6 +46,8 @@
         /* Design.md § 7 : filet rouge caducée sous l'en-tête, en-têtes de tableau répétés, lignes non coupées. */
         .brand { box-shadow: 0 1.5pt 0 #C8102E; }
         thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
+        /* La cellule d'un patient couvre toutes ses lignes : le tableau se coupe entre deux lignes, jamais dedans. */
+        tr:has(> td[rowspan]) { break-inside: auto; page-break-inside: auto; } td:not([rowspan]) { break-inside: avoid; page-break-inside: avoid; }
         @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
 </head>
