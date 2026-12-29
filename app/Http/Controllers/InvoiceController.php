@@ -23,6 +23,13 @@ class InvoiceController extends Controller
     {
         $query = Invoice::with(['client', 'agent', 'insuranceContract.insurer']);
 
+        // Lien « Voir les factures créées » après une action groupée.
+        if ($request->filled('ids')) {
+            $ids = collect(explode(',', (string) $request->input('ids')))
+                ->map(fn ($id) => (int) $id)->filter()->take(500)->all();
+            $query->whereKey($ids);
+        }
+
         if ($request->boolean('certified')) {
             $query->where('sfec_certified', true);
         }

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Visit;
 use App\Services\VisitInvoiceService;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class VisitInvoiceController extends Controller
@@ -32,29 +31,33 @@ class VisitInvoiceController extends Controller
 
         $created = 0;
         $skipped = 0;
+        $errors = [];
 
-        try {
-            DB::transaction(function () use ($batch, &$created, &$skipped) {
-                $visits = Visit::with(['client', 'agent', 'agents', 'examLines.service', 'insuranceContract'])
-                    ->where('collective_batch_id', $batch)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
+        // Chaque visite est facturée dans sa propre transaction (verrou dans
+        // VisitInvoiceService) : une visite en erreur n'annule plus tout le lot.
+        $visits = Visit::with(['examLines'])
+            ->where('collective_batch_id', $batch)
+            ->orderBy('id')
+            ->get();
 
-                foreach ($visits as $visit) {
-                    if ($visit->status !== 'realisee' || $visit->isBilled()) {
-                        $skipped++;
+        foreach ($visits as $visit) {
+            if ($visit->status !== 'realisee' || $visit->isBilled()) {
+                $skipped++;
 
-                        continue;
-                    }
+                continue;
+            }
 
-                    $this->service->createFromVisit($visit);
-                    $created++;
-                }
-            });
-        } catch (InvalidArgumentException $e) {
+            try {
+                $this->service->createFromVisit($visit);
+                $created++;
+            } catch (InvalidArgumentException $e) {
+                $errors[] = trim(($visit->assured_name ?: 'Visite #'.$visit->id)).' : '.$e->getMessage();
+            }
+        }
+
+        if ($created === 0 && $errors !== []) {
             return redirect()->route('visits.batch.show', $batch)
-                ->with('error', $e->getMessage());
+                ->with('error', 'Aucune facture générée. '.implode(' ; ', $errors));
         }
 
         if ($created === 0) {
@@ -70,7 +73,13 @@ class VisitInvoiceController extends Controller
             $message .= " — {$skipped} {$skipLabel} (déjà facturée".($skipped > 1 ? 's' : '').' ou non réalisée'.($skipped > 1 ? 's' : '').')';
         }
 
-        return redirect()->route('visits.batch.show', $batch)
+        $redirect = redirect()->route('visits.batch.show', $batch)
             ->with('success', $message.'.');
+
+        if ($errors !== []) {
+            $redirect->with('error', count($errors).' visite(s) non facturée(s) : '.implode(' ; ', $errors));
+        }
+
+        return $redirect;
     }
 }

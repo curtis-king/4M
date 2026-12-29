@@ -30,6 +30,13 @@
 
             <x-flash class="mb-4" />
 
+            @if (request()->filled('ids'))
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary-100 bg-primary-50 px-4 py-3 text-sm text-ink-900">
+                    <span>Affichage limité aux factures créées par l'action groupée.</span>
+                    <a href="{{ route('invoices.index') }}" class="link font-medium">Afficher toutes les factures</a>
+                </div>
+            @endif
+
             @php
                 $canFin = auth()->user()->can('view financial data');
                 $nbCertifiees = \App\Models\Invoice::where('sfec_certified', true)->count();

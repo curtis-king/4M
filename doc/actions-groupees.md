@@ -231,6 +231,6 @@ jour du § 12 bis, compte rendu.
 
 | Lot | État |
 |---|---|
-| A | À faire |
+| A | ✅ Livré le 29/12/2026 sur `develop` : socle (`app/Support/Bulk`, `BulkActionController`, routes `bulk.*`, composant `bulkSelect`, `x-bulk.*`), visites (Facturer + émettre, Marquer réalisée, Annuler, Supprimer, Exporter CSV), lien « Voir les factures créées » (`invoices.index?ids=`), « Facturer le lot » tolérant aux échecs partiels. Tests : `BulkVisitActionsTest` (10). |
 | B | À faire |
 | C | À faire |

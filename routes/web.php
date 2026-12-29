@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
+use App\Http\Controllers\BulkActionController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientFieldsController;
 use App\Http\Controllers\CompanySettingController;
@@ -226,6 +227,13 @@ Route::middleware('auth')->group(function () {
     });
 
     // Prestations de services
+    // Actions groupées des listes (doc/actions-groupees.md) : droits vérifiés par action.
+    Route::prefix('bulk/{list}')->name('bulk.')->where(['list' => '[a-z-]+'])->group(function () {
+        Route::post('/preview', [BulkActionController::class, 'preview'])->name('preview');
+        Route::post('/export', [BulkActionController::class, 'export'])->name('export');
+        Route::post('/', [BulkActionController::class, 'run'])->name('run');
+    });
+
     Route::middleware('permission:view visits')->prefix('visits')->name('visits.')->group(function () {
         Route::get('/', [VisitController::class, 'index'])->name('index');
         Route::get('/calendar', [VisitController::class, 'calendar'])->name('calendar');
