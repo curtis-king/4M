@@ -36,6 +36,7 @@ class BulkActionController extends Controller
         return response()->json($preview + [
             'confirm_label' => $action->confirmLabel($preview['ok'], $bulkList),
             'noun' => $bulkList->noun($preview['ok']),
+            'feminine' => $bulkList->feminine(),
         ]);
     }
 

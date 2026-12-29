@@ -32,6 +32,11 @@ class InvoiceBulkList extends BulkList
         return ['facture', 'factures'];
     }
 
+    public function feminine(): bool
+    {
+        return true;
+    }
+
     public function query(): Builder
     {
         return Invoice::query();

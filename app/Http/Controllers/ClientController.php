@@ -9,6 +9,7 @@ use App\Models\InsuranceContract;
 use App\Models\Insurer;
 use App\Models\Visit;
 use App\Services\FormDraftService;
+use App\Support\Bulk\Lists\ClientBulkList;
 use App\Support\ClientFields;
 use App\Support\SfecRecipient;
 use Illuminate\Http\Request;
@@ -24,32 +25,23 @@ class ClientController extends Controller
     {
         $query = Client::withCount(['agents', 'invoices', 'insuranceContracts']);
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
         $incompleteIds = SfecRecipient::incompleteClientIds();
-
-        if ($request->query('sfec') === 'incomplet') {
-            $query->whereIn('id', $incompleteIds);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%")
-                    ->orWhere('niu', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
+        $bulkList = app(ClientBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $clients = $query->latest()->paginate(15)->appends($request->query());
+
+        $bulk = [
+            'list' => $bulkList->key(),
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $clients->total(),
+        ];
 
         return view('clients.index', [
             'clients' => $clients,
             'incompleteCount' => count($incompleteIds),
+            'bulk' => $bulk,
         ]);
     }
 
@@ -351,23 +343,11 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
-        $documents = [
-            'facture(s)' => $client->invoices()->count(),
-            'prestation(s)' => $client->visits()->count(),
-            'devis' => $client->devis()->count(),
-        ];
-
-        $documents = array_filter($documents);
-
-        if ($documents !== []) {
-            $detail = collect($documents)
-                ->map(fn ($count, $label) => "{$count} {$label}")
-                ->implode(', ');
-
+        if ($reason = $client->deletionBlocker()) {
             return redirect()->route('clients.index')->with(
                 'error',
-                "Impossible de supprimer « {$client->name} » : ce client possède {$detail}. "
-                .'Supprimez d\'abord ses documents ou conservez la fiche.'
+                "Impossible de supprimer « {$client->name} » : cette fiche {$reason}. "
+                .'Conservez la fiche ou retirez d\'abord ces éléments.'
             );
         }
 

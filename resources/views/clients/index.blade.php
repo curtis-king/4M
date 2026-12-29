@@ -21,7 +21,7 @@
                 $nbParticuliers = \App\Models\Client::where('type', 'particulier')->count();
             @endphp
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$clients->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 @if (request('type') === 'assureur')
                     @can('manage insurers')
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-info/20 bg-info-soft px-6 py-3 text-sm">
@@ -74,6 +74,9 @@
                     <table class="min-w-full divide-y divide-ink-100">
                         <thead class="bg-ink-25">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase">Client</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase">Type</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase">Contact</th>
@@ -91,7 +94,10 @@
                                 ];
                             @endphp
                             @forelse ($clients as $client)
-                                <tr class="hover:bg-ink-25 transition">
+                                <tr class="hover:bg-ink-25 transition" @if ($bulk['actions']) :class="isSelected({{ $client->id }}) && '!bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$client->id" :label="$client->name" /></td>
+                                    @endif
                                     <td class="px-6 py-3">
                                         <a href="{{ route('clients.show', $client) }}" class="text-sm font-medium text-ink-900 hover:text-brand-700">{{ $client->name }}</a>
                                         @if (in_array($client->type, ['assureur', 'entreprise']))
@@ -129,7 +135,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-16 text-center">
+                                    <td colspan="{{ (6) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-ink-600">Aucun client trouvé.</p>
                                         @can('create client')
                                         <a href="{{ route('clients.create') }}" class="link mt-3 inline-block">+ Créer un client</a>
@@ -141,10 +147,10 @@
                     </table>
                 </div>
 
-                <div class="px-6 py-3 border-t border-ink-100">
+                <div class="{{ $bulk['actions'] ? 'pb-20' : '' }} px-6 py-3 border-t border-ink-100">
                     {{ $clients->withQueryString()->links() }}
                 </div>
-            </div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>

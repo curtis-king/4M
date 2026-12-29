@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Support\Ui;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -95,7 +96,7 @@ class Devis extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function invoice(): BelongsTo
@@ -191,5 +192,30 @@ class Devis extends Model
     {
         return $query->where('due_date', '<', now())
             ->whereNotIn('status', ['converti', 'refuse']);
+    }
+
+    /** Transitions de statut autorisées (fiche devis et actions groupées). */
+    public const STATUS_TRANSITIONS = [
+        'brouillon' => ['brouillon', 'envoye', 'refuse'],
+        'envoye' => ['envoye', 'accepte', 'refuse', 'brouillon'],
+        'accepte' => ['accepte', 'refuse'],
+        'refuse' => ['refuse', 'brouillon'],
+        'converti' => ['converti'],
+    ];
+
+    /** Raison pour laquelle le statut ne peut pas passer à $to, ou null. */
+    public function statusTransitionBlocker(string $to): ?string
+    {
+        if (! in_array($to, self::STATUS_TRANSITIONS[$this->status] ?? [], true)) {
+            return 'passage de « '.Ui::label($this->status).' » à « '.Ui::label($to).' » non autorisé';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle le devis ne peut pas être supprimé, ou null. */
+    public function deletionBlocker(): ?string
+    {
+        return $this->status === 'brouillon' ? null : 'seuls les devis en brouillon peuvent être supprimés';
     }
 }

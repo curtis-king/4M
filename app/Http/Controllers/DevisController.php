@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Services\FormDraftService;
 use App\Support\Audit;
+use App\Support\Bulk\Lists\DevisBulkList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,29 +22,8 @@ class DevisController extends Controller
     {
         $query = Devis::with(['client', 'agent']);
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('number', 'like', "%{$search}%")
-                  ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
-            });
-        }
-
-        if ($request->filled('date_from')) {
-            $query->where('date', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->where('date', '<=', $request->date_to);
-        }
+        $bulkList = app(DevisBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $devis = $query->latest('date')->paginate(15);
 
@@ -63,9 +43,16 @@ class DevisController extends Controller
             'totalRefuses' => (float) Devis::where('status', 'refuse')->sum('total'),
         ];
 
-        $clients = \App\Models\Client::orderBy('name')->get();
+        $clients = Client::orderBy('name')->get();
 
-        return view('devis.index', compact('devis', 'stats', 'statusCounts', 'clients'));
+        $bulk = [
+            'list' => $bulkList->key(),
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $devis->total(),
+        ];
+
+        return view('devis.index', compact('devis', 'stats', 'statusCounts', 'clients', 'bulk'));
     }
 
     public function create(Request $request)
@@ -230,8 +217,8 @@ class DevisController extends Controller
 
     public function destroy(Devis $devis)
     {
-        if ($devis->status !== 'brouillon') {
-            return redirect()->route('devis.index')->with('error', 'Devis non supprimable.');
+        if ($reason = $devis->deletionBlocker()) {
+            return redirect()->route('devis.index')->with('error', 'Suppression impossible : '.$reason.'.');
         }
 
         $devis->delete();
@@ -245,17 +232,8 @@ class DevisController extends Controller
             'status' => 'required|in:brouillon,envoye,accepte,refuse',
         ]);
 
-        $allowed = match ($devis->status) {
-            'brouillon' => ['brouillon', 'envoye', 'refuse'],
-            'envoye' => ['envoye', 'accepte', 'refuse', 'brouillon'],
-            'accepte' => ['accepte', 'refuse'],
-            'refuse' => ['refuse', 'brouillon'],
-            'converti' => ['converti'],
-            default => [],
-        };
-
-        if (!in_array($request->status, $allowed, true)) {
-            return back()->with('error', 'Transition de statut non autorisée.');
+        if ($reason = $devis->statusTransitionBlocker($request->status)) {
+            return back()->with('error', 'Changement de statut impossible : '.$reason.'.');
         }
 
         $devis->update(['status' => $request->status]);
@@ -281,7 +259,7 @@ class DevisController extends Controller
             return back()->with('error', 'Ce devis a déjà été converti en facture.');
         }
 
-        if (!in_array($devis->status, ['envoye', 'accepte'])) {
+        if (! in_array($devis->status, ['envoye', 'accepte'])) {
             return back()->with('error', 'Seuls les devis envoyés ou acceptés peuvent être convertis en facture.');
         }
 
@@ -363,7 +341,7 @@ class DevisController extends Controller
         };
     }
 
-        protected function servicePayload($services): array
+    protected function servicePayload($services): array
     {
         return $services->map(fn ($s) => [
             'id' => (string) $s->id,
