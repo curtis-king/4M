@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
 use App\Services\FormDraftService;
+use App\Support\Bulk\Lists\VisitBulkList;
 use App\Services\PaymentRecorder;
 use App\Services\VisitInvoiceService;
 use App\Support\Audit;
@@ -37,47 +38,19 @@ class VisitController extends Controller
         ])
             ->withCount('examLines');
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('billing')) {
-            if ($request->billing === 'a_facturer') {
-                $query->where('status', 'realisee')
-                    ->whereDoesntHave('visitInvoice')
-                    ->whereDoesntHave('billingItems');
-            } elseif ($request->billing === 'facturee') {
-                $query->where(function ($q) {
-                    $q->whereHas('visitInvoice')->orWhereHas('billingItems');
-                });
-            }
-        }
-
-        if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = '%'.$request->search.'%';
-            $query->where(function ($q) use ($search) {
-                $q->where('objet', 'like', $search)
-                  ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', $search))
-                  ->orWhereHas('agent', fn ($aq) => $aq->where('name', 'like', $search))
-                  ->orWhereHas('agents', fn ($aq) => $aq->where('name', 'like', $search));
-            });
-        }
-
-        if ($request->filled('date_from')) {
-            $query->where('visit_date', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->where('visit_date', '<=', $request->date_to);
-        }
+        $bulkList = app(VisitBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $visits = $query->latest('visit_date')->paginate(15);
 
-        return view('visits.index', compact('visits'));
+        $bulk = [
+            'list' => 'visits',
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $visits->total(),
+        ];
+
+        return view('visits.index', compact('visits', 'bulk'));
     }
 
     public function create(Request $request)

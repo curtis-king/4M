@@ -5,6 +5,7 @@ import '@fontsource/inter/latin-700.css';
 import 'flatpickr/dist/flatpickr.min.css';
 
 import './form-drafts';
+import bulkSelect from './bulk-select';
 
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
@@ -150,5 +151,7 @@ document.addEventListener('submit', (event) => {
         form.requestSubmit(submitter || undefined);
     });
 }, true);
+
+Alpine.data('bulkSelect', bulkSelect);
 
 Alpine.start();
