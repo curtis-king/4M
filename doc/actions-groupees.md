@@ -232,5 +232,5 @@ jour du § 12 bis, compte rendu.
 | Lot | État |
 |---|---|
 | A | ✅ Livré le 29/12/2026 sur `develop` : socle (`app/Support/Bulk`, `BulkActionController`, routes `bulk.*`, composant `bulkSelect`, `x-bulk.*`), visites (Facturer + émettre, Marquer réalisée, Annuler, Supprimer, Exporter CSV), lien « Voir les factures créées » (`invoices.index?ids=`), « Facturer le lot » tolérant aux échecs partiels. Tests : `BulkVisitActionsTest` (10). |
-| B | À faire |
+| B | ✅ Livré le 29/12/2026 sur `develop` : factures (Marquer envoyée, Certifier SFEC — 20 max, une erreur SFEC n'arrête pas les suivantes, Annuler, Supprimer, Imprimer — 50 max, une page avec saut de page entre documents via `PrintBatch`, Exporter CSV). Règles extraites dans `Invoice::deletionBlocker()`, `statusTransitionBlocker()`, `certificationBlocker()`, utilisées aussi par la fiche facture. Écart assumé : la certification groupée refuse aussi les factures annulées. Tests : `BulkInvoiceActionsTest` (9). |
 | C | À faire |

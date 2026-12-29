@@ -231,6 +231,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('bulk/{list}')->name('bulk.')->where(['list' => '[a-z-]+'])->group(function () {
         Route::post('/preview', [BulkActionController::class, 'preview'])->name('preview');
         Route::post('/export', [BulkActionController::class, 'export'])->name('export');
+        Route::post('/print', [BulkActionController::class, 'print'])->name('print');
         Route::post('/', [BulkActionController::class, 'run'])->name('run');
     });
 

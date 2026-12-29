@@ -119,7 +119,12 @@ export default (cfg) => ({
     async start(action) {
         if (this.count === 0) return;
         if (action.direct) {
-            this.submit(cfg.urls.export, this.payload(action));
+            if (this.count > action.max) {
+                this.dialog = { open: true, loading: false, action, preview: null, options: {},
+                    error: 'Sélection trop grande : ' + action.max + ' éléments au maximum pour « ' + action.label + ' ».' };
+                return;
+            }
+            this.submit(action.url, this.payload(action), action.target);
             return;
         }
         this.dialog = { open: true, loading: true, action, preview: null, error: '', options: {} };
@@ -163,8 +168,9 @@ export default (cfg) => ({
         if (!this.busy) this.dialog.open = false;
     },
 
-    submit(url, data) {
+    submit(url, data, target) {
         const form = document.createElement('form');
+        if (target) form.target = target;
         form.method = 'POST';
         form.action = url;
         form.style.display = 'none';
