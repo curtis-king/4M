@@ -142,7 +142,7 @@ class FinanceController extends Controller
     {
         $bom = "\xEF\xBB\xBF"; // UTF-8 BOM pour Excel/Sage
 
-        return response()->streamDownload(function () use ($csv) {
+        return response()->streamDownload(function () use ($bom, $csv) {
             echo $bom.$csv;
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
