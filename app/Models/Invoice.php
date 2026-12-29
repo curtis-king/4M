@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use App\Services\InvoiceNumberGenerator;
 use App\Support\InvoiceTemplate;
+use App\Support\Ui;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -220,6 +221,68 @@ class Invoice extends Model
         }
 
         return $this->periodicInclusion()->exists();
+    }
+
+    /** Transitions de statut autorisées (fiche facture et actions groupées). */
+    public const STATUS_TRANSITIONS = [
+        'brouillon' => ['brouillon', 'envoyee', 'annulee'],
+        'envoyee' => ['brouillon', 'envoyee', 'payee', 'partiel', 'annulee'],
+        'partiel' => ['envoyee', 'partiel', 'payee', 'annulee'],
+        'payee' => ['payee', 'annulee'],
+        'annulee' => ['annulee', 'brouillon'],
+    ];
+
+    /** Raison pour laquelle la facture ne peut pas être supprimée, ou null. */
+    public function deletionBlocker(): ?string
+    {
+        if ($this->sfec_certified) {
+            return 'certifiée SFEC, elle ne peut pas être supprimée';
+        }
+
+        if (! in_array($this->status, ['brouillon', 'annulee'], true)) {
+            return 'seules les factures en brouillon ou annulées peuvent être supprimées';
+        }
+
+        if ($this->isIncludedInActivePeriodic()) {
+            return 'incluse dans une facture périodique active : annulez d\'abord la facture périodique';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle le statut ne peut pas passer à $to, ou null. */
+    public function statusTransitionBlocker(string $to): ?string
+    {
+        if ($this->sfec_certified && $to !== $this->status) {
+            return 'certifiée SFEC, son statut ne peut plus changer';
+        }
+
+        if (! in_array($to, self::STATUS_TRANSITIONS[$this->status] ?? [], true)) {
+            return 'passage de « '.Ui::label($this->status).' » à « '.Ui::label($to).' » non autorisé';
+        }
+
+        // Une facture périodique annulée a libéré ses visites : la rétablir
+        // après leur refacturation les compterait deux fois.
+        if ($this->status === 'annulee' && $to !== 'annulee'
+            && $this->includedVisitInvoices()->whereHas('periodicInclusion')->exists()) {
+            return 'certaines de ses visites ont été reprises dans une autre facture périodique';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle la facture ne peut pas être certifiée SFEC, ou null. */
+    public function certificationBlocker(): ?string
+    {
+        if ($this->sfec_certified) {
+            return 'déjà certifiée SFEC';
+        }
+
+        if ($this->status === 'brouillon') {
+            return 'en brouillon : envoyez-la avant de la certifier';
+        }
+
+        return null;
     }
 
     public function getDocumentTypeLabelAttribute(): string

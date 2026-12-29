@@ -5,6 +5,7 @@ namespace App\Support\Bulk;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 
 /**
  * Liste qui accepte la sélection multiple : sa requête filtrée (identique à
@@ -44,6 +45,23 @@ abstract class BulkList
         return [];
     }
 
+    /** Permission d'impression groupée, ou null si la liste ne s'imprime pas. */
+    public function printPermission(): ?string
+    {
+        return null;
+    }
+
+    public function printMax(): int
+    {
+        return 50;
+    }
+
+    /** Document HTML complet d'un élément (vue d'impression unitaire). */
+    public function printHtml(Model $model, Request $request): string
+    {
+        throw new \LogicException('Impression non prévue pour la liste '.$this->key());
+    }
+
     public function exportWith(): array
     {
         return [];
@@ -79,8 +97,14 @@ abstract class BulkList
             ->values()
             ->all();
 
+        if ($this->printPermission() && $user->can($this->printPermission())) {
+            $actions[] = ['key' => 'print', 'label' => 'Imprimer', 'tone' => 'secondary', 'direct' => true, 'max' => $this->printMax(), 'options' => [],
+                'url' => route('bulk.print', $this->key()), 'target' => '_blank'];
+        }
+
         if ($this->exportColumns($user) !== []) {
-            $actions[] = ['key' => 'export', 'label' => 'Exporter (CSV)', 'tone' => 'secondary', 'direct' => true, 'max' => 2000, 'options' => []];
+            $actions[] = ['key' => 'export', 'label' => 'Exporter (CSV)', 'tone' => 'secondary', 'direct' => true, 'max' => 2000, 'options' => [],
+                'url' => route('bulk.export', $this->key())];
         }
 
         return $actions;

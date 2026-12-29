@@ -6,9 +6,11 @@ use App\Support\Bulk\BulkAction;
 use App\Support\Bulk\BulkList;
 use App\Support\Bulk\BulkRegistry;
 use App\Support\Bulk\BulkRunner;
+use App\Support\Bulk\PrintBatch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -99,6 +101,30 @@ class BulkActionController extends Controller
 
             fclose($out);
         }, $bulkList->exportFilename(), ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Impression groupée : une page qui enchaîne les documents, chacun rendu
+     * par sa vue d'impression unitaire, séparés par un saut de page.
+     */
+    public function print(Request $request, string $list): Response
+    {
+        $bulkList = $this->list($request, $list);
+        $permission = $bulkList->printPermission();
+        abort_unless($permission, 404);
+        abort_unless($request->user()->can($permission), 403);
+
+        $max = $bulkList->printMax();
+        $ids = $this->runner->resolveIds($bulkList, $this->selection($request), $max);
+        abort_if($ids === [], 422, 'Aucun élément sélectionné.');
+        abort_if(count($ids) > $max, 422, 'Sélection trop grande : '.$max.' documents au maximum par impression.');
+
+        $documents = $bulkList->query()->whereKey($ids)->get()
+            ->sortBy(fn ($model) => array_search($model->getKey(), $ids, true))
+            ->map(fn ($model) => $bulkList->printHtml($model, $request))
+            ->all();
+
+        return response(PrintBatch::combine($documents, (bool) $request->boolean('auto', true)));
     }
 
     private function list(Request $request, string $key): BulkList

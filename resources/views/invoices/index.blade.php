@@ -110,7 +110,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$invoices->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <nav aria-label="Catégories de factures" class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-6 pt-6 pb-4">
                     @foreach ($tabs as [$label, $params, $count])
                         @php $active = $currentTab == $params; @endphp
@@ -166,6 +166,9 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
@@ -180,7 +183,10 @@
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @forelse ($invoices as $invoice)
-                                <tr class="hover:bg-gray-50/60 transition">
+                                <tr class="hover:bg-gray-50/60 transition" @if ($bulk['actions']) :class="isSelected({{ $invoice->id }}) && 'bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$invoice->id" :label="'la facture '.$invoice->number" /></td>
+                                    @endif
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-600 hover:text-primary-700 font-medium text-sm">
                                             {{ $invoice->number }}
@@ -261,7 +267,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canFin ? 8 : 5 }}" class="px-6 py-16 text-center">
+                                    <td colspan="{{ ($canFin ? 8 : 5) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucune facture trouvée.</p>
                                         @can('create invoice')
                                         <a href="{{ route('invoices.create') }}" class="inline-block mt-3 text-sm text-primary-600 hover:text-primary-800 font-medium">+ Créer une facture</a>
@@ -273,10 +279,10 @@
                     </table>
                 </div>
 
-                <div class="px-6 py-4 border-t border-gray-100">
+                <div class="px-6 py-4 border-t border-gray-100 {{ $bulk['actions'] ? 'pb-20' : '' }}">
                     {{ $invoices->withQueryString()->links() }}
                 </div>
-            </div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>
