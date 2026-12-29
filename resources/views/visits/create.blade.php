@@ -111,7 +111,10 @@
                             @enderror
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Patient(s) — employés de la société</label>
+                            <label class="block text-sm font-medium text-gray-700">Patient — employé de la société</label>
+                            @error('agent_ids')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                             <div x-show="agents.length" class="mt-1 space-y-2">
                                 <div class="relative">
                                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
@@ -124,19 +127,23 @@
                                 <div x-show="filteredAgents.length" class="flex flex-wrap gap-2">
                                     <template x-for="a in filteredAgents" :key="a.id">
                                         <label class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 transition"
-                                            :class="selectedAgentIds.includes(String(a.id)) ? 'border-blue-300 bg-blue-50 text-blue-700' : 'text-gray-700'">
-                                            <input type="checkbox" name="agent_ids[]" :value="String(a.id)" x-model="selectedAgentIds"
-                                                class="rounded border-gray-300 text-blue-600 focus:ring-primary-500">
+                                            :class="selectedAgentIds.includes(String(a.id)) ? 'border-primary-300 bg-primary-50 text-primary-700' : 'text-gray-700'">
+                                            <input type="radio" name="agent_ids[]" :value="String(a.id)"
+                                                :checked="selectedAgentIds.includes(String(a.id))"
+                                                @change="selectedAgentIds = [String(a.id)]"
+                                                class="border-gray-300 text-primary-600 focus:ring-primary-500">
                                             <span x-text="a.name + (a.matricule ? ' (' + a.matricule + ')' : '')"></span>
                                         </label>
                                     </template>
-                                    <span x-show="selectedAgentIds.length > 1"
-                                        class="inline-flex items-center text-xs text-gray-400">
-                                        <strong class="mr-1" x-text="selectedAgentIds.length"></strong> employé(s) sélectionné(s)
-                                    </span>
+                                    <button type="button" x-show="selectedAgentIds.length" @click="selectedAgentIds = []"
+                                        class="inline-flex items-center text-xs text-ink-600 underline hover:text-ink-900">Aucun employé</button>
                                 </div>
                                 <p x-show="!filteredAgents.length && agentSearch" class="text-xs text-gray-400">
                                     Aucun employé ne correspond à la recherche.
+                                </p>
+                                <p class="text-xs text-ink-600">
+                                    Une visite = un patient.
+                                    <a :href="'{{ route('visits.grouped.create') }}?client_id=' + encodeURIComponent(clientId)" class="link font-medium">Plusieurs employés ? Passer en visite de groupe</a>
                                 </p>
                             </div>
                             <p x-show="!agents.length" class="mt-1 text-xs text-gray-400">
@@ -449,7 +456,8 @@
                             this.agents = [];
                         }
                         this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
-                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id));
+                        // Une visite = un patient : un ancien brouillon à plusieurs employés n'en garde qu'un.
+                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id)).slice(0, 1);
                     },
                 }),
 

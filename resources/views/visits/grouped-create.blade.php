@@ -11,7 +11,7 @@
 
     @php
         $defaultDate = old('default_date', now()->format('Y-m-d'));
-        $selectedClient = $clients->firstWhere('id', old('client_id'));
+        $selectedClient = $clients->firstWhere('id', old('client_id', request('client_id')));
         $clientOptions = $clients->map(fn ($c) => [
             'id' => (string) $c->id,
             'name' => $c->name,
@@ -520,7 +520,7 @@
             const rawEntries = @json($initialEntries);
             const initialRawEntries = Array.isArray(rawEntries) ? rawEntries : Object.values(rawEntries || {});
             const defaultDate = @json($defaultDate);
-            const initialClientId = @json((string) old('client_id', ''));
+            const initialClientId = @json((string) old('client_id', request('client_id', '')));
             const initialContractId = @json((string) old('insurance_contract_id', ''));
             const initialClientSearch = @json($selectedClient?->name ?? '');
             const clientOptions = @json($clientOptions);
