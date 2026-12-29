@@ -552,10 +552,14 @@ class VisitController extends Controller
             'notes' => 'nullable|string',
             'patient_paid' => 'nullable|numeric|min:0',
             'discount_value' => 'nullable|numeric|min:0|max:100',
-            'agent_ids' => 'nullable|array',
+            // Une visite = un patient (doc/prestations-par-assure.md) : plusieurs
+            // employés passent par la visite de groupe, une visite chacun.
+            'agent_ids' => 'nullable|array|max:1',
             'agent_ids.*' => 'integer|exists:agents,id',
             'exam_items' => 'nullable|array',
-        ], $this->examItemRules('exam_items')));
+        ], $this->examItemRules('exam_items')), [
+            'agent_ids.max' => 'Une visite individuelle concerne un seul patient. Pour plusieurs employés, utilisez « Visite de groupe » : une visite par employé.',
+        ]);
     }
 
     protected function examItemRules(string $prefix): array
