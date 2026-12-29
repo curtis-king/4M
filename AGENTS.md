@@ -42,7 +42,7 @@ d'abord sur le sandbox**, jamais directement en production.
 |---|---|---|
 | URL | https://sandbox.labo4m.com | https://labo4m.com |
 | Branche | `develop` | `main` |
-| Dépôt serveur | `~/repositories/4M-sandbox` | `~/repositories/4M` |
+| Dépôt serveur | `~/repositories/4M-develop` | `~/repositories/4M` |
 | Dossier web | `~/sandbox.labo4m.com` | `~/public_html` |
 
 1. Travailler sur une branche `feature/...` créée depuis `develop`, puis la
@@ -58,12 +58,15 @@ Points techniques (accès SSH, procédure détaillée : `doc/guide-deploiement.m
 d'identifiant ni de mot de passe) :
 
 - Le serveur ne joint pas GitHub : pousser depuis le poste local vers le dépôt
-  du serveur (`git push ssh://…/repositories/4M-sandbox develop:refs/remotes/origin/develop`),
+  du serveur (`git push ssh://…/repositories/4M-develop develop:refs/remotes/origin/develop`),
   puis sur le serveur `git merge --ff-only origin/develop`.
 - Sur le serveur : `composer install --no-dev --optimize-autoloader`,
   `php artisan migrate --force`, copier `public/build` dans le dossier web,
   `optimize:clear`, `config:cache`, `view:cache`. **Jamais `route:cache`**
   (routes en closure) ni `migrate:fresh` / `db:seed`.
+- Vérifier le dépôt réellement servi avant de déployer :
+  `grep repositories ~/sandbox.labo4m.com/index.php` (depuis le 25/12/2026,
+  `4M-develop` ; l'ancien `4M-sandbox` n'est plus servi).
 - `php` en SSH doit être PHP 8.3 (`~/bin/php` → ea-php83).
 - `public/build` est ignoré par `.gitignore` mais versionné : `git add -f public/build`
   après `npm run build`, sur `develop` comme sur `main`.
