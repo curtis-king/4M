@@ -227,10 +227,23 @@ du client.
 Chaque lot : tests, commit, fusion dans `develop`, déploiement sandbox, mise à
 jour du § 12 bis, compte rendu.
 
+### 12.1 Écarts constatés pendant le lot C (29/12/2026)
+
+- **Examens** : `visit_exams.service_id` est en `cascadeOnDelete` ; supprimer un
+  examen utilisé effaçait les lignes des visites. La suppression (unitaire et
+  groupée) est désormais refusée si l'examen apparaît dans une visite, une
+  facture ou un devis ; message « désactivez-le plutôt ».
+- **Réactifs** : aucune table ne les référence ; la garde d'utilisation prévue
+  au § 2.3 est sans objet, la suppression reste libre.
+- **Assureurs** : `insurance_contracts.insurer_id` est en `cascadeOnDelete` ;
+  supprimer un assureur effaçait la prise en charge de ses assurés. Une fiche
+  qui porte des prises en charge est désormais conservée (unitaire et groupé).
+- Accord des comptes rendus selon la liste (« traités » / « traitées »).
+
 ## 12 bis. Avancement
 
 | Lot | État |
 |---|---|
 | A | ✅ Livré le 29/12/2026 sur `develop` : socle (`app/Support/Bulk`, `BulkActionController`, routes `bulk.*`, composant `bulkSelect`, `x-bulk.*`), visites (Facturer + émettre, Marquer réalisée, Annuler, Supprimer, Exporter CSV), lien « Voir les factures créées » (`invoices.index?ids=`), « Facturer le lot » tolérant aux échecs partiels. Tests : `BulkVisitActionsTest` (10). |
 | B | ✅ Livré le 29/12/2026 sur `develop` : factures (Marquer envoyée, Certifier SFEC — 20 max, une erreur SFEC n'arrête pas les suivantes, Annuler, Supprimer, Imprimer — 50 max, une page avec saut de page entre documents via `PrintBatch`, Exporter CSV). Règles extraites dans `Invoice::deletionBlocker()`, `statusTransitionBlocker()`, `certificationBlocker()`, utilisées aussi par la fiche facture. Écart assumé : la certification groupée refuse aussi les factures annulées. Tests : `BulkInvoiceActionsTest` (9). |
-| C | À faire |
+| C | ✅ Livré le 29/12/2026 sur `develop` : devis (Marquer envoyé, Marquer refusé, Supprimer, Imprimer, Exporter), clients (Supprimer, Exporter), catalogue (Activer, Désactiver, Supprimer — 1 000 max, case « tout cocher » par famille, Exporter), réactifs (Supprimer, Exporter). Règles dans `Devis::statusTransitionBlocker()` / `deletionBlocker()`, `Client::deletionBlocker()`, `Service::deletionBlocker()`, utilisées aussi par les suppressions unitaires. Tests : `BulkCatalogueActionsTest` (7). |

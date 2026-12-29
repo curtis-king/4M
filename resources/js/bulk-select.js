@@ -93,6 +93,27 @@ export default (cfg) => ({
         }
     },
 
+    groupAll(ids) {
+        ids = ids.map(String);
+        return ids.length > 0 && ids.every((id) => this.isSelected(id));
+    },
+
+    groupSome(ids) {
+        ids = ids.map(String);
+        return !this.groupAll(ids) && ids.some((id) => this.isSelected(id));
+    },
+
+    toggleGroup(ids) {
+        ids = ids.map(String);
+        if (this.allFilter) {
+            this.allFilter = false;
+            this.selected = [...this.pageIds];
+        }
+        this.selected = this.groupAll(ids)
+            ? this.selected.filter((id) => !ids.includes(id))
+            : [...new Set([...this.selected, ...ids])];
+    },
+
     selectFilter() {
         this.allFilter = true;
     },
@@ -158,9 +179,10 @@ export default (cfg) => ({
     summary() {
         const p = this.dialog.preview;
         if (!p) return '';
-        let text = p.ok + ' ' + p.noun + ' ' + (p.ok > 1 ? 'seront traitées' : 'sera traitée');
+        const agree = (n, base) => base + (p.feminine ? 'e' : '') + (n > 1 ? 's' : '');
+        let text = p.ok + ' ' + p.noun + ' ' + (p.ok > 1 ? 'seront ' : 'sera ') + agree(p.ok, 'traité');
         const n = p.ignored.length;
-        if (n) text += ', ' + n + ' ' + (n > 1 ? 'seront ignorées' : 'sera ignorée') + ' :';
+        if (n) text += ', ' + n + ' ' + (n > 1 ? 'seront ' : 'sera ') + agree(n, 'ignoré') + ' :';
         return text + (n ? '' : '.');
     },
 

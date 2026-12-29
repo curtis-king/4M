@@ -72,6 +72,12 @@ abstract class BulkList
         return $this->key().'-'.now()->format('Ymd-His').'.csv';
     }
 
+    /** Accord des comptes rendus (« traitées » ou « traités »). */
+    public function feminine(): bool
+    {
+        return false;
+    }
+
     public function noun(int $count): string
     {
         return $count > 1 ? $this->nouns()[1] : $this->nouns()[0];

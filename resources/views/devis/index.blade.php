@@ -90,7 +90,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$devis->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <nav aria-label="Statuts des devis" class="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pt-6 pb-4">
                     <a href="{{ route('devis.index', request()->only(['search', 'client_id', 'date_from', 'date_to'])) }}"
                         @if (!request('status')) aria-current="page" @endif
@@ -138,6 +138,9 @@
                     <table class="min-w-full divide-y divide-ink-100">
                         <thead class="bg-ink-25">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">N° Devis</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Client</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Date</th>
@@ -151,7 +154,10 @@
                         </thead>
                         <tbody class="divide-y divide-ink-100">
                             @forelse ($devis as $item)
-                                <tr class="hover:bg-ink-25 transition">
+                                <tr class="hover:bg-ink-25 transition" @if ($bulk['actions']) :class="isSelected({{ $item->id }}) && '!bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$item->id" :label="'le devis '.$item->number" /></td>
+                                    @endif
                                     <td class="px-6 py-3 whitespace-nowrap">
                                         <a href="{{ route('devis.show', $item) }}" class="link text-sm">
                                             {{ $item->number }}
@@ -225,7 +231,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canFin ? 7 : 6 }}" class="px-6 py-16 text-center">
+                                    <td colspan="{{ ($canFin ? 7 : 6) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-ink-600">Aucun devis trouvé.</p>
                                         @can('create devis')
                                         <a href="{{ route('devis.create') }}" class="link mt-3 inline-block">+ Créer un devis</a>
@@ -237,10 +243,10 @@
                     </table>
                 </div>
 
-                <div class="px-6 py-4 border-t border-ink-100">
+                <div class="{{ $bulk['actions'] ? 'pb-20' : '' }} px-6 py-4 border-t border-ink-100">
                     {{ $devis->withQueryString()->links() }}
                 </div>
-            </div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>

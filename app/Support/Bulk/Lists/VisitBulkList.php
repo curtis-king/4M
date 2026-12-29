@@ -30,6 +30,11 @@ class VisitBulkList extends BulkList
         return ['visite', 'visites'];
     }
 
+    public function feminine(): bool
+    {
+        return true;
+    }
+
     public function query(): Builder
     {
         return Visit::query();

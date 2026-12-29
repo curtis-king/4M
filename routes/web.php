@@ -226,7 +226,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/caisse', [PaymentController::class, 'daily'])->name('daily');
     });
 
-    // Prestations de services
     // Actions groupées des listes (doc/actions-groupees.md) : droits vérifiés par action.
     Route::prefix('bulk/{list}')->name('bulk.')->where(['list' => '[a-z-]+'])->group(function () {
         Route::post('/preview', [BulkActionController::class, 'preview'])->name('preview');
@@ -235,6 +234,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [BulkActionController::class, 'run'])->name('run');
     });
 
+    // Prestations de services
     Route::middleware('permission:view visits')->prefix('visits')->name('visits.')->group(function () {
         Route::get('/', [VisitController::class, 'index'])->name('index');
         Route::get('/calendar', [VisitController::class, 'calendar'])->name('calendar');
