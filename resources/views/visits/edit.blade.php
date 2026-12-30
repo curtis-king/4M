@@ -30,7 +30,7 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-card rounded-2xl overflow-hidden">
-                <form method="POST" action="{{ route('visits.update', $visit) }}" x-data="visitForm()" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="p-6 space-y-6">
+                <form method="POST" action="{{ route('visits.update', $visit) }}" x-data="visitForm()" @quick-agent-created.window="onAgentCreated($event.detail)" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="p-6 space-y-6">
                     @csrf @method('PUT')
                     <x-form-draft-banner />
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -74,47 +74,10 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Patient — employé de la société</label>
-                            @error('agent_ids')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                            <div x-show="agents.length" class="mt-1 space-y-2">
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                    </div>
-                                    <input type="text" x-model="agentSearch"
-                                        placeholder="Rechercher un employé (nom ou matricule)..."
-                                        class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
-                                </div>
-                                <div x-show="filteredAgents.length" class="flex flex-wrap gap-2">
-                                    <template x-for="a in filteredAgents" :key="a.id">
-                                        <label class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 transition"
-                                            :class="selectedAgentIds.includes(String(a.id)) ? 'border-primary-300 bg-primary-50 text-primary-700' : 'text-gray-700'">
-                                            <input type="radio" name="agent_ids[]" :value="String(a.id)"
-                                                :checked="selectedAgentIds.includes(String(a.id))"
-                                                @change="selectedAgentIds = [String(a.id)]"
-                                                class="border-gray-300 text-primary-600 focus:ring-primary-500">
-                                            <span x-text="a.name + (a.matricule ? ' (' + a.matricule + ')' : '')"></span>
-                                        </label>
-                                    </template>
-                                    <button type="button" x-show="selectedAgentIds.length" @click="selectedAgentIds = []"
-                                        class="inline-flex items-center text-xs text-ink-600 underline hover:text-ink-900">Aucun employé</button>
-                                </div>
-                                <p x-show="!filteredAgents.length && agentSearch" class="text-xs text-gray-400">
-                                    Aucun employé ne correspond à la recherche.
-                                </p>
-                            </div>
-                            <p x-show="!agents.length" class="mt-1 text-xs text-gray-400">
-                                Aucun employé pour ce client — sélectionnez une société qui en possède.
-                            </p>
-                        </div>
-                        <div>
-                            <label for="beneficiary_name" class="block text-sm font-medium text-gray-700">Patient hors liste</label>
-                            <input type="text" name="beneficiary_name" id="beneficiary_name" value="{{ old('beneficiary_name', $visit->beneficiary_name) }}"
-                                placeholder="Nom si absent du référentiel..."
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                            <p class="mt-1 text-xs text-gray-400">Facultatif — à renseigner uniquement si la personne n'existe pas dans la liste.</p>
+                            @include('visits._agent-picker')
+                            @if ($visit->beneficiary_name)
+                                <p class="mt-1 text-xs text-ink-600">Patient enregistré hors liste : <span class="font-medium text-ink-900">{{ $visit->beneficiary_name }}</span></p>
+                            @endif
                         </div>
                         <div>
                             <label for="objet" class="block text-sm font-medium text-gray-700">Objet de la visite</label>
@@ -264,11 +227,14 @@
             </div>
         </div>
     </div>
+    <x-quick-agent-modal />
 
     <script>
         function visitForm() {
             return {
+                ...window.visitAgentPicker(),
                 clientId: '{{ old('client_id', $visit->client_id) }}',
+                clientType: @json($selectedClient?->type ?? ''),
                 clientSearch: @json($selectedClient?->name ?? ''),
                 selectedContractId: '{{ old('insurance_contract_id', $visit->insurance_contract_id) }}',
                 selectedAgentIds: @json($editAgentIds),
@@ -277,7 +243,6 @@
                     ? [$visit->insuranceContract->load('insurer')]
                     : []).map(c => ({ id: c.id, insurer: c.insurer ? c.insurer.name : 'Assureur', coverage_rate: c.coverage_rate, is_active: c.is_active })),
                 agents: @json($agents),
-                agentSearch: '',
                 rows: @json(old('exam_items', $editRows)),
                 globalDiscount: @json((float) old('discount_value', $visit->discount_value)),
                 isAlimentaire: @json(old('produit_alimentaire') || old('numero_lot') || old('origine_produit') || old('date_prelevement') || old('type_controle') || old('statut_resultat') || $visit->is_controle_alimentaire),
@@ -303,7 +268,7 @@
                             rows: f.clone(this.rows || []),
                             globalDiscount: f.num(this.globalDiscount, 0),
                             isAlimentaire: !!this.isAlimentaire,
-                            fields: f.readAll(this.$el, ['beneficiary_name', 'objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']),
+                            fields: f.readAll(this.$el, ['objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']),
                         };
                     },
                     async apply(payload) {
@@ -318,7 +283,7 @@
                         this.globalDiscount = f.num(payload.globalDiscount, 0);
                         this.isAlimentaire = !!payload.isAlimentaire;
                         this.agentSearch = '';
-                        f.writeAll(this.$el, payload.fields || {}, ['beneficiary_name', 'objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']);
+                        f.writeAll(this.$el, payload.fields || {}, ['objet', 'visit_date', 'status', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes']);
                         if (this.clientId) {
                             try { await this.loadClientData(); } catch (e) {}
                         } else {
@@ -328,6 +293,7 @@
                         this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
                         // Une visite = un patient : un ancien brouillon à plusieurs employés n'en garde qu'un.
                         this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id)).slice(0, 1);
+                        this.syncAgentLabel();
                     },
                 }),
 
@@ -340,14 +306,6 @@
                     if (!q) return this.clients;
                     return this.clients.filter(c =>
                         c.name.toLowerCase().includes(q) || (c.display_type || '').toLowerCase().includes(q)
-                    );
-                },
-
-                get filteredAgents() {
-                    const q = (this.agentSearch || '').toLowerCase().trim();
-                    if (!q) return this.agents;
-                    return this.agents.filter(a =>
-                        (a.name || '').toLowerCase().includes(q) || (a.matricule || '').toLowerCase().includes(q)
                     );
                 },
 
@@ -454,6 +412,8 @@
                     this.contracts = [];
                     this.agents = [];
                     this.agentSearch = '';
+                    this.agentOpen = false;
+                    this.clientType = '';
                     this.selectedAgentIds = [];
                     if (!this.clientId) {
                         this.coverageRate = 0;
@@ -463,6 +423,7 @@
                     return fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
                         if (String(this.clientId) !== requestedId) return;
                         this.agents = d.client.agents || [];
+                        this.clientType = d.client.type || '';
                         const activeContracts = (d.client.insurance_contracts || []).filter(c => c.is_active);
                         this.contracts = activeContracts.map(c => ({
                             id: c.id,
@@ -479,6 +440,8 @@
 
                 init() {
                     this.initServicePicker();
+                    this.selectedAgentIds = (this.selectedAgentIds || []).map(String).slice(0, 1);
+                    this.syncAgentLabel();
                     this.rows = (this.rows || []).map(r => ({
                         service_search: '', designation_mode: 'service', description: '', ...r,
                     }));

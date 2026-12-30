@@ -91,6 +91,6 @@ jour du § 6 bis, compte rendu.
 | Lot | État |
 |---|---|
 | 1 | ✅ Livré le 30/12/2026 : fuseau `Africa/Brazzaville` par défaut, graphique en barres par jour (≤ 62 j) ou par mois, patients / assurances empilés, répartition par payeur ; `PaymentsChartAndTimezoneTest` (4 tests). |
-| 2 | À faire |
+| 2 | ✅ Livré le 30/12/2026 : champ unique de recherche d'employé (20 suggestions, nom affiché dans le champ, croix pour retirer), « + Employé » (route `visits.agents.store`, droits `edit client` + `create visit` ou `edit visit`), retrait de « Patient hors liste » (nom existant affiché en lecture seule et conservé), examen choisi affiché dans le champ ; l'employé choisi n'est plus perdu après une erreur de validation ; `VisitAgentPickerTest` (5 tests). |
 | 3 | À faire |
 | 4 | À faire |

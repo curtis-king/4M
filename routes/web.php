@@ -249,6 +249,11 @@ Route::middleware('auth')->group(function () {
                 ->middleware('permission:edit client');
         });
 
+        // Employé créé depuis une visite individuelle (création ou modification).
+        Route::post('/agents', [VisitController::class, 'groupedStoreAgent'])
+            ->name('agents.store')
+            ->middleware(['permission:edit client', 'permission:create visit|edit visit']);
+
         Route::get('/batch/{batch}', [VisitController::class, 'batchShow'])->name('batch.show');
         Route::post('/batch/{batch}/invoice', [VisitInvoiceController::class, 'storeBatch'])
             ->name('batch.invoice')
