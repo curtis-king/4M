@@ -254,7 +254,7 @@
                             </div>
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Visites</dt>
-                                <dd class="text-gray-900">{{ $invoice->items->count() }} line(s)</dd>
+                                <dd class="text-gray-900">{{ $invoice->items->count() }} {{ $invoice->items->count() > 1 ? 'lignes' : 'ligne' }}</dd>
                             </div>
                             @endif
                             <div class="flex justify-between">
