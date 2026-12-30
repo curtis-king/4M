@@ -179,7 +179,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'visit.agents', 'visit.agent', 'visit.client', 'periodicInclusion.periodicInvoice.client']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'visit.agents', 'visit.agent', 'visit.client', 'periodicInclusion.periodicInvoice.client', 'creditedInvoice', 'creditNote']);
         $payments = $invoice->payments()->latest('payment_date')->get();
 
         return view('invoices.show', compact('invoice', 'payments'));
@@ -187,6 +187,10 @@ class InvoiceController extends Controller
 
     public function edit(Invoice $invoice)
     {
+        if ($invoice->isCreditNote()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Un avoir ne se modifie pas : supprimez le brouillon et créez-en un nouveau.');
+        }
+
         if ($invoice->status !== 'brouillon') {
             return redirect()->route('invoices.show', $invoice)->with('error', 'Seules les factures en brouillon peuvent être modifiées.');
         }
@@ -212,6 +216,10 @@ class InvoiceController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
+        if ($invoice->isCreditNote()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Un avoir ne se modifie pas : supprimez le brouillon et créez-en un nouveau.');
+        }
+
         if ($invoice->status !== 'brouillon') {
             return redirect()->route('invoices.show', $invoice)->with('error', 'Seules les factures en brouillon peuvent être modifiées.');
         }
@@ -343,7 +351,7 @@ class InvoiceController extends Controller
 
     public function print(Request $request, Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'creditedInvoice']);
         $company = CompanySetting::instance();
 
         return view('invoices.print', [

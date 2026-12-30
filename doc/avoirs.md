@@ -1,6 +1,6 @@
 # Avoirs (notes de crédit) certifiés SFEC
 
-**Statut** : décisions Q1, Q3 et Q6 prises le 30/12/2026 ; Q2, Q4, Q5 et Q7 retenues par défaut (à confirmer) ; implémentation après les corrections du 30/12.
+**Statut** : décisions Q1, Q3 et Q6 prises le 30/12/2026 ; Q2, Q4, Q5 et Q7 retenues par défaut et validées (« Vas y », 30/12/2026) ; implémentation en cours (lot A livré).
 **Branche prévue** : `feature/avoirs` depuis `develop`, déploiement sandbox uniquement.
 
 ## 1. Contexte et objectif
@@ -142,6 +142,6 @@ le SFEC de test du sandbox.
 
 | Lot | État |
 |---|---|
-| A | À faire |
+| A | ✅ Livré le 30/12/2026 : migration (`credited_invoice_id` unique, motif, précision, règlement ; série `credit_note_sequences` ; permission `create credit note` pour administrateur et comptable), `CreditNoteService` (avoir total ou partiel, lignes reprises au prorata, totaux selon la formule SFEC), écran « Nouvel avoir », entrée « Créer un avoir » du menu Actions, fiche (bandeaux origine / avoir, sans paiement), impression « AVOIR » avec référence à la facture annulée, onglet « Avoirs ». L'avoir est créé en brouillon (supprimable) ; il ne consomme ni bon ni PEC, ne reçoit pas de paiement, ne se modifie pas et ne compte pas comme facturation d'une visite. `CreditNoteTest` (10 tests). |
 | B | À faire |
 | C | À faire |

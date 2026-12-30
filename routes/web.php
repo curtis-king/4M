@@ -5,6 +5,7 @@ use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
 use App\Http\Controllers\BulkActionController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\ClientFieldsController;
 use App\Http\Controllers\CompanySettingController;
 use App\Http\Controllers\DashboardController;
@@ -186,6 +187,12 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permission:print invoice')->group(function () {
             Route::get('/{invoice}/print', [InvoiceController::class, 'print'])->name('print');
             Route::post('/{invoice}/certify', [InvoiceController::class, 'certify'])->name('certify');
+        });
+
+        // Avoirs sur facture certifiée SFEC (doc/avoirs.md).
+        Route::middleware('permission:create credit note')->group(function () {
+            Route::get('/{invoice}/avoir/create', [CreditNoteController::class, 'create'])->name('credit-note.create');
+            Route::post('/{invoice}/avoir', [CreditNoteController::class, 'store'])->name('credit-note.store');
         });
     });
 

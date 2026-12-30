@@ -11,10 +11,10 @@
     $isCancelled = $invoice->status === 'annulee';
 
     $canPrint = ! $isCancelled && $user->can('print invoice');
-    $canEdit = $invoice->status === 'brouillon' && ! $invoice->is_statement && $user->can('edit invoice');
+    $canEdit = $invoice->status === 'brouillon' && ! $invoice->is_statement && ! $invoice->isCreditNote() && $user->can('edit invoice');
     $canSend = $user->can('edit invoice') && $invoice->status === 'brouillon' && ! $invoice->statusTransitionBlocker('envoyee');
     $canBackToDraft = $user->can('edit invoice') && $invoice->status === 'envoyee' && ! $invoice->statusTransitionBlocker('brouillon');
-    $canPay = $user->can('manage payments') && $user->can('view financial data')
+    $canPay = $user->can('manage payments') && $user->can('view financial data') && ! $invoice->isCreditNote()
         && ! in_array($invoice->status, ['brouillon', 'annulee'], true) && $invoice->amountDue > 0;
     $canCertify = $user->can('print invoice') && ! $isCancelled
         && ! $invoice->certificationBlocker()
@@ -22,6 +22,7 @@
         && ! \App\Support\SfecRecipient::invoiceIssues($invoice);
     $canCancel = $user->can('edit invoice') && ! $isCancelled && ! $invoice->statusTransitionBlocker('annulee');
     $canDelete = $user->can('delete invoice') && ! $invoice->deletionBlocker();
+    $canCreditNote = $user->can('create credit note') && ! $invoice->creditNoteBlocker();
 
     $hasDanger = $canCancel || $canDelete;
     $itemClass = 'block w-full px-4 py-2 text-left text-sm text-ink-700 hover:bg-ink-25';
@@ -75,7 +76,9 @@
                 </button>
             </form>
         @endif
-        {{-- Point d'entrée des avoirs (doc/avoirs.md) : ajouté avec le lot A des avoirs. --}}
+        @if ($canCreditNote)
+            <a href="{{ route('invoices.credit-note.create', $invoice) }}" role="menuitem" class="{{ $itemClass }}">Créer un avoir</a>
+        @endif
 
         @if ($hasDanger)
             <div class="my-1 border-t border-ink-100"></div>

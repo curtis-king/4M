@@ -3,16 +3,20 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-900 leading-tight">
-                @if ($invoice->isPeriodic())
+                @if ($invoice->isCreditNote())
+                    Avoir {{ $invoice->number }}
+                @elseif ($invoice->isPeriodic())
                     Facture périodique {{ $invoice->number }}
                 @elseif ($invoice->is_controle_alimentaire)
                     Facture Contrôle Alimentaire {{ $invoice->number }}
                 @else
                     Facture {{ $invoice->number }}
                 @endif
+                @unless ($invoice->isCreditNote())
                 <span class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $invoice->payment_status_badge }}">
                     {{ $invoice->payment_status_label }}
                 </span>
+                @endunless
                 @if ($invoice->sfec_certified)
                     <span class="ml-2 text-sm text-green-600 font-normal">✓ Certifiée SFEC</span>
                 @endif
@@ -44,8 +48,38 @@
             @endif
             <x-flash />
 
+            {{-- Avoirs (doc/avoirs.md) --}}
+            @if ($invoice->isCreditNote() && $invoice->creditedInvoice)
+                <div class="rounded-2xl border border-info/20 bg-info-soft px-5 py-4 text-sm text-ink-900" role="status">
+                    <strong>Avoir</strong> sur la facture
+                    <a href="{{ route('invoices.show', $invoice->creditedInvoice) }}" class="link font-medium">{{ $invoice->creditedInvoice->number }}</a>
+                    @if ($invoice->creditedInvoice->sfec_certification_number)
+                        (SFEC {{ \Illuminate\Support\Str::limit($invoice->creditedInvoice->sfec_certification_number, 20) }})
+                    @endif
+                    · Motif : {{ $invoice->credit_reason_label }}@if ($invoice->credit_reason_detail) — {{ $invoice->credit_reason_detail }}@endif
+                    @if ($invoice->credit_settlement)
+                        · {{ $invoice->credit_settlement === 'refund' ? 'Montant remboursé au client' : 'Montant gardé en crédit pour le client' }}
+                    @endif
+                    @if (! $invoice->sfec_certified)
+                        <p class="mt-1 text-ink-600">Brouillon : relisez l'avoir, supprimez-le s'il est faux, puis certifiez-le. SFEC n'accepte qu'un avoir par facture.</p>
+                    @endif
+                </div>
+            @elseif ($invoice->creditNote)
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900" role="status">
+                    Avoir <a href="{{ route('invoices.show', $invoice->creditNote) }}" class="link font-medium">{{ $invoice->creditNote->number }}</a>
+                    du {{ $invoice->creditNote->date->format('d/m/Y') }} sur cette facture
+                    ({{ \App\Support\Ui::money($invoice->creditNote->total) }} FCFA)@if (! $invoice->creditNote->sfec_certified), pas encore certifié@endif.
+                </div>
+            @endif
+
             {{-- Résumé des montants --}}
-            @if ($canFin)
+            @if ($canFin && $invoice->isCreditNote())
+            <div class="rounded-2xl bg-white p-6 shadow-card">
+                <p class="text-sm text-ink-600">Montant de l'avoir</p>
+                <p class="mt-1 text-3xl font-semibold tabular-nums text-ink-900">− {{ \App\Support\Ui::money($invoice->total) }} <span class="text-base font-normal text-ink-400">FCFA</span></p>
+                <p class="mt-1 text-xs text-ink-500">Vient en déduction de la facture {{ $invoice->creditedInvoice?->number }} ; un avoir ne reçoit pas de paiement.</p>
+            </div>
+            @elseif ($canFin)
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 <div class="rounded-2xl bg-white p-6 shadow-card">
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
@@ -96,6 +130,7 @@
                                     <x-ui.status :value="$invoice->status" />
                                 </dd>
                             </div>
+                            @unless ($invoice->isCreditNote())
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Paiement</dt>
                                 <dd>
@@ -104,6 +139,7 @@
                                     </span>
                                 </dd>
                             </div>
+                            @endunless
                             @if ($invoice->is_controle_alimentaire)
                             <div class="flex justify-between">
                                 <dt class="text-gray-500">Type</dt>
@@ -248,6 +284,7 @@
                                 <p class="text-xs text-gray-500">Facture certifiée SFEC : son statut ne peut plus être modifié.</p>
                             @endif
 
+                            @unless ($invoice->isCreditNote())
                             <form method="POST" action="{{ route('invoices.status', $invoice) }}">
                                 @csrf @method('PATCH')
                                 <label class="block text-xs font-medium text-gray-500 mb-1">Statut de paiement</label>
@@ -260,6 +297,7 @@
                                     <button type="submit" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm px-3 py-1.5 rounded-lg">Mettre à jour</button>
                                 </div>
                             </form>
+                            @endunless
                             @endcan
 
                             @can('print invoice')
@@ -448,8 +486,8 @@
                         </div>
                     </div>
 
-                    {{-- Paiements --}}
-                    @if ($canFin)
+                    {{-- Paiements (un avoir n'en reçoit pas) --}}
+                    @if ($canFin && ! $invoice->isCreditNote())
                     <div id="encaisser" class="scroll-mt-24 bg-white shadow-card rounded-2xl p-6"
                         x-data="{ open: {{ $errors->hasAny(['amount', 'payment_date', 'method', 'payer', 'reference', 'notes']) ? 'true' : 'false' }}, payer: @js(old('payer', $invoice->is_statement ? 'assurance' : 'patient')) }"
                         x-init="if (location.hash === '#encaisser') open = true"

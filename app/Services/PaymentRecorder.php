@@ -24,6 +24,12 @@ class PaymentRecorder
         return DB::transaction(function () use ($invoice, $data) {
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
+            if ($invoice->isCreditNote()) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Un avoir ne reçoit pas de paiement.',
+                ]);
+            }
+
             if (in_array($invoice->status, ['brouillon', 'annulee'], true)) {
                 throw ValidationException::withMessages([
                     'amount' => 'Cette facture ne peut pas recevoir de paiement.',

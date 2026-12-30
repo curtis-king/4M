@@ -47,6 +47,10 @@ class Invoice extends Model
         'invoice_type',
         'document_type',
         'visit_id',
+        'credited_invoice_id',
+        'credit_reason',
+        'credit_reason_detail',
+        'credit_settlement',
         'period_type',
         'subject',
         'sample_nature',
@@ -92,6 +96,16 @@ class Invoice extends Model
     protected static function booted(): void
     {
         static::creating(function (Invoice $invoice) {
+            // Un avoir a sa propre série et ne consomme ni bon ni numéro de PEC.
+            if ($invoice->isCreditNote()) {
+                if (empty($invoice->number)) {
+                    $invoice->number = app(InvoiceNumberGenerator::class)
+                        ->nextCreditNote((int) ($invoice->date?->year ?? date('Y')));
+                }
+
+                return;
+            }
+
             if (empty($invoice->number)) {
                 $year = (int) ($invoice->date?->year ?? date('Y'));
                 $invoice->number = app(InvoiceNumberGenerator::class)->next($year);
@@ -185,7 +199,8 @@ class Invoice extends Model
      */
     public function scopePeriodic(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->where('document_type', 'periodic')->orWhere('is_statement', true));
+        return $query->where(fn (Builder $q) => $q->where('document_type', 'periodic')->orWhere('is_statement', true))
+            ->where(fn (Builder $q) => $q->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'));
     }
 
     /**
@@ -204,6 +219,56 @@ class Invoice extends Model
         return $query->whereDoesntHave('periodicInclusion');
     }
 
+    /** Motifs d'avoir (doc/avoirs.md, Q5), imprimés sur l'avoir. */
+    public const CREDIT_REASONS = [
+        'erreur_prix' => 'Erreur de prix',
+        'examen_non_realise' => 'Examen non réalisé',
+        'mauvais_destinataire' => 'Mauvais destinataire',
+        'doublon' => 'Facture en double',
+        'autre' => 'Autre',
+    ];
+
+    public function isCreditNote(): bool
+    {
+        return $this->document_type === 'credit_note';
+    }
+
+    /** Facture d'origine d'un avoir. */
+    public function creditedInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'credited_invoice_id');
+    }
+
+    /** Avoir émis sur cette facture (un seul : règle SFEC). */
+    public function creditNote(): HasOne
+    {
+        return $this->hasOne(Invoice::class, 'credited_invoice_id');
+    }
+
+    public function getCreditReasonLabelAttribute(): string
+    {
+        return self::CREDIT_REASONS[$this->credit_reason] ?? '';
+    }
+
+    /** Raison pour laquelle aucun avoir ne peut être créé sur cette facture, ou null. */
+    public function creditNoteBlocker(): ?string
+    {
+        if ($this->isCreditNote()) {
+            return 'un avoir ne peut pas faire l\'objet d\'un avoir';
+        }
+
+        if (! $this->sfec_certified) {
+            return 'seules les factures certifiées SFEC font l\'objet d\'un avoir ; une facture non certifiée se modifie ou s\'annule';
+        }
+
+        $existing = $this->relationLoaded('creditNote') ? $this->creditNote : $this->creditNote()->first();
+        if ($existing) {
+            return 'un avoir existe déjà ('.$existing->number.') : SFEC n\'accepte qu\'un avoir par facture';
+        }
+
+        return null;
+    }
+
     public function isVisitInvoice(): bool
     {
         return $this->document_type === 'visit' || $this->visit_id !== null;
@@ -211,6 +276,10 @@ class Invoice extends Model
 
     public function isPeriodic(): bool
     {
+        if ($this->isCreditNote()) {
+            return false;
+        }
+
         return $this->document_type === 'periodic' || (bool) $this->is_statement;
     }
 
