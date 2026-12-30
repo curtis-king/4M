@@ -66,8 +66,11 @@ class VisitSingleEmployeeTest extends TestCase
 
         $this->actingAs($this->user())->get(route('visits.create'))
             ->assertOk()
-            ->assertSee('type="radio" name="agent_ids[]"', false)
+            // Un seul champ de recherche ; l'employé choisi part dans un seul champ caché.
+            ->assertSee('id="agent_search"', false)
+            ->assertSee('<input type="hidden" name="agent_ids[]" :value="selectedAgentIds[0]">', false)
             ->assertDontSee('type="checkbox" name="agent_ids[]"', false)
+            ->assertDontSee('type="radio" name="agent_ids[]"', false)
             ->assertSee('Plusieurs employés ? Passer en visite de groupe');
 
         $this->get(route('visits.grouped.create', ['client_id' => $company->id]))

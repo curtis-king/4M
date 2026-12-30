@@ -5,6 +5,7 @@ import '@fontsource/inter/latin-700.css';
 import 'flatpickr/dist/flatpickr.min.css';
 
 import './form-drafts';
+import './visit-agent-picker';
 import bulkSelect from './bulk-select';
 
 import Alpine from 'alpinejs';
