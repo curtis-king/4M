@@ -40,7 +40,7 @@ sandbox sont des tests) :
 | D3 | **Page de modification** : même présentation que la création (sections 1 Patient, 2 Examens, 3 Détails ; résumé fixe à droite avec Total / part assurance / part patient ; bouton « Enregistrer les modifications » visible en permanence). Les blocs communs sont extraits en vues partielles partagées pour ne plus maintenir deux copies. Pas d'encaissement depuis la modification (il se fait depuis la fiche facture). |
 | D4 | **Choix d'un examen** : l'examen choisi s'affiche **dans le champ** (code — nom — prix). Cliquer dessus ou taper rouvre la recherche pour le **remplacer** ; une croix le retire. Plus de pastille sous le champ. « Ajouter un examen » reste le seul moyen d'en ajouter un autre. |
 | D5 | **Graphique des encaissements** : par **jour** si la période affichée couvre 62 jours ou moins, par **mois** au-delà ; barres (lisibles même avec une seule valeur), deux séries empilées Patients / Assurances ; message clair si aucun encaissement. Ajout d'un petit graphique « Répartition par payeur ». |
-| D6 | **Fuseau horaire** : `APP_TIMEZONE=Africa/Brazzaville` (UTC+1, sans heure d'été) dans `config/app.php` (valeur par défaut) et dans le `.env` du sandbox. Les dates SFEC sont déjà envoyées avec leur fuseau. Effet de bord accepté : les heures des enregistrements **déjà existants** (créés en UTC) s'afficheront 1 h plus tôt que l'heure réelle ; sans conséquence sur le sandbox (données de test) ni sur la prod (2 factures). Caisse du jour : ajout du bouton « jour suivant ». |
+| D6 | **Fuseau horaire** : `APP_TIMEZONE=Africa/Brazzaville` (UTC+1, sans heure d'été) dans `config/app.php` (valeur par défaut) et dans le `.env` du sandbox. Les dates SFEC sont déjà envoyées avec leur fuseau. Effet de bord accepté : les heures des enregistrements **déjà existants** (créés en UTC) s'afficheront 1 h plus tôt que l'heure réelle ; sans conséquence sur le sandbox (données de test) ni sur la prod (2 factures). Caisse du jour : le bouton « jour suivant » existait déjà (masqué sur la date du jour) ; seul le fuseau était en cause. Aucun `.env` serveur ne définit `APP_TIMEZONE` : la valeur par défaut de `config/app.php` suffit. |
 | D7 | **Menu d'actions des lignes de facture** : un bouton « Actions ▾ » par ligne, avec les actions autorisées selon le statut et les droits : Voir, Imprimer, Modifier (brouillon), Marquer envoyée, Encaisser (ouvre la fiche sur le formulaire de paiement), Certifier SFEC, Annuler, Supprimer, et plus tard « Créer un avoir ». Les actions destructrices en rouge, avec la confirmation habituelle. Même principe sur la fiche facture (un seul menu « Actions » au lieu de boutons dispersés). Les règles sont celles du modèle (`Invoice::deletionBlocker()`, `statusTransitionBlocker()`, `certificationBlocker()`) : une action interdite n'est pas proposée. |
 
 ## 4. Fichiers concernés
@@ -90,7 +90,7 @@ jour du § 6 bis, compte rendu.
 
 | Lot | État |
 |---|---|
-| 1 | À faire |
+| 1 | ✅ Livré le 30/12/2026 : fuseau `Africa/Brazzaville` par défaut, graphique en barres par jour (≤ 62 j) ou par mois, patients / assurances empilés, répartition par payeur ; `PaymentsChartAndTimezoneTest` (4 tests). |
 | 2 | À faire |
 | 3 | À faire |
 | 4 | À faire |

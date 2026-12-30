@@ -65,7 +65,8 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Heure du Congo (UTC+1, sans heure d'été) : caisse du jour, dates d'encaissement, horodatages.
+    'timezone' => env('APP_TIMEZONE', 'Africa/Brazzaville'),
 
     /*
     |--------------------------------------------------------------------------
