@@ -241,7 +241,7 @@
                                             {{ number_format($invoice->paid_amount, 0, ',', ' ') }}
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
-                                            {{ number_format($invoice->amountDue, 0, ',', ' ') }}
+                                            {{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }}
                                         </td>
                                     @endif
                                     <td class="px-4 py-3 whitespace-nowrap text-right">
