@@ -39,6 +39,7 @@ class PermissionSyncService
                     'view clients',
                     'view invoices', 'create invoice', 'edit invoice',
                     'print invoice',
+                    'create credit note',
                     'manage payments',
                     'manage insurers',
                     'view devis',

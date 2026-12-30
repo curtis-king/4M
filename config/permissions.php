@@ -27,6 +27,7 @@ return [
     'edit invoice' => ['label' => 'Modifier une facture', 'group' => 'Facturation'],
     'delete invoice' => ['label' => 'Supprimer une facture', 'group' => 'Facturation'],
     'print invoice' => ['label' => 'Imprimer une facture', 'group' => 'Facturation'],
+    'create credit note' => ['label' => 'Créer un avoir sur une facture certifiée', 'group' => 'Facturation'],
     'view financial data' => ['label' => 'Voir le chiffre d\'affaires et les montants', 'group' => 'Facturation'],
 
     'export financial data' => ['label' => 'Exporter les données comptables (Sage/CSV)', 'group' => 'Comptabilité'],

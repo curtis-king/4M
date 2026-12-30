@@ -3,7 +3,7 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <title>Facture {{ $invoice->number }} — {{ $company->name }}</title>
+    <title>{{ $invoice->isCreditNote() ? 'Avoir' : 'Facture' }} {{ $invoice->number }} — {{ $company->name }}</title>
     <style>
         @page { size: A4; margin: 11mm; } * { box-sizing: border-box; }
         body { margin: 0; color: #172033; font: 10px/1.35 Arial, Helvetica, sans-serif; }
@@ -77,7 +77,9 @@
         </div>
 
         <div class="document-title">
-            @if ($invoice->is_statement)
+            @if ($invoice->isCreditNote())
+                AVOIR
+            @elseif ($invoice->is_statement)
                 {{ $template->label('title') }}
             @elseif ($invoice->is_controle_alimentaire)
                 {{ $template->label('title_food') }}
@@ -94,6 +96,18 @@
             @endif
         </div>
     </header>
+
+    @if ($invoice->isCreditNote() && $invoice->creditedInvoice)
+    {{-- Avoir (doc/avoirs.md) : référence obligatoire à la facture annulée. --}}
+    <div class="box" style="margin-top: 10px; padding: 6px 8px; font-size: 9px;">
+        <strong>Avoir sur la facture n° {{ $invoice->creditedInvoice->number }}</strong>
+        du {{ $invoice->creditedInvoice->date?->format('d/m/Y') }}
+        @if ($invoice->creditedInvoice->sfec_certification_number)
+            — n° SFEC {{ $invoice->creditedInvoice->sfec_certification_number }}
+        @endif
+        <br>Motif : {{ $invoice->credit_reason_label }}@if ($invoice->credit_reason_detail) — {{ $invoice->credit_reason_detail }}@endif
+    </div>
+    @endif
 
     @foreach ($template->blocks() as $block)
     @if ($block['type'] === 'meta')

@@ -43,14 +43,16 @@
                 $nbMensuelles = \App\Models\Invoice::periodic()->count();
                 $nbControle = \App\Models\Invoice::where('invoice_type', 'controle_alimentaire')->count();
                 $nbRetard = \App\Models\Invoice::overdue()->count();
+                $nbAvoirs = \App\Models\Invoice::where('document_type', 'credit_note')->count();
                 $nbTotal = \App\Models\Invoice::count();
-                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue'];
+                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue', 'credit_notes'];
                 $tabs = [
                     ['Toutes', [], $nbTotal],
                     ['En retard', ['overdue' => 1], $nbRetard],
                     ['Assureurs / entreprises', ['statement' => 1], $nbMensuelles],
                     ['Certifiées SFEC', ['certified' => 1], $nbCertifiees],
                     ['Contrôle alimentaire', ['controle_alimentaire' => 1], $nbControle],
+                    ['Avoirs', ['credit_notes' => 1], $nbAvoirs],
                 ];
                 $currentTab = array_filter(request()->only(array_merge($tabKeys, ['status'])));
             @endphp
@@ -132,6 +134,9 @@
                             @if (request()->boolean('controle_alimentaire'))
                                 <input type="hidden" name="controle_alimentaire" value="1">
                             @endif
+                            @if (request()->boolean('credit_notes'))
+                                <input type="hidden" name="credit_notes" value="1">
+                            @endif
                             @if (request()->boolean('overdue'))
                                 <input type="hidden" name="overdue" value="1">
                             @endif
@@ -155,6 +160,7 @@
                                 if (request()->boolean('controle_alimentaire')) $resetParams['controle_alimentaire'] = 1;
                                 if (request()->boolean('statement')) $resetParams['statement'] = 1;
                                 if (request()->boolean('overdue')) $resetParams['overdue'] = 1;
+                                if (request()->boolean('credit_notes')) $resetParams['credit_notes'] = 1;
                             @endphp
                             <a href="{{ route('invoices.index', $resetParams) }}"
                                 class="text-sm text-gray-600 hover:text-gray-900 px-3 py-2">Réinitialiser</a>
@@ -198,7 +204,9 @@
                                                     SFEC
                                                 </span>
                                             @endif
-                                            @if ($invoice->is_statement)
+                                            @if ($invoice->isCreditNote())
+                                                <span class="text-xs font-medium text-info">Avoir</span>
+                                            @elseif ($invoice->is_statement)
                                                 <span class="text-xs text-purple-600">Mensuelle</span>
                                             @endif
                                             @if ($invoice->is_controle_alimentaire)

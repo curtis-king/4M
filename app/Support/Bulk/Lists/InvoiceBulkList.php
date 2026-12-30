@@ -44,7 +44,7 @@ class InvoiceBulkList extends BulkList
 
     public function filterKeys(): array
     {
-        return ['ids', 'certified', 'statement', 'overdue', 'controle_alimentaire', 'status', 'client_id', 'search', 'date_from', 'date_to'];
+        return ['ids', 'certified', 'statement', 'overdue', 'controle_alimentaire', 'credit_notes', 'status', 'client_id', 'search', 'date_from', 'date_to'];
     }
 
     /**
@@ -73,6 +73,10 @@ class InvoiceBulkList extends BulkList
 
         if ($flag('overdue')) {
             $query->overdue();
+        }
+
+        if ($flag('credit_notes')) {
+            $query->where('document_type', 'credit_note');
         }
 
         if ($flag('controle_alimentaire')) {
