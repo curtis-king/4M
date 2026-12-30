@@ -199,6 +199,20 @@ class PeriodicInvoiceTest extends TestCase
         $this->assertEquals(15000, array_sum(array_column($payload['items'], 'subtotal')));
     }
 
+    public function test_non_insured_company_statement_shows_no_minus_zero_deposit(): void
+    {
+        $company = $this->client('entreprise', 'Entreprise sans assurance');
+        $visitInvoice = app(VisitInvoiceService::class)->createFromVisit($this->visit($company, '2026-12-03', 12000));
+        $periodic = app(StatementService::class)->createPeriodic($company, [$visitInvoice->id], '2026-12-01', '2026-12-31');
+
+        $user = $this->userWithPermissions(['view invoices', 'print invoice', 'view financial data']);
+
+        foreach ([route('invoices.show', $periodic), route('invoices.print', $periodic)] as $url) {
+            $html = $this->actingAs($user)->get($url)->assertOk()->getContent();
+            $this->assertDoesNotMatchRegularExpression('/>\s*-0\s*</', $html, $url);
+        }
+    }
+
     public function test_incomplete_client_blocks_certification_before_any_api_call(): void
     {
         $company = $this->client('entreprise', 'Entreprise incomplète', ['email' => null, 'niu' => null]);

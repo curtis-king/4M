@@ -107,7 +107,7 @@
                     <td colspan="{{ $invoice->preauthorization_code ? 3 : 2 }}">{{ $template->label('subtotal') }} {{ $company }}</td>
                     <td class="right">{{ number_format($groupFull, 0, ',', ' ') }}</td>
                     @if ($template->shows('col_rate'))<td></td>@endif
-                    @if ($template->shows('col_deposit'))<td class="right">-{{ number_format($groupCoverage, 0, ',', ' ') }}</td>@endif
+                    @if ($template->shows('col_deposit'))<td class="right">{{ round($groupCoverage) > 0 ? '-'.number_format($groupCoverage, 0, ',', ' ') : '—' }}</td>@endif
                     <td class="right">{{ number_format($groupIns, 0, ',', ' ') }}</td>
                 </tr>
                 @if ($template->shows('deposit_line'))
