@@ -6,6 +6,7 @@ import 'flatpickr/dist/flatpickr.min.css';
 
 import './form-drafts';
 import './visit-agent-picker';
+import './row-menu';
 import bulkSelect from './bulk-select';
 
 import Alpine from 'alpinejs';
