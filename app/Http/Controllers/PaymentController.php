@@ -68,15 +68,7 @@ class PaymentController extends Controller
             ->map(fn ($row) => ['nb' => $row->nb, 'total' => (float) $row->total])
             ->all();
 
-        $monthlyData = $query->clone()
-            ->get(['payment_date', 'amount'])
-            ->groupBy(fn ($payment) => $payment->payment_date->format('Y-m'))
-            ->sortKeys()
-            ->mapWithKeys(function ($group, $month) {
-                $label = Carbon::createFromFormat('Y-m', $month)->locale('fr')->isoFormat('MMM YYYY');
-
-                return [$label => (float) $group->sum('amount')];
-            });
+        $chart = $this->chartSeries($query->clone(), $request->date_from, $request->date_to);
 
         $clients = Client::orderBy('name')->get(['id', 'name']);
 
@@ -139,9 +131,63 @@ class PaymentController extends Controller
             ->withQueryString();
 
         return view('payments.index', compact(
-            'payments', 'totalCollected', 'nbPayments', 'byPayer', 'byMethod', 'monthlyData', 'clients',
+            'payments', 'totalCollected', 'nbPayments', 'byPayer', 'byMethod', 'chart', 'clients',
             'unpaidInvoices', 'totalDue', 'nbUnpaid', 'overdueTotal', 'byClient'
         ));
+    }
+
+    /**
+     * Série du graphique des encaissements : par jour si la période couvre
+     * 62 jours ou moins, par mois au-delà ; patients et assurances séparés.
+     *
+     * @return array{granularity: string, labels: array<int, string>, patient: array<int, float>, insurer: array<int, float>, byPayer: array<string, float>}
+     */
+    private function chartSeries($query, ?string $from, ?string $to): array
+    {
+        $rows = $query->get(['payment_date', 'amount', 'payer']);
+
+        if ($rows->isEmpty()) {
+            return ['granularity' => 'day', 'labels' => [], 'patient' => [], 'insurer' => [], 'byPayer' => []];
+        }
+
+        $start = $from ? Carbon::parse($from) : $rows->min('payment_date')->copy();
+        $end = $to ? Carbon::parse($to) : $rows->max('payment_date')->copy();
+        $daily = $start->diffInDays($end) <= 62;
+
+        $key = fn ($date) => $daily ? $date->format('Y-m-d') : $date->format('Y-m');
+        $buckets = [];
+        $cursor = $start->copy()->startOfDay();
+        while ($cursor <= $end && count($buckets) < 400) {
+            $buckets[$key($cursor)] = ['patient' => 0.0, 'insurer' => 0.0];
+            $daily ? $cursor->addDay() : $cursor->addMonthNoOverflow()->startOfMonth();
+        }
+
+        foreach ($rows as $payment) {
+            $bucket = $key($payment->payment_date);
+            $side = $payment->payer === 'assurance' ? 'insurer' : 'patient';
+            $buckets[$bucket] ??= ['patient' => 0.0, 'insurer' => 0.0];
+            $buckets[$bucket][$side] += (float) $payment->amount;
+        }
+
+        ksort($buckets);
+
+        $labels = array_map(
+            fn ($k) => $daily
+                ? Carbon::createFromFormat('Y-m-d', $k)->locale('fr')->isoFormat('D MMM')
+                : Carbon::createFromFormat('Y-m', $k)->locale('fr')->isoFormat('MMM YYYY'),
+            array_keys($buckets)
+        );
+
+        return [
+            'granularity' => $daily ? 'day' : 'month',
+            'labels' => $labels,
+            'patient' => array_column($buckets, 'patient'),
+            'insurer' => array_column($buckets, 'insurer'),
+            'byPayer' => [
+                'Patients' => (float) $rows->where('payer', '!=', 'assurance')->sum('amount'),
+                'Assurances' => (float) $rows->where('payer', 'assurance')->sum('amount'),
+            ],
+        ];
     }
 
     /**
