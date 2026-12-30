@@ -1,6 +1,6 @@
 # Corrections du 30/12/2026 : employé, modification de visite, examens, encaissements, menus d'actions
 
-**Statut** : validé le 30/12/2026, implémentation par lots.
+**Statut** : validé et livré sur le sandbox le 30/12/2026 (lots 1 à 4).
 **Branche prévue** : `fix/retours-30-12` depuis `develop`, déploiement sandbox uniquement.
 **Hors périmètre** : les avoirs, traités à part dans `doc/avoirs.md`.
 
@@ -93,4 +93,4 @@ jour du § 6 bis, compte rendu.
 | 1 | ✅ Livré le 30/12/2026 : fuseau `Africa/Brazzaville` par défaut, graphique en barres par jour (≤ 62 j) ou par mois, patients / assurances empilés, répartition par payeur ; `PaymentsChartAndTimezoneTest` (4 tests). |
 | 2 | ✅ Livré le 30/12/2026 : champ unique de recherche d'employé (20 suggestions, nom affiché dans le champ, croix pour retirer), « + Employé » (route `visits.agents.store`, droits `edit client` + `create visit` ou `edit visit`), retrait de « Patient hors liste » (nom existant affiché en lecture seule et conservé), examen choisi affiché dans le champ ; l'employé choisi n'est plus perdu après une erreur de validation ; `VisitAgentPickerTest` (5 tests). |
 | 3 | ✅ Livré le 30/12/2026 : page de modification refaite sur le modèle de la création (sections Patient / Examens / Détails, résumé fixe, bouton « Enregistrer les modifications »), bandeau et bouton désactivé si la visite est déjà facturée. Écart : le champ employé et les lignes d'examens sont partagés (`_agent-picker`, `_exam-lines`) ; le reste du gabarit reste propre à chaque page, la création portant l'encaissement. |
-| 4 | À faire |
+| 4 | ✅ Livré le 30/12/2026 : menu « Actions ▾ » (`invoices/_actions-menu`) sur chaque ligne de la liste et sur la fiche (Voir, Imprimer, Modifier, Encaisser, Marquer envoyée, Repasser en brouillon, Certifier SFEC, puis Annuler / Supprimer en rouge), limité par les droits et les règles du modèle ; menu en position fixe (jamais coupé par le tableau). Sur la fiche, le panneau latéral ne garde que les informations (blocages SFEC, statut de paiement) ; « Encaisser » ouvre le formulaire de paiement. Emplacement réservé pour « Créer un avoir ». `InvoiceActionsMenuTest` (4 tests). Constat non corrigé : la liste des factures déborde déjà de ~120 px à 1366 px avec les numéros de facture longs. |
