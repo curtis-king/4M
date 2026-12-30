@@ -64,6 +64,18 @@
                         <p class="mt-1 text-ink-600">Brouillon : relisez l'avoir, supprimez-le s'il est faux, puis certifiez-le. SFEC n'accepte qu'un avoir par facture.</p>
                     @endif
                 </div>
+            @elseif ($invoice->creditNote?->sfec_certified)
+                <div class="rounded-2xl border border-info/20 bg-info-soft px-5 py-4 text-sm text-ink-900" role="status">
+                    @if ($invoice->status === 'annulee')
+                        <strong>Annulée par avoir</strong> : l'avoir
+                    @else
+                        <strong>Avoir partiel</strong> :
+                    @endif
+                    <a href="{{ route('invoices.show', $invoice->creditNote) }}" class="link font-medium">{{ $invoice->creditNote->number }}</a>
+                    certifié SFEC le {{ $invoice->creditNote->sfec_certification_date?->format('d/m/Y') }}
+                    ({{ \App\Support\Ui::money($invoice->creditNote->total) }} FCFA){{ $invoice->status !== 'annulee' ? ', déduit du reste à payer' : '' }}.
+                    La facture reste certifiée et réimprimable.
+                </div>
             @elseif ($invoice->creditNote)
                 <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900" role="status">
                     Avoir <a href="{{ route('invoices.show', $invoice->creditNote) }}" class="link font-medium">{{ $invoice->creditNote->number }}</a>
@@ -477,6 +489,12 @@
                                     <span>Déjà payé :</span>
                                     <span class="font-medium">{{ number_format($invoice->paid_amount, 0, ',', ' ') }} FCFA</span>
                                 </div>
+                                @if ((float) $invoice->credited_amount > 0)
+                                <div class="flex justify-between text-info">
+                                    <span>Avoir {{ $invoice->creditNote?->number }} :</span>
+                                    <span class="font-medium">− {{ number_format($invoice->credited_amount, 0, ',', ' ') }} FCFA</span>
+                                </div>
+                                @endif
                                 <div class="flex justify-between {{ $invoice->amountDue > 0 ? 'text-red-600' : 'text-gray-400' }}">
                                     <span class="font-semibold">Reste à payer :</span>
                                     <span class="font-bold">{{ number_format($invoice->amountDue, 0, ',', ' ') }} FCFA</span>

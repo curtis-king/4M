@@ -41,6 +41,7 @@ class Invoice extends Model
         'insurance_covered',
         'patient_amount',
         'paid_amount',
+        'credited_amount',
         'notes',
         'created_by',
         'is_statement',
@@ -83,6 +84,7 @@ class Invoice extends Model
             'insurance_covered' => 'decimal:2',
             'patient_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
+            'credited_amount' => 'decimal:2',
             'preauthorization_total' => 'decimal:2',
             'sfec_certified' => 'boolean',
             'sfec_certification_date' => 'datetime',
@@ -211,7 +213,7 @@ class Invoice extends Model
         return $query->whereIn('status', ['envoyee', 'partiel'])
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
-            ->whereRaw('COALESCE(paid_amount, 0) < total - 0.01');
+            ->whereRaw('COALESCE(paid_amount, 0) < total - COALESCE(credited_amount, 0) - 0.01');
     }
 
     public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
@@ -347,6 +349,11 @@ class Invoice extends Model
             return 'déjà certifiée SFEC';
         }
 
+        // Un avoir se certifie directement depuis son brouillon (doc/avoirs.md).
+        if ($this->isCreditNote()) {
+            return null;
+        }
+
         if ($this->status === 'brouillon') {
             return 'en brouillon : envoyez-la avant de la certifier';
         }
@@ -383,6 +390,11 @@ class Invoice extends Model
             $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
         }
 
+        \Illuminate\Support\Facades\DB::transaction(fn () => $this->persistSfecCertification($data, $qrCode));
+    }
+
+    protected function persistSfecCertification(array $data, ?string $qrCode): void
+    {
         $this->update([
             'sfec_certified' => true,
             'sfec_certification_number' => $data['certification_number'] ?? null,
@@ -394,6 +406,57 @@ class Invoice extends Model
             // Une réimpression doit rester identique au document remis.
             'print_template' => InvoiceTemplate::for(InvoiceTemplate::typeFor($this))->snapshot(),
         ]);
+
+        if ($this->isCreditNote()) {
+            $this->applyCertifiedCreditNote();
+        }
+    }
+
+    /**
+     * Effets d'un avoir certifié sur sa facture d'origine (doc/avoirs.md, § 4) :
+     * le reste à payer diminue du montant de l'avoir ; un avoir total annule
+     * la facture (« Annulée par avoir »), qui reste certifiée et réimprimable.
+     */
+    protected function applyCertifiedCreditNote(): void
+    {
+        if ($this->status === 'brouillon') {
+            $this->update(['status' => 'envoyee']);
+        }
+
+        $origin = $this->creditedInvoice()->first();
+
+        if (! $origin) {
+            return;
+        }
+
+        $changes = ['credited_amount' => round((float) $this->total, 2)];
+
+        if ($this->isFullCreditOf($origin)) {
+            $changes['status'] = 'annulee';
+        }
+
+        $origin->update($changes);
+
+        \App\Support\Audit::log('action', $origin, $changes, 'Avoir '.$this->number.' certifié SFEC');
+    }
+
+    /** L'avoir reprend-il toute la facture d'origine ? */
+    public function isFullCreditOf(self $origin): bool
+    {
+        return (float) $this->total >= (float) $origin->total - 0.01;
+    }
+
+    /** Avoir certifié de cette facture, ou null. */
+    public function certifiedCreditNote(): ?self
+    {
+        $note = $this->relationLoaded('creditNote') ? $this->creditNote : $this->creditNote()->first();
+
+        return $note?->sfec_certified ? $note : null;
+    }
+
+    public function isCancelledByCreditNote(): bool
+    {
+        return $this->status === 'annulee' && $this->certifiedCreditNote() !== null;
     }
 
     /**
@@ -402,6 +465,20 @@ class Invoice extends Model
      */
     public function sfecCertificationBlockReason(): ?string
     {
+        if ($this->isCreditNote()) {
+            $origin = $this->relationLoaded('creditedInvoice') ? $this->creditedInvoice : $this->creditedInvoice()->first();
+
+            if (! $origin?->sfec_certified || ! $origin->sfec_certification_number) {
+                return 'La facture d\'origine de cet avoir n\'est pas certifiée SFEC.';
+            }
+
+            if ((float) $this->total <= 0) {
+                return 'Un avoir à zéro ne peut pas être certifié.';
+            }
+
+            return null;
+        }
+
         if ($this->isVisitInvoice()) {
             $visit = $this->relationLoaded('visit')
                 ? $this->visit
@@ -599,9 +676,10 @@ class Invoice extends Model
         ]);
     }
 
+    /** Reste à payer : total, moins l'avoir certifié éventuel, moins les règlements. */
     public function getAmountDueAttribute(): float
     {
-        return (float) $this->total - (float) $this->paid_amount;
+        return (float) $this->total - (float) $this->credited_amount - (float) $this->paid_amount;
     }
 
     public function getInsurancePaidAttribute(): float
@@ -611,7 +689,9 @@ class Invoice extends Model
 
     public function getInsuranceRemainingAttribute(): float
     {
-        return max(0, (float) $this->insurance_covered - $this->insurancePaid);
+        $credited = (float) ($this->creditedAmountIsZero() ? 0 : $this->certifiedCreditNote()?->insurance_covered);
+
+        return max(0, (float) $this->insurance_covered - $credited - $this->insurancePaid);
     }
 
     public function getPatientPaidAttribute(): float
@@ -621,12 +701,20 @@ class Invoice extends Model
 
     public function getPatientRemainingAttribute(): float
     {
-        return max(0, (float) $this->patient_amount - $this->patientPaid);
+        $credited = (float) ($this->creditedAmountIsZero() ? 0 : $this->certifiedCreditNote()?->patient_amount);
+
+        return max(0, (float) $this->patient_amount - $credited - $this->patientPaid);
+    }
+
+    /** Évite de charger l'avoir quand aucune somme n'a été créditée. */
+    protected function creditedAmountIsZero(): bool
+    {
+        return (float) $this->credited_amount <= 0;
     }
 
     public function isFullyPaid(): bool
     {
-        return $this->paid_amount >= $this->total;
+        return (float) $this->paid_amount >= (float) $this->total - (float) $this->credited_amount - 0.01;
     }
 
     public function getTypeLabelAttribute(): string
@@ -660,6 +748,11 @@ class Invoice extends Model
     public function getPaymentStatusAttribute(): string
     {
         $stored = $this->attributes['payment_status'] ?? null;
+
+        // Facture annulée par un avoir certifié : plus rien à encaisser.
+        if ($this->status === 'annulee' && (float) $this->credited_amount > 0) {
+            return 'annulee';
+        }
 
         if (in_array($stored, ['a_credit', 'acompte', 'payee'], true)) {
             return $stored;
