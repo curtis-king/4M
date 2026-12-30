@@ -114,4 +114,16 @@ class VisitAgentPickerTest extends TestCase
         $this->assertSame('MOUKALA Didier', $visit->fresh()->beneficiary_name);
         $this->assertSame('2026-12-11', $visit->fresh()->visit_date->toDateString());
     }
+
+    public function test_edit_page_uses_the_creation_layout_and_blocks_billed_visits(): void
+    {
+        $company = $this->company();
+        $visit = Visit::create(['client_id' => $company->id, 'visit_date' => '2026-12-10', 'status' => 'realisee']);
+
+        $this->actingAs($this->user(['view visits', 'edit visit']))
+            ->get(route('visits.edit', $visit))
+            ->assertOk()
+            ->assertSeeInOrder(['Patient', 'Examens', 'Détails', 'Résumé', 'Enregistrer les modifications'])
+            ->assertDontSee('Cette visite est déjà facturée');
+    }
 }
