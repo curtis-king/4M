@@ -253,27 +253,8 @@ class PaymentController extends Controller
 
     public function destroy(Invoice $invoice, Payment $payment)
     {
+        // Le crochet Payment::deleted recalcule montant réglé et statuts.
         $payment->delete();
-
-        // Recalculer le montant réglé pour que l'état (payée / partielle / impayée) reste exact.
-        $paidAmount = (float) $invoice->payments()->sum('amount');
-
-        $invoice->paid_amount = $paidAmount;
-
-        if ($paidAmount >= (float) $invoice->total - 0.01 && (float) $invoice->total > 0) {
-            $invoice->status = 'payee';
-            $invoice->payment_status = 'payee';
-        } elseif ($paidAmount > 0) {
-            $invoice->status = 'partiel';
-            $invoice->payment_status = 'acompte';
-        } elseif (in_array($invoice->status, ['payee', 'partiel'])) {
-            $invoice->status = 'envoyee';
-            $invoice->payment_status = 'a_credit';
-        } else {
-            $invoice->payment_status = 'a_credit';
-        }
-
-        $invoice->save();
 
         return back()->with('success', 'Paiement supprimé.');
     }

@@ -30,25 +30,8 @@ class Payment extends Model
 
     protected static function booted(): void
     {
-        static::created(function (Payment $payment) {
-            $invoice = $payment->invoice;
-            $totalPaid = (float) $invoice->payments()->sum('amount');
-            $status = $totalPaid >= (float) $invoice->total ? 'payee' : 'partiel';
-            $paymentStatus = $totalPaid >= (float) $invoice->total ? 'payee' : ($totalPaid > 0 ? 'acompte' : 'a_credit');
-            $invoice->update(['paid_amount' => $totalPaid, 'status' => $status, 'payment_status' => $paymentStatus]);
-        });
-
-        static::deleted(function (Payment $payment) {
-            $invoice = $payment->invoice;
-            $totalPaid = (float) $invoice->payments()->sum('amount');
-            $status = $totalPaid >= (float) $invoice->total && (float) $invoice->total > 0 ? 'payee' : ($totalPaid > 0 ? 'partiel' : 'envoyee');
-            $paymentStatus = $totalPaid >= (float) $invoice->total && (float) $invoice->total > 0 ? 'payee' : ($totalPaid > 0 ? 'acompte' : 'a_credit');
-            if ($invoice->status !== 'annulee') {
-                $invoice->update(['paid_amount' => $totalPaid, 'status' => $status, 'payment_status' => $paymentStatus]);
-            } else {
-                $invoice->update(['paid_amount' => $totalPaid]);
-            }
-        });
+        static::created(fn (Payment $payment) => $payment->invoice?->syncPaidAmount());
+        static::deleted(fn (Payment $payment) => $payment->invoice?->syncPaidAmount());
     }
 
     public function invoice(): BelongsTo

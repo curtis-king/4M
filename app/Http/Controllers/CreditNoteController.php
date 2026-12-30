@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Invoice;
 use App\Services\CreditNoteService;
+use App\Support\Ui;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -67,5 +68,24 @@ class CreditNoteController extends Controller
 
         return redirect()->route('invoices.show', $creditNote)
             ->with('success', 'Avoir '.$creditNote->number.' enregistré. Vérifiez-le puis certifiez-le : SFEC n\'accepte qu\'un avoir par facture.');
+    }
+
+    public function refund(Request $request, Invoice $invoice, CreditNoteService $service)
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1'],
+            'payment_date' => ['required', 'date', 'before_or_equal:today'],
+            'method' => ['required', Rule::in(['especes', 'virement', 'mobile_money', 'cheque', 'carte'])],
+            'payer' => ['required', Rule::in(['patient', 'assurance'])],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $service->refund($invoice, $validated, $request->user());
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['refund' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Remboursement de '.Ui::money($validated['amount']).' FCFA enregistré : il apparaît en sortie dans la caisse du jour.');
     }
 }

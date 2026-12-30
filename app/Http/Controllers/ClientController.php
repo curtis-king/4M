@@ -295,10 +295,8 @@ class ClientController extends Controller
                 ->latest('visit_date')
                 ->latest('id')
                 ->paginate(10, ['*'], 'visits_page');
-        $balanceDue = (float) $client->invoices()
-            ->whereNotIn('status', ['annulee', 'brouillon'])
-            ->selectRaw('SUM(total - COALESCE(paid_amount, 0)) as due')
-            ->value('due');
+        // Solde dû net des avoirs certifiés ; négatif = crédit en faveur du client.
+        $balanceDue = app(\App\Services\Finance\BalanceStatementService::class)->balanceFor($client);
 
         return view('clients.show', compact('client', 'invoices', 'insurers', 'visits', 'balanceDue'));
     }

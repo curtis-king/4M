@@ -194,6 +194,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/{invoice}/avoir/create', [CreditNoteController::class, 'create'])->name('credit-note.create');
             Route::post('/{invoice}/avoir', [CreditNoteController::class, 'store'])->name('credit-note.store');
         });
+        Route::post('/{invoice}/avoir/rembourser', [CreditNoteController::class, 'refund'])->name('credit-note.refund')
+            ->middleware(['permission:manage payments', 'permission:view financial data']);
     });
 
     // Devis
