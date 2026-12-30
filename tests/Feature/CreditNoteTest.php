@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\CompanySetting;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Models\Visit;
@@ -11,6 +12,7 @@ use App\Services\PaymentRecorder;
 use App\Services\SfecService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -266,5 +268,103 @@ class CreditNoteTest extends TestCase
 
         $this->assertNull(Invoice::find($note->id));
         $this->assertNull($origin->creditNoteBlocker());
+    }
+
+    // ---- Lot B : certification SFEC ----
+
+    private function fakeSfec(int $status = 201, array $body = []): void
+    {
+        CompanySetting::instance()->update(['sfec_environment' => 'sandbox', 'sfec_api_key_sandbox' => 'test-key']);
+        Http::fake(['https://sandbox.api.sfec.gouv.cg/*' => Http::response($body ?: [
+            'certification_number' => 'SFEC-AVOIR-001',
+            'signature' => 'SFEC-AVOIR-001',
+            'short_signature' => 'AV001',
+            'identifier' => 'AV001',
+            'certification_date' => '2026-12-30T10:00:00Z',
+            'qr_code' => 'data:image/png;base64,AAAA',
+        ], $status)]);
+    }
+
+    public function test_certifying_a_full_credit_note_sends_credit_note_and_cancels_origin(): void
+    {
+        $origin = $this->certifiedTicket();
+        $user = $this->user();
+        $note = app(CreditNoteService::class)->create($origin, $this->full($origin), 'doublon', null, null, $user);
+        $this->fakeSfec();
+
+        // Certification directe depuis le brouillon.
+        $this->assertNull($note->certificationBlocker());
+        $this->actingAs($user)->from(route('invoices.show', $note))
+            ->post(route('invoices.certify', $note))
+            ->assertRedirect(route('invoices.show', $note))
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'est annulée par cet avoir'));
+
+        $payload = Http::recorded()[0][0]->data();
+        $this->assertSame('creditNote', $payload['invoice_type']);
+        $this->assertSame($note->number, $payload['invoice_id']);
+        $this->assertSame($note->number, $payload['external_credit_note_number']);
+        $this->assertSame($origin->number, $payload['reference_invoice_id']);
+        $this->assertSame('SFEC-ORIGINE-123', $payload['original_sfec_invoice_number']);
+        $this->assertEquals(2600, $payload['total_amount']);
+        $this->assertNull($payload['payment_method']);
+
+        $note->refresh();
+        $origin->refresh();
+        $this->assertTrue($note->sfec_certified);
+        $this->assertSame('envoyee', $note->status);
+        $this->assertSame('annulee', $origin->status);
+        $this->assertTrue($origin->sfec_certified);
+        $this->assertSame(2600.0, (float) $origin->credited_amount);
+        $this->assertSame(0.0, $origin->amountDue);
+        $this->assertSame('annulee', $origin->payment_status);
+        $this->assertTrue($origin->isCancelledByCreditNote());
+
+        $this->actingAs($user)->get(route('invoices.show', $origin))->assertOk()->assertSee('Annulée par avoir');
+        $this->assertNotNull($note->deletionBlocker());
+    }
+
+    public function test_certifying_a_partial_credit_note_reduces_amount_due(): void
+    {
+        $origin = $this->certifiedTicket();
+        $nfs = $origin->items->firstWhere('description', 'NFS');
+        $note = app(CreditNoteService::class)->create($origin, [$nfs->id => 1], 'erreur_prix', null, null, $this->user());
+        $this->fakeSfec();
+
+        $note->load(['client', 'items', 'payments']);
+        $note->storeSfecCertification(app(SfecService::class)->certify($note));
+
+        $origin->refresh();
+        $this->assertSame('envoyee', $origin->status);
+        $this->assertSame(1000.0, (float) $origin->credited_amount);
+        $this->assertSame(1600.0, $origin->amountDue);
+        $this->assertSame(1600.0, $origin->patientRemaining);
+        $this->assertFalse(Invoice::overdue()->whereKey($origin->id)->exists());
+    }
+
+    public function test_sfec_refusal_of_a_credit_note_is_explained_and_changes_nothing(): void
+    {
+        $origin = $this->certifiedTicket();
+        $user = $this->user();
+        $note = app(CreditNoteService::class)->create($origin, $this->full($origin), 'doublon', null, null, $user);
+        $this->fakeSfec(409, ['message' => 'credit note already exists for referenced invoice']);
+
+        $this->actingAs($user)->from(route('invoices.show', $note))
+            ->post(route('invoices.certify', $note))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'un seul avoir par facture'));
+
+        $this->assertFalse($note->fresh()->sfec_certified);
+        $this->assertSame('envoyee', $origin->fresh()->status);
+        $this->assertSame(0.0, (float) $origin->fresh()->credited_amount);
+    }
+
+    public function test_credit_note_on_uncertified_origin_is_blocked_before_any_call(): void
+    {
+        $origin = $this->certifiedTicket();
+        $note = app(CreditNoteService::class)->create($origin, $this->full($origin), 'doublon', null, null, $this->user());
+        $origin->update(['sfec_certified' => false]);
+        $this->fakeSfec();
+
+        $this->assertNotNull($note->fresh()->sfecCertificationBlockReason());
+        Http::assertNothingSent();
     }
 }

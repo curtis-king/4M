@@ -381,6 +381,14 @@ class InvoiceController extends Controller
             'sfec_certification_number' => $invoice->fresh()->sfec_certification_number,
         ]);
 
+        if ($invoice->isCreditNote()) {
+            $origin = $invoice->creditedInvoice()->first();
+
+            return back()->with('success', 'Avoir certifié SFEC. '.($origin && $origin->status === 'annulee'
+                ? 'La facture '.$origin->number.' est annulée par cet avoir.'
+                : 'Le reste à payer de la facture '.$origin?->number.' est réduit de '.\App\Support\Ui::money($invoice->total).' FCFA.'));
+        }
+
         return back()->with('success', 'Facture certifiée SFEC avec succès.');
     }
 
