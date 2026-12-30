@@ -120,7 +120,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
                         </svg>
                     </div>
-                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format($invoice->amountDue, 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
+                    <div class="mt-4 text-2xl font-bold {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">{{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }} <span class="text-sm font-normal text-gray-400">{{ \App\Support\Ui::currency($invoice->currency) }}</span></div>
                     <div class="mt-1 text-sm text-gray-500">Reste à payer</div>
                 </div>
             </div>
@@ -497,7 +497,7 @@
                                 @endif
                                 <div class="flex justify-between {{ $invoice->amountDue > 0 ? 'text-red-600' : 'text-gray-400' }}">
                                     <span class="font-semibold">Reste à payer :</span>
-                                    <span class="font-bold">{{ number_format($invoice->amountDue, 0, ',', ' ') }} FCFA</span>
+                                    <span class="font-bold">{{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }} FCFA</span>
                                 </div>
                             </div>
                             @endif
