@@ -228,28 +228,36 @@ class CollectiveVisitSmokeTest extends TestCase
         $this->actingAs($this->admin())->get(route('services.create'))->assertOk();
     }
 
-    public function test_store_with_multiple_agents(): void
+    public function test_individual_visit_accepts_a_single_employee_only(): void
     {
         $this->seed();
 
         $moko = \App\Models\Client::where('name', 'Entreprise MOKO')->first();
         $contract = InsuranceContract::where('contract_number', 'CTR-2026-0003')->first();
         $agents = Agent::where('client_id', $moko->id)->pluck('id')->all();
+        $this->assertGreaterThan(1, count($agents));
 
-        $this->actingAs($this->admin())->post(route('visits.store'), [
+        $payload = [
             'client_id' => $moko->id,
             'insurance_contract_id' => $contract->id,
             'objet' => 'Visite collective test',
             'visit_date' => '2026-09-10',
             'status' => 'realisee',
-            'agent_ids' => $agents,
             'exam_items' => [],
-        ])->assertSessionHasNoErrors()
+        ];
+
+        // Une visite = un patient (issue #2) : plusieurs employés passent par la visite de groupe.
+        $this->actingAs($this->admin())->post(route('visits.store'), $payload + ['agent_ids' => $agents])
+            ->assertSessionHasErrors('agent_ids');
+        $this->assertNull(Visit::where('objet', 'Visite collective test')->first());
+
+        $this->post(route('visits.store'), $payload + ['agent_ids' => [$agents[0]]])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $visit = Visit::where('objet', 'Visite collective test')->first();
         $this->assertNotNull($visit);
-        $this->assertCount(count($agents), $visit->agents);
+        $this->assertCount(1, $visit->agents);
         $this->assertSame($agents[0], $visit->agent_id);
     }
 }

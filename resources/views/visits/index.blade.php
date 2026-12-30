@@ -20,7 +20,7 @@
 
             <x-flash class="mb-4" />
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$visits->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <div class="p-6 border-b border-ink-100">
                     <form method="GET" class="flex flex-wrap gap-3">
                         @if (request()->filled('client_id'))
@@ -55,6 +55,9 @@
                         @php $canFin = auth()->user()->can('view financial data'); @endphp
                         <thead class="bg-ink-25">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-4 py-3 text-left text-xs font-medium text-ink-600 uppercase">Date</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-ink-600 uppercase">Client</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-ink-600 uppercase">Patient(s)</th>
@@ -73,7 +76,10 @@
                                     $isRealised = $visit->status === 'realisee';
                                     $canBillDirect = $isRealised && !$isBilled;
                                 @endphp
-                                <tr class="hover:bg-ink-25">
+                                <tr class="hover:bg-ink-25" @if ($bulk['actions']) :class="isSelected({{ $visit->id }}) && 'bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$visit->id" :label="'la visite du '.$visit->visit_date->format('d/m/Y')" /></td>
+                                    @endif
                                     <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 font-medium">{{ $visit->visit_date->format('d/m/Y') }}</td>
                                     @php
                                         $patients = collect(explode(',', (string) $visit->assured_name))->map(fn ($n) => trim($n))->filter()->values();
@@ -148,15 +154,15 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canFin ? 6 : 5 }}" class="px-6 py-12 text-center text-sm text-ink-600">Aucune visite trouvée.</td>
+                                    <td colspan="{{ ($canFin ? 6 : 5) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-12 text-center text-sm text-ink-600">Aucune visite trouvée.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
 
-                <div class="border-t border-ink-100 px-4 py-3">{{ $visits->withQueryString()->links() }}</div>
-            </div>
+                <div class="border-t border-ink-100 px-4 py-3 {{ $bulk['actions'] ? 'pb-20' : '' }}">{{ $visits->withQueryString()->links() }}</div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>

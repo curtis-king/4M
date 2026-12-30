@@ -398,3 +398,11 @@ Ne jamais supprimer les lignes de `visit_agents` historiques.
   lint ciblé des nouveaux fichiers conforme ; `migrate --pretend` validé.
 - Détail technique : `doc/prestation-groupee-technique.md`.
 - Suivi, écarts et limites : `doc/suivi-prestation-groupee.md`.
+- ✅ 30/12/2026 — issue #2 : la visite **individuelle** n'accepte plus qu'un seul
+  employé (choix unique dans `visits/create` et `visits/edit`, règle
+  `agent_ids|max:1` dans `VisitController::validateVisit()`, message qui renvoie
+  vers la visite de groupe). Lien « Plusieurs employés ? Passer en visite de
+  groupe » qui préremplit la société (`visits.grouped.create?client_id=`). Un
+  ancien brouillon à plusieurs employés n'en restaure que le premier. Aucune
+  visite existante à plusieurs employés sur le sandbox au 30/12/2026.
+  Tests : `VisitSingleEmployeeTest`, `CollectiveVisitSmokeTest` (adapté).

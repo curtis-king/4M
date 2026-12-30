@@ -97,18 +97,51 @@
             {{-- Stats --}}
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 <div class="rounded-2xl bg-white p-6 shadow-card xl:col-span-2">
-                    <h3 class="text-sm font-semibold text-ink-900">Évolution des encaissements</h3>
-                    <p class="text-xs text-gray-400">Mois par mois (période filtrée)</p>
-                    <div class="mt-4 h-56">
-                        <canvas id="paymentsChart"></canvas>
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-semibold text-ink-900">Évolution des encaissements</h3>
+                            <p class="text-xs text-gray-400">{{ $chart['granularity'] === 'day' ? 'Jour par jour' : 'Mois par mois' }} (période filtrée)</p>
+                        </div>
+                        @if ($chart['labels'])
+                            <div class="flex items-center gap-3 text-xs text-ink-600">
+                                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm" style="background:#17854F"></span>Patients</span>
+                                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm" style="background:#2F6FB5"></span>Assurances</span>
+                            </div>
+                        @endif
                     </div>
-                    @if ($monthlyData->isEmpty())
-                        <p class="mt-2 text-xs text-gray-400">Aucune donnée pour cette période.</p>
+                    @if ($chart['labels'])
+                        <div class="mt-4 h-56">
+                            <canvas id="paymentsChart" role="img" aria-label="Encaissements {{ $chart['granularity'] === 'day' ? 'par jour' : 'par mois' }}, patients et assurances"></canvas>
+                        </div>
+                    @else
+                        <div class="mt-4 flex h-56 items-center justify-center rounded-xl bg-ink-25 text-sm text-ink-600">
+                            Aucun encaissement sur cette période.
+                        </div>
                     @endif
                 </div>
                 <div class="rounded-2xl bg-white p-6 shadow-card">
-                    <h3 class="text-sm font-semibold text-ink-900">Répartition par moyen</h3>
+                    <h3 class="text-sm font-semibold text-ink-900">Répartition par payeur</h3>
                     <p class="text-xs text-gray-400">Période filtrée</p>
+                    @php $payerTotal = array_sum($chart['byPayer']); @endphp
+                    @if ($payerTotal > 0)
+                        <div class="mt-3 flex h-3 overflow-hidden rounded-full bg-ink-100" role="img"
+                            aria-label="Patients {{ round($chart['byPayer']['Patients'] / $payerTotal * 100) }} %, assurances {{ round($chart['byPayer']['Assurances'] / $payerTotal * 100) }} %">
+                            <div style="width: {{ $chart['byPayer']['Patients'] / $payerTotal * 100 }}%; background:#17854F"></div>
+                            <div style="width: {{ $chart['byPayer']['Assurances'] / $payerTotal * 100 }}%; background:#2F6FB5"></div>
+                        </div>
+                        <div class="mt-2 space-y-1 text-sm">
+                            @foreach ($chart['byPayer'] as $label => $amount)
+                                <div class="flex items-center justify-between">
+                                    <span class="inline-flex items-center gap-1.5 text-gray-600"><span class="h-2.5 w-2.5 rounded-sm" style="background: {{ $label === 'Patients' ? '#17854F' : '#2F6FB5' }}"></span>{{ $label }}</span>
+                                    <span class="font-medium text-gray-900">{{ number_format($amount, 0, ',', ' ') }} FCFA <span class="text-xs text-gray-400">({{ round($amount / $payerTotal * 100) }} %)</span></span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="mt-4 text-sm text-gray-400">Aucun encaissement.</p>
+                    @endif
+
+                    <h3 class="mt-6 text-sm font-semibold text-ink-900">Répartition par moyen</h3>
                     @if ($byMethod)
                     <div class="mt-4 space-y-2">
                         @foreach ($byMethod as $key => $m)
@@ -162,9 +195,12 @@
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">{{ $payerLabels[$payment->payer] ?? $payment->payer }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">{{ $payment->reference ?? '—' }}</td>
-                                    <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-medium text-success">{{ number_format($payment->amount, 0, ',', ' ') }}</td>
+                                    <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-medium {{ $payment->amount < 0 ? 'text-danger' : 'text-success' }}">
+                                        @if ($payment->amount < 0)<span class="block text-xs font-normal">Remboursement</span>@endif
+                                        {{ number_format($payment->amount, 0, ',', ' ') }}
+                                    </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-danger' : 'text-gray-400' }}">
-                                        {{ number_format($invoice->amountDue, 0, ',', ' ') }}
+                                        {{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }}
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-right text-sm">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="link">Voir</a>
@@ -242,34 +278,31 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const mc = @json($monthlyData);
-            if (Object.keys(mc).length) {
-                new Chart(document.getElementById('paymentsChart'), {
-                    type: 'line',
-                    data: {
-                        labels: Object.keys(mc),
-                        datasets: [{
-                            data: Object.values(mc),
-                            borderColor: '#17854F',
-                            backgroundColor: 'rgba(23, 133, 79, 0.08)',
-                            fill: true,
-                            tension: 0.4,
-                            pointRadius: 0,
-                            pointHoverRadius: 5,
-                            pointBackgroundColor: '#17854F',
-                            borderWidth: 2,
-                        }],
+            const chart = @json($chart);
+            const canvas = document.getElementById('paymentsChart');
+            if (!canvas || !chart.labels.length) return;
+            const fmt = (v) => Number(v).toLocaleString('fr-FR');
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: chart.labels,
+                    datasets: [
+                        { label: 'Patients', data: chart.patient, backgroundColor: '#17854F', borderRadius: 3, maxBarThickness: 36 },
+                        { label: 'Assurances', data: chart.insurer, backgroundColor: '#2F6FB5', borderRadius: 3, maxBarThickness: 36 },
+                    ],
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (c) => c.dataset.label + ' : ' + fmt(c.parsed.y) + ' FCFA' } },
                     },
-                    options: {
-                        plugins: { legend: { display: false } },
-                        scales: {
-                            x: { grid: { display: false }, ticks: { color: '#9AA19C' } },
-                            y: { grid: { color: '#ECEEEC' }, ticks: { color: '#9AA19C', callback: (v) => v.toLocaleString('fr-FR') } },
-                        },
-                        maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { color: '#5E6661', autoSkip: true, maxRotation: 0 } },
+                        y: { stacked: true, beginAtZero: true, grid: { color: '#ECEEEC' }, ticks: { color: '#5E6661', callback: fmt } },
                     },
-                });
-            }
+                },
+            });
         });
     </script>
 </x-app-layout>

@@ -195,4 +195,31 @@ class FinanceExportTest extends TestCase
         $this->assertEqualsWithDelta(5000.0, $debit, 0.01);
         $this->assertEqualsWithDelta($debit, $credit, 0.01);
     }
+
+    public function test_sales_and_receipts_files_can_be_downloaded(): void
+    {
+        foreach (['view financial data', 'export financial data'] as $permission) {
+            \Spatie\Permission\Models\Permission::firstOrCreate(['name' => $permission]);
+        }
+        $this->user->givePermissionTo(['view financial data', 'export financial data']);
+
+        $invoice = $this->buildInvoice($this->buildClient(), 5000, 1);
+        Payment::create([
+            'invoice_id' => $invoice->id,
+            'amount' => 5000,
+            'payment_date' => now(),
+            'method' => 'especes',
+            'reference' => 'REG-002',
+            'payer' => 'patient',
+        ]);
+
+        foreach (['finance.exports.sales', 'finance.exports.receipts'] as $route) {
+            $response = $this->actingAs($this->user)->get(route($route))->assertOk();
+
+            // Le contenu n'est produit qu'à l'envoi : il faut le lire pour détecter une erreur.
+            $content = $response->streamedContent();
+            $this->assertStringStartsWith("\xEF\xBB\xBF", $content);
+            $this->assertStringContainsString($invoice->number, $content);
+        }
+    }
 }

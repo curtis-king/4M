@@ -3,7 +3,9 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppearanceController;
 use App\Http\Controllers\BalanceStatementController;
+use App\Http\Controllers\BulkActionController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\ClientFieldsController;
 use App\Http\Controllers\CompanySettingController;
 use App\Http\Controllers\DashboardController;
@@ -186,6 +188,14 @@ Route::middleware('auth')->group(function () {
             Route::get('/{invoice}/print', [InvoiceController::class, 'print'])->name('print');
             Route::post('/{invoice}/certify', [InvoiceController::class, 'certify'])->name('certify');
         });
+
+        // Avoirs sur facture certifiée SFEC (doc/avoirs.md).
+        Route::middleware('permission:create credit note')->group(function () {
+            Route::get('/{invoice}/avoir/create', [CreditNoteController::class, 'create'])->name('credit-note.create');
+            Route::post('/{invoice}/avoir', [CreditNoteController::class, 'store'])->name('credit-note.store');
+        });
+        Route::post('/{invoice}/avoir/rembourser', [CreditNoteController::class, 'refund'])->name('credit-note.refund')
+            ->middleware(['permission:manage payments', 'permission:view financial data']);
     });
 
     // Devis
@@ -225,6 +235,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/caisse', [PaymentController::class, 'daily'])->name('daily');
     });
 
+    // Actions groupées des listes (doc/actions-groupees.md) : droits vérifiés par action.
+    Route::prefix('bulk/{list}')->name('bulk.')->where(['list' => '[a-z-]+'])->group(function () {
+        Route::post('/preview', [BulkActionController::class, 'preview'])->name('preview');
+        Route::post('/export', [BulkActionController::class, 'export'])->name('export');
+        Route::post('/print', [BulkActionController::class, 'print'])->name('print');
+        Route::post('/', [BulkActionController::class, 'run'])->name('run');
+    });
+
     // Prestations de services
     Route::middleware('permission:view visits')->prefix('visits')->name('visits.')->group(function () {
         Route::get('/', [VisitController::class, 'index'])->name('index');
@@ -239,6 +257,11 @@ Route::middleware('auth')->group(function () {
                 ->name('grouped.agents.store')
                 ->middleware('permission:edit client');
         });
+
+        // Employé créé depuis une visite individuelle (création ou modification).
+        Route::post('/agents', [VisitController::class, 'groupedStoreAgent'])
+            ->name('agents.store')
+            ->middleware(['permission:edit client', 'permission:create visit|edit visit']);
 
         Route::get('/batch/{batch}', [VisitController::class, 'batchShow'])->name('batch.show');
         Route::post('/batch/{batch}/invoice', [VisitInvoiceController::class, 'storeBatch'])

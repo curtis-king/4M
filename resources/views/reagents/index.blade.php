@@ -19,7 +19,7 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$reagents->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <div class="p-6 border-b border-gray-200">
                     <form method="GET" class="flex gap-3">
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Rechercher..."
@@ -38,6 +38,9 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nom</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Référence</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unité</th>
@@ -51,7 +54,10 @@
                         <tbody class="bg-white divide-y divide-gray-200">
                             @forelse ($reagents as $reagent)
                                 @php $isLow = $reagent->quantity <= $reagent->min_quantity; @endphp
-                                <tr class="{{ $isLow ? 'bg-red-50' : 'hover:bg-gray-50' }}">
+                                <tr class="{{ $isLow ? 'bg-red-50' : 'hover:bg-gray-50' }}" @if ($bulk['actions']) :class="isSelected({{ $reagent->id }}) && '!bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$reagent->id" :label="$reagent->name" /></td>
+                                    @endif
                                     <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900 text-sm">{{ $reagent->name }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $reagent->reference ?? '—' }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $reagent->unit }}</td>
@@ -86,15 +92,15 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="px-6 py-12 text-center text-gray-500">Aucun réactif trouvé.</td>
+                                    <td colspan="{{ (8) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-12 text-center text-gray-500">Aucun réactif trouvé.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
 
-                <div class="px-6 py-4">{{ $reagents->withQueryString()->links() }}</div>
-            </div>
+                <div class="{{ $bulk['actions'] ? 'pb-20' : '' }} px-6 py-4">{{ $reagents->withQueryString()->links() }}</div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>

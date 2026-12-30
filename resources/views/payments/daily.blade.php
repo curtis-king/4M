@@ -90,7 +90,10 @@
                                             @if ($payment->payer === 'assurance')<span class="text-xs text-info">· assurance</span>@endif
                                         </td>
                                         <td class="px-5 py-2.5 text-ink-600">{{ \App\Support\Ui::label($payment->method) }}{{ $payment->reference ? ' · '.$payment->reference : '' }}</td>
-                                        <td class="px-5 py-2.5 text-right font-medium tabular-nums">{{ \App\Support\Ui::money($payment->amount) }}</td>
+                                        <td class="px-5 py-2.5 text-right font-medium tabular-nums {{ $payment->amount < 0 ? 'text-danger' : '' }}">
+                                            @if ($payment->amount < 0)<span class="mr-1 text-xs font-normal">Remboursement</span>@endif
+                                            {{ \App\Support\Ui::money($payment->amount) }}
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

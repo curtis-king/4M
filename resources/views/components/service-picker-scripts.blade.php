@@ -56,6 +56,7 @@
     /**
      * À étaler dans l'objet x-data des formulaires :
      * ...servicePickerMixin(options, optionsUrl, quickUpdateUrl, editUrl, csrfToken, { collection: 'items' })
+     * keepManualPrice : true pour ne pas remplacer un prix saisi à la main (visite groupée).
      */
     window.servicePickerMixin = function (initialOptions, optionsUrl, quickUpdateUrl, editUrl, csrfToken, config) {
         config = config || {};
@@ -204,7 +205,9 @@
                     const old = (previousOptions || []).find(x => String(x.id) === String(item.service_id));
                     // On ne remplace la description que si elle n'a pas été modifiée à la main.
                     if (old && item.description === old.name) item.description = s.name;
-                    item.unit_price = self.servicePriceFor(s);
+                    const manualPrice = config.keepManualPrice
+                        && (!old || Number(item.unit_price) !== Number(self.servicePriceFor(old)));
+                    if (!manualPrice) item.unit_price = self.servicePriceFor(s);
                     if (s.is_alimentaire && self.invoiceType !== undefined) {
                         self.invoiceType = 'controle_alimentaire';
                     }

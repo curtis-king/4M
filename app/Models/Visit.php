@@ -92,7 +92,9 @@ class Visit extends Model
      */
     public function billingItems(): HasMany
     {
-        return $this->hasMany(InvoiceItem::class, 'source_visit_id');
+        // Les lignes d'un avoir reprennent la visite pour l'impression, mais ne la facturent pas.
+        return $this->hasMany(InvoiceItem::class, 'source_visit_id')
+            ->whereDoesntHave('invoice', fn ($q) => $q->where('document_type', 'credit_note'));
     }
 
     /**
@@ -105,7 +107,8 @@ class Visit extends Model
                 $query->where(function ($q) {
                     $q->where('is_statement', true)->orWhere('document_type', 'periodic');
                 })->where('document_type', '!=', 'visit');
-            });
+            })
+            ->whereDoesntHave('invoice', fn ($q) => $q->where('document_type', 'credit_note'));
     }
 
     public function visitInvoice(): HasOne

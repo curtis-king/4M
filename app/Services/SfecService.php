@@ -94,6 +94,10 @@ class SfecService
                 }
             }
 
+            if ($invoice->isCreditNote() && ($hint = $this->creditNoteRefusal($response->status()))) {
+                throw new SfecException($hint.' Détail SFEC : '.$this->formatError($response->status(), $response->json()));
+            }
+
             throw new SfecException($this->formatError($response->status(), $response->json()));
         }
 
@@ -417,6 +421,10 @@ class SfecService
             'items' => $formattedItems,
         ];
 
+        if ($invoice->isCreditNote()) {
+            $payload = $this->withCreditNoteReference($invoice, $payload);
+        }
+
         $this->assertPayloadConsistency($payload);
 
         return $payload;
@@ -566,6 +574,42 @@ class SfecService
         }
 
         return $phone;
+    }
+
+    /**
+     * Avoir (doc/avoirs.md) : type creditNote et référence à la facture
+     * d'origine certifiée. SFEC n'accepte qu'un avoir par facture.
+     */
+    protected function withCreditNoteReference(Invoice $invoice, array $payload): array
+    {
+        $origin = $invoice->relationLoaded('creditedInvoice') ? $invoice->creditedInvoice : $invoice->creditedInvoice()->first();
+
+        if (! $origin?->sfec_certified || ! $origin->sfec_certification_number) {
+            throw new SfecException('La facture d\'origine de cet avoir n\'est pas certifiée SFEC.');
+        }
+
+        return array_merge($payload, [
+            'invoice_type' => 'creditNote',
+            // Numéro de la facture d'origine tel qu'envoyé à SFEC (invoice_id).
+            'reference_invoice_id' => $origin->number,
+            'external_credit_note_number' => $invoice->number,
+            'original_sfec_invoice_number' => $origin->sfec_certification_number,
+            // Un avoir ne reçoit pas de paiement.
+            'payment_method' => null,
+            'payment_reference' => null,
+            'payment_date' => null,
+        ]);
+    }
+
+    /** Explication en clair des refus SFEC propres aux avoirs. */
+    protected function creditNoteRefusal(int $status): ?string
+    {
+        return match ($status) {
+            404 => 'SFEC ne retrouve pas la facture d\'origine de cet avoir.',
+            409 => 'SFEC refuse l\'avoir : la facture d\'origine a déjà un avoir certifié (un seul avoir par facture).',
+            400 => 'SFEC refuse l\'avoir : la facture d\'origine n\'est pas certifiée ou est elle-même un avoir, ou des données sont invalides.',
+            default => null,
+        };
     }
 
     protected function formatError(int $status, ?array $body): string

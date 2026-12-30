@@ -12,7 +12,7 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <x-flash class="mb-4" />
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$services->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <nav aria-label="Groupes d'examens" class="flex flex-wrap gap-2 border-b border-ink-100 px-6 pt-6 pb-4">
                     <a href="{{ route('services.index', request()->except(['group', 'category_id'])) }}"
                         @if ($group === null) aria-current="page" @endif
@@ -71,8 +71,12 @@
                         @continue
                     @endif
                     <div class="{{ ! $loop->first ? 'border-t border-ink-100' : '' }}" x-data="{ open: @js($expandAll) }">
+                        <div class="flex items-stretch bg-ink-25 border-b border-ink-100">
+                        @if ($bulk['actions'])
+                            <label class="flex items-center pl-4 pr-1"><x-bulk.check-group :ids="$catServices->pluck('id')->all()" :label="'la famille '.$cat->name" /></label>
+                        @endif
                         <button type="button" @click="open = !open" :aria-expanded="open.toString()"
-                            class="w-full text-left px-6 py-3 flex items-center justify-between gap-4 bg-ink-25 border-b border-ink-100 hover:bg-ink-200">
+                            class="w-full text-left px-6 py-3 flex items-center justify-between gap-4 hover:bg-ink-200">
                             <div>
                                 <h3 class="flex items-center gap-2 font-semibold text-sm text-ink-900">
                                     {{ $cat->name }}
@@ -89,10 +93,14 @@
                                 <svg class="h-4 w-4 transition-transform" :class="open && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
                             </span>
                         </button>
+                        </div>
                         <div class="overflow-x-auto" x-show="open" x-cloak>
                             <table class="min-w-full divide-y divide-ink-100">
                                 <thead class="bg-ink-25">
                                     <tr>
+                                        @if ($bulk['actions'])
+                                            <th class="w-10 py-3 pl-4 pr-0"></th>
+                                        @endif
                                         <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Nom</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Code</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-ink-600 uppercase tracking-wider">Code SFEC</th>
@@ -107,7 +115,10 @@
                                 </thead>
                                 <tbody class="bg-white divide-y divide-ink-100">
                                     @foreach ($catServices as $service)
-                                        <tr class="hover:bg-ink-25">
+                                        <tr class="hover:bg-ink-25" @if ($bulk['actions']) :class="isSelected({{ $service->id }}) && '!bg-primary-50'" @endif>
+                                            @if ($bulk['actions'])
+                                                <td class="py-4 pl-4 pr-0"><x-bulk.check :id="$service->id" :label="$service->name" /></td>
+                                            @endif
                                             <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900 text-sm">{{ $service->name }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $service->code ?? '—' }}</td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $service->classification_code ?? '—' }}</td>
@@ -143,7 +154,10 @@
                 @empty
                     <div class="px-6 py-12 text-center text-sm text-ink-600">Aucun service trouvé.</div>
                 @endforelse
-            </div>
+                @if ($bulk['actions'])
+                    <div class="h-16"></div>
+                @endif
+            </x-bulk.scope>
 
             @if ($group === 'alimentaire')
                 <div class="mt-6 bg-white shadow-card rounded-2xl overflow-hidden">

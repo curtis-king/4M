@@ -24,6 +24,12 @@ class PaymentRecorder
         return DB::transaction(function () use ($invoice, $data) {
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
+            if ($invoice->isCreditNote()) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Un avoir ne reçoit pas de paiement.',
+                ]);
+            }
+
             if (in_array($invoice->status, ['brouillon', 'annulee'], true)) {
                 throw ValidationException::withMessages([
                     'amount' => 'Cette facture ne peut pas recevoir de paiement.',
@@ -46,22 +52,9 @@ class PaymentRecorder
                 ]);
             }
 
+            // Le crochet Payment::created recalcule montant réglé et statuts
+            // (Invoice::syncPaidAmount, qui tient compte des avoirs).
             $payment = $invoice->payments()->create($data);
-
-            $paidAmount = (float) $invoice->payments()->sum('amount');
-            $invoice->paid_amount = $paidAmount;
-
-            if ($paidAmount >= (float) $invoice->total - 0.01) {
-                $invoice->status = 'payee';
-                $invoice->payment_status = 'payee';
-            } elseif ($paidAmount > 0) {
-                $invoice->status = 'partiel';
-                $invoice->payment_status = 'acompte';
-            } else {
-                $invoice->payment_status = 'a_credit';
-            }
-
-            $invoice->save();
 
             return $payment;
         });

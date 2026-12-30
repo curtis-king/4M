@@ -25,7 +25,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <form method="POST" action="{{ route('visits.store') }}" x-data="visitForm()" @quick-client-created.window="onClientCreated($event.detail)" @quick-contract-created.window="onContractCreated($event.detail)" @quick-agent-created.window="onAgentCreated($event.detail)" @include('components.form-draft-attrs', ['formKey' => $formKey, 'draftMeta' => $draftMeta]) class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     @csrf
                     <x-form-draft-banner class="lg:col-span-2" />
                 <div class="min-w-0 space-y-6">
@@ -110,46 +110,8 @@
                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                             @enderror
                         </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">Patient(s) — employés de la société</label>
-                            <div x-show="agents.length" class="mt-1 space-y-2">
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                    </div>
-                                    <input type="text" x-model="agentSearch"
-                                        placeholder="Rechercher un employé (nom ou matricule)..."
-                                        class="w-full pl-10 rounded-lg border-gray-300 shadow-sm text-sm">
-                                </div>
-                                <div x-show="filteredAgents.length" class="flex flex-wrap gap-2">
-                                    <template x-for="a in filteredAgents" :key="a.id">
-                                        <label class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 transition"
-                                            :class="selectedAgentIds.includes(String(a.id)) ? 'border-blue-300 bg-blue-50 text-blue-700' : 'text-gray-700'">
-                                            <input type="checkbox" name="agent_ids[]" :value="String(a.id)" x-model="selectedAgentIds"
-                                                class="rounded border-gray-300 text-blue-600 focus:ring-primary-500">
-                                            <span x-text="a.name + (a.matricule ? ' (' + a.matricule + ')' : '')"></span>
-                                        </label>
-                                    </template>
-                                    <span x-show="selectedAgentIds.length > 1"
-                                        class="inline-flex items-center text-xs text-gray-400">
-                                        <strong class="mr-1" x-text="selectedAgentIds.length"></strong> employé(s) sélectionné(s)
-                                    </span>
-                                </div>
-                                <p x-show="!filteredAgents.length && agentSearch" class="text-xs text-gray-400">
-                                    Aucun employé ne correspond à la recherche.
-                                </p>
-                            </div>
-                            <p x-show="!agents.length" class="mt-1 text-xs text-gray-400">
-                                <span x-text="clientId ? 'Patient particulier : aucun employé à choisir.' : 'Choisissez d\'abord le patient ou la société.'"></span>
-                            </p>
-                        </div>
-                        <div>
-                            <label for="beneficiary_name" class="block text-sm font-medium text-gray-700">Patient hors liste</label>
-                            <input type="text" name="beneficiary_name" id="beneficiary_name" value="{{ old('beneficiary_name') }}"
-                                placeholder="Nom du patient s'il n'est pas dans la liste…"
-                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                            <p class="mt-1 text-xs text-gray-400">Facultatif — uniquement si la personne n'est pas dans la liste des employés.</p>
-                        </div>
+                        @include('visits._agent-picker', ['showGroupLink' => true])
+                    </div>
 
                     </section>
                     <section class="rounded-2xl bg-white p-5 shadow-card sm:p-6">
@@ -375,10 +337,12 @@
     @can('edit client')
         <x-quick-contract-modal :insurers="$insurers" />
     @endcan
+    <x-quick-agent-modal />
 
     <script>
         function visitForm() {
             return {
+                ...window.visitAgentPicker(),
                 clientId: '{{ $selectedClient?->id }}',
                 clientSearch: @json($selectedClient?->name ?? ''),
                 selectedContractId: '{{ old('insurance_contract_id') }}',
@@ -386,7 +350,6 @@
                 clients: @json($clientOptions),
                 contracts: [],
                 agents: [],
-                agentSearch: '',
                 rows: @json(old('exam_items', $defaultExamRow)),
                 globalDiscount: @json((float)(old('discount_value', 0))),
                 isAlimentaire: @json((bool) (old('produit_alimentaire') || old('numero_lot') || old('origine_produit') || old('date_prelevement') || old('type_controle') || old('statut_resultat'))),
@@ -420,7 +383,7 @@
                             paymentAmount: f.str(this.paymentAmount),
                             paymentTouched: !!this.paymentTouched,
                             paymentMethod: f.str(this.paymentMethod),
-                            fields: f.readAll(this.$el, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']),
+                            fields: f.readAll(this.$el, ['objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']),
                         };
                     },
                     async apply(payload) {
@@ -441,7 +404,7 @@
                         this.paymentTouched = !!payload.paymentTouched;
                         this.paymentMethod = allowedMethods.includes(payload.paymentMethod) ? payload.paymentMethod : 'especes';
                         this.agentSearch = '';
-                        f.writeAll(this.$el, payload.fields || {}, ['beneficiary_name', 'objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']);
+                        f.writeAll(this.$el, payload.fields || {}, ['objet', 'visit_date', 'produit_alimentaire', 'numero_lot', 'origine_produit', 'date_prelevement', 'type_controle', 'statut_resultat', 'notes', 'print_invoice']);
                         if (this.clientId) {
                             try { await this.loadClientData(); } catch (e) {}
                         } else {
@@ -449,7 +412,9 @@
                             this.agents = [];
                         }
                         this.selectedContractId = desiredContract && this.contracts.some(c => String(c.id) === desiredContract) ? desiredContract : '';
-                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id));
+                        // Une visite = un patient : un ancien brouillon à plusieurs employés n'en garde qu'un.
+                        this.selectedAgentIds = desiredAgents.filter(id => this.agents.some(a => String(a.id) === id)).slice(0, 1);
+                        this.syncAgentLabel();
                     },
                 }),
 
@@ -462,14 +427,6 @@
                     if (!q) return this.clients;
                     return this.clients.filter(c =>
                         c.name.toLowerCase().includes(q) || (c.display_type || '').toLowerCase().includes(q)
-                    );
-                },
-
-                get filteredAgents() {
-                    const q = (this.agentSearch || '').toLowerCase().trim();
-                    if (!q) return this.agents;
-                    return this.agents.filter(a =>
-                        (a.name || '').toLowerCase().includes(q) || (a.matricule || '').toLowerCase().includes(q)
                     );
                 },
 
@@ -610,6 +567,8 @@
                     this.contracts = [];
                     this.agents = [];
                     this.agentSearch = '';
+                    this.agentOpen = false;
+                    this.clientType = '';
                     this.selectedAgentIds = [];
                     this.selectedContractId = '';
                     if (!this.clientId) {
@@ -620,6 +579,7 @@
                     return fetch(`/invoices/api/client/${this.clientId}`).then(r => r.json()).then(d => {
                         if (String(this.clientId) !== requestedId) return;
                         this.agents = d.client.agents || [];
+                        this.clientType = d.client.type || '';
                         const serverContracts = (d.client.insurance_contracts || [])
                             .filter(c => c.is_active)
                             .map(c => ({
@@ -650,7 +610,14 @@
                     if (this.rows.some(r => r.service_id && this.serviceOptions.some(s => String(s.id) === String(r.service_id) && s.is_alimentaire))) {
                         this.isAlimentaire = true;
                     }
-                    if (this.clientId) this.loadClientData();
+                    if (this.clientId) {
+                        // Après une erreur de validation : garder l'employé déjà choisi.
+                        const keep = (this.selectedAgentIds || []).map(String);
+                        this.loadClientData().then(() => {
+                            this.selectedAgentIds = keep.filter(id => this.agents.some(a => String(a.id) === id)).slice(0, 1);
+                            this.syncAgentLabel();
+                        });
+                    }
                     this.$watch('selectedContractId', () => {
                         this.coverageRate = this.coverage ? parseFloat(this.coverage.coverage_rate) : 0;
                     });

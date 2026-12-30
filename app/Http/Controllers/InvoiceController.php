@@ -12,6 +12,7 @@ use App\Services\FormDraftService;
 use App\Services\SfecException;
 use App\Services\SfecService;
 use App\Support\Audit;
+use App\Support\Bulk\Lists\InvoiceBulkList;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -23,47 +24,8 @@ class InvoiceController extends Controller
     {
         $query = Invoice::with(['client', 'agent', 'insuranceContract.insurer']);
 
-        if ($request->boolean('certified')) {
-            $query->where('sfec_certified', true);
-        }
-
-        if ($request->boolean('statement')) {
-            $query->periodic();
-        }
-
-        if ($request->boolean('overdue')) {
-            $query->overdue();
-        }
-
-        if ($request->boolean('controle_alimentaire')) {
-            $query->where('invoice_type', 'controle_alimentaire');
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('number', 'like', "%{$search}%")
-                    ->orWhere('voucher_number', 'like', "%{$search}%")
-                    ->orWhere('pec_number', 'like', "%{$search}%")
-                    ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
-            });
-        }
-
-        if ($request->filled('date_from')) {
-            $query->where('date', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->where('date', '<=', $request->date_to);
-        }
+        $bulkList = app(InvoiceBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $statsQuery = clone $query;
         $totalFacture = (clone $statsQuery)->sum('total');
@@ -73,7 +35,14 @@ class InvoiceController extends Controller
 
         $invoices = $query->latest('date')->paginate(15)->appends($request->query());
 
-        return view('invoices.index', compact('invoices', 'totalFacture', 'totalEncaisse', 'totalRestant', 'nbFacturesFiltrees'));
+        $bulk = [
+            'list' => 'invoices',
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $invoices->total(),
+        ];
+
+        return view('invoices.index', compact('invoices', 'totalFacture', 'totalEncaisse', 'totalRestant', 'nbFacturesFiltrees', 'bulk'));
     }
 
     public function create(Request $request)
@@ -210,7 +179,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'visit.agents', 'visit.agent', 'visit.client', 'periodicInclusion.periodicInvoice.client']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'visit.agents', 'visit.agent', 'visit.client', 'periodicInclusion.periodicInvoice.client', 'creditedInvoice', 'creditNote']);
         $payments = $invoice->payments()->latest('payment_date')->get();
 
         return view('invoices.show', compact('invoice', 'payments'));
@@ -218,6 +187,10 @@ class InvoiceController extends Controller
 
     public function edit(Invoice $invoice)
     {
+        if ($invoice->isCreditNote()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Un avoir ne se modifie pas : supprimez le brouillon et créez-en un nouveau.');
+        }
+
         if ($invoice->status !== 'brouillon') {
             return redirect()->route('invoices.show', $invoice)->with('error', 'Seules les factures en brouillon peuvent être modifiées.');
         }
@@ -243,6 +216,10 @@ class InvoiceController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
+        if ($invoice->isCreditNote()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Un avoir ne se modifie pas : supprimez le brouillon et créez-en un nouveau.');
+        }
+
         if ($invoice->status !== 'brouillon') {
             return redirect()->route('invoices.show', $invoice)->with('error', 'Seules les factures en brouillon peuvent être modifiées.');
         }
@@ -333,16 +310,8 @@ class InvoiceController extends Controller
 
     public function destroy(Invoice $invoice)
     {
-        if ($invoice->sfec_certified) {
-            return redirect()->route('invoices.index')->with('error', 'Une facture certifiée SFEC ne peut pas être supprimée.');
-        }
-
-        if (! in_array($invoice->status, ['brouillon', 'annulee'])) {
-            return redirect()->route('invoices.index')->with('error', 'Facture non supprimable.');
-        }
-
-        if ($invoice->isIncludedInActivePeriodic()) {
-            return redirect()->route('invoices.show', $invoice)->with('error', "Cette facture de visite est incluse dans une facture périodique active. Annulez d'abord la facture périodique.");
+        if ($reason = $invoice->deletionBlocker()) {
+            return redirect()->route('invoices.show', $invoice)->with('error', 'Suppression impossible : '.$reason.'.');
         }
 
         $invoice->delete();
@@ -364,28 +333,8 @@ class InvoiceController extends Controller
         $updates = [];
 
         if ($request->filled('status')) {
-            if ($invoice->sfec_certified && $request->status !== $invoice->status) {
-                return back()->with('error', 'Une facture certifiée SFEC ne peut plus changer de statut.');
-            }
-
-            $allowed = match ($invoice->status) {
-                'brouillon' => ['brouillon', 'envoyee', 'annulee'],
-                'envoyee' => ['brouillon', 'envoyee', 'payee', 'partiel', 'annulee'],
-                'partiel' => ['envoyee', 'partiel', 'payee', 'annulee'],
-                'payee' => ['payee', 'annulee'],
-                'annulee' => ['annulee', 'brouillon'],
-                default => [],
-            };
-
-            if (! in_array($request->status, $allowed, true)) {
-                return back()->with('error', 'Transition de statut non autorisée.');
-            }
-
-            // Une facture périodique annulée a libéré ses visites : la rétablir
-            // après leur refacturation les compterait deux fois.
-            if ($invoice->status === 'annulee' && $request->status !== 'annulee'
-                && $invoice->includedVisitInvoices()->whereHas('periodicInclusion')->exists()) {
-                return back()->with('error', 'Impossible de rétablir cette facture : certaines de ses visites ont été reprises dans une autre facture périodique.');
+            if ($reason = $invoice->statusTransitionBlocker($request->status)) {
+                return back()->with('error', 'Changement de statut impossible : '.$reason.'.');
             }
 
             $updates['status'] = $request->status;
@@ -402,7 +351,7 @@ class InvoiceController extends Controller
 
     public function print(Request $request, Invoice $invoice)
     {
-        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator']);
+        $invoice->load(['client', 'agent', 'insuranceContract.insurer', 'items.service.category', 'items.sourceVisit.examLines.service', 'payments', 'creator', 'creditedInvoice']);
         $company = CompanySetting::instance();
 
         return view('invoices.print', [
@@ -414,12 +363,8 @@ class InvoiceController extends Controller
 
     public function certify(Request $request, Invoice $invoice, SfecService $sfec)
     {
-        if ($invoice->sfec_certified) {
-            return back()->with('error', 'Facture déjà certifiée SFEC.');
-        }
-
-        if ($invoice->status === 'brouillon') {
-            return back()->with('error', 'Envoyez d\'abord la facture avant de la certifier.');
+        if ($reason = $invoice->certificationBlocker()) {
+            return back()->with('error', 'Certification impossible : '.$reason.'.');
         }
 
         // Le montant dû transmis à SFEC est le net à payer de la facture
@@ -435,6 +380,14 @@ class InvoiceController extends Controller
         Audit::log('action', $invoice->fresh(), [
             'sfec_certification_number' => $invoice->fresh()->sfec_certification_number,
         ]);
+
+        if ($invoice->isCreditNote()) {
+            $origin = $invoice->creditedInvoice()->first();
+
+            return back()->with('success', 'Avoir certifié SFEC. '.($origin && $origin->status === 'annulee'
+                ? 'La facture '.$origin->number.' est annulée par cet avoir.'
+                : 'Le reste à payer de la facture '.$origin?->number.' est réduit de '.\App\Support\Ui::money($invoice->total).' FCFA.'));
+        }
 
         return back()->with('success', 'Facture certifiée SFEC avec succès.');
     }

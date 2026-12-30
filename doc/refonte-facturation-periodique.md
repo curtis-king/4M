@@ -1365,3 +1365,22 @@ Demandes de la cliente, annotées sur une impression du 26/12/2026.
 Tests : `tests/Feature/FlexibleBillingTest.php`
 (`test_preview_leaves_out_services_already_billed`), `PeriodicInvoiceTest.php`,
 `UiLotFiveTest.php`.
+
+## 16. Facturation groupée des visites (29/12/2026)
+
+Changement de **parcours** uniquement (aucune règle de calcul modifiée), voir
+`doc/actions-groupees.md` :
+
+- Liste des visites : sélection multiple (ou tout le filtre, 200 au plus) puis
+  « Facturer ». Chaque visite reçoit **sa** facture de visite via
+  `VisitInvoiceService::createFromVisit()` (mêmes règles qu'au § 14 : ticket =
+  part patient pour une visite assurée). Option « Émettre directement » :
+  passage au statut `envoyee`, comme l'encaissement depuis la visite (§ 15).
+- Chaque visite est traitée dans sa propre transaction ; une visite refusée
+  (non réalisée, déjà facturée, sans examen) est ignorée avec sa raison, les
+  autres sont facturées.
+- « Facturer le lot » d'une visite de groupe (`VisitInvoiceController::storeBatch`)
+  suit désormais la même logique : une visite en erreur n'annule plus tout le lot.
+- La part assureur / entreprise reste facturée par l'écran « À facturer » (§ 15).
+
+Tests : `tests/Feature/BulkVisitActionsTest.php`.

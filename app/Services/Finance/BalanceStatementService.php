@@ -26,22 +26,21 @@ class BalanceStatementService
         $toSql = $toDate->toDateString();
 
         // Solde reporté : tout ce qui précède la période.
-        $openingInvoiced = (float) Invoice::query()
+        // Les avoirs certifiés viennent en négatif ; une facture annulée par
+        // avoir reste comptée (l'avoir la contre-passe) — doc/avoirs.md, § 6.
+        $openingInvoiced = Invoice::netRevenue(Invoice::query()
             ->where('client_id', $client->id)
-            ->where('status', '!=', 'annulee')
-            ->whereDate('date', '<', $fromSql)
-            ->sum('total');
+            ->whereDate('date', '<', $fromSql));
 
         $openingPaid = (float) Payment::query()
-            ->whereHas('invoice', fn ($query) => $query
-                ->where('client_id', $client->id)
-                ->where('status', '!=', 'annulee'))
+            ->whereIn('invoice_id', $this->countedInvoiceIds($client))
             ->whereDate('payment_date', '<', $fromSql)
             ->sum('amount');
 
         $invoices = Invoice::query()
+            ->with('creditedInvoice:id,number')
             ->where('client_id', $client->id)
-            ->where('status', '!=', 'annulee')
+            ->countsInRevenue()
             ->whereBetween('date', [$fromSql, $toSql])
             ->orderBy('date')
             ->orderBy('number')
@@ -49,9 +48,7 @@ class BalanceStatementService
 
         $payments = Payment::query()
             ->with(['invoice:id,number,client_id,status'])
-            ->whereHas('invoice', fn ($query) => $query
-                ->where('client_id', $client->id)
-                ->where('status', '!=', 'annulee'))
+            ->whereIn('invoice_id', $this->countedInvoiceIds($client))
             ->whereBetween('payment_date', [$fromSql, $toSql])
             ->orderBy('payment_date')
             ->orderBy('id')
@@ -66,8 +63,8 @@ class BalanceStatementService
                 'type' => 'invoice',
                 'piece' => $invoice->number,
                 'label' => $this->invoiceLabel($invoice),
-                'debit' => (float) $invoice->total,
-                'credit' => 0.0,
+                'debit' => $invoice->isCreditNote() ? 0.0 : (float) $invoice->total,
+                'credit' => $invoice->isCreditNote() ? (float) $invoice->total : 0.0,
                 'status' => $invoice->status,
                 'status_badge' => $invoice->status_badge,
                 'due_date' => $invoice->due_date,
@@ -82,8 +79,9 @@ class BalanceStatementService
                 'type' => 'payment',
                 'piece' => $payment->reference ?: ($payment->invoice?->number ?? 'P-'.$payment->id),
                 'label' => $this->paymentLabel($payment),
-                'debit' => 0.0,
-                'credit' => (float) $payment->amount,
+                // Un remboursement (montant négatif) augmente la dette du client.
+                'debit' => (float) $payment->amount < 0 ? -(float) $payment->amount : 0.0,
+                'credit' => (float) $payment->amount > 0 ? (float) $payment->amount : 0.0,
                 'status' => null,
                 'status_badge' => null,
                 'due_date' => null,
@@ -136,16 +134,16 @@ class BalanceStatementService
     public function clientBalances(): Collection
     {
         $invoices = Invoice::query()
-            ->where('status', '!=', 'annulee')
+            ->countsInRevenue()
             ->whereNotNull('client_id')
-            ->selectRaw('client_id, SUM(total) as invoiced, COUNT(*) as invoice_count')
+            ->selectRaw('client_id, SUM('.Invoice::SIGNED_TOTAL_SQL.') as invoiced, COUNT(*) as invoice_count')
             ->groupBy('client_id')
             ->get()
             ->keyBy('client_id');
 
         $payments = Payment::query()
             ->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
-            ->where('invoices.status', '!=', 'annulee')
+            ->whereIn('payments.invoice_id', Invoice::query()->countsInRevenue()->select('id'))
             ->selectRaw('invoices.client_id, SUM(payments.amount) as paid, COUNT(payments.id) as payment_count')
             ->groupBy('invoices.client_id')
             ->get()
@@ -185,8 +183,27 @@ class BalanceStatementService
             ->values();
     }
 
+    /** Solde actuel d'un client, net des avoirs ; négatif = crédit en sa faveur. */
+    public function balanceFor(Client $client): float
+    {
+        $invoiced = Invoice::netRevenue(Invoice::query()->where('client_id', $client->id)->where('status', '!=', 'brouillon'));
+        $paid = (float) Payment::query()->whereIn('invoice_id', $this->countedInvoiceIds($client))->sum('amount');
+
+        return round($invoiced - $paid, 2);
+    }
+
+    /** Sous-requête : documents du client qui comptent dans les soldes. */
+    protected function countedInvoiceIds(Client $client)
+    {
+        return Invoice::query()->where('client_id', $client->id)->countsInRevenue()->select('id');
+    }
+
     protected function invoiceLabel(Invoice $invoice): string
     {
+        if ($invoice->isCreditNote()) {
+            return 'Avoir'.($invoice->creditedInvoice ? ' sur la facture '.$invoice->creditedInvoice->number : '');
+        }
+
         if ($invoice->is_statement) {
             return 'Facture mensuelle';
         }
@@ -215,7 +232,7 @@ class BalanceStatementService
             default => 'Règlement',
         };
 
-        $label = 'Encaissement · '.$method.' · '.$payer;
+        $label = ((float) $payment->amount < 0 ? 'Remboursement' : 'Encaissement').' · '.$method.' · '.$payer;
 
         if ($payment->reference) {
             $label .= ' · Réf. '.$payment->reference;

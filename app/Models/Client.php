@@ -103,4 +103,25 @@ class Client extends Model
             default => 'Particulier',
         };
     }
+
+    /**
+     * Raison pour laquelle la fiche ne peut pas être supprimée, ou null.
+     * Un assureur qui porte des prises en charge est aussi conservé : sa
+     * suppression effacerait en cascade la couverture de ses assurés.
+     */
+    public function deletionBlocker(): ?string
+    {
+        $documents = array_filter([
+            'facture(s)' => $this->invoices()->count(),
+            'visite(s)' => $this->visits()->count(),
+            'devis' => $this->devis()->count(),
+            'prise(s) en charge d\'assurés' => InsuranceContract::where('insurer_id', $this->id)->count(),
+        ]);
+
+        if ($documents === []) {
+            return null;
+        }
+
+        return 'possède '.collect($documents)->map(fn ($count, $label) => "{$count} {$label}")->implode(', ');
+    }
 }

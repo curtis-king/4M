@@ -30,20 +30,29 @@
 
             <x-flash class="mb-4" />
 
+            @if (request()->filled('ids'))
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary-100 bg-primary-50 px-4 py-3 text-sm text-ink-900">
+                    <span>Affichage limité aux factures créées par l'action groupée.</span>
+                    <a href="{{ route('invoices.index') }}" class="link font-medium">Afficher toutes les factures</a>
+                </div>
+            @endif
+
             @php
                 $canFin = auth()->user()->can('view financial data');
                 $nbCertifiees = \App\Models\Invoice::where('sfec_certified', true)->count();
                 $nbMensuelles = \App\Models\Invoice::periodic()->count();
                 $nbControle = \App\Models\Invoice::where('invoice_type', 'controle_alimentaire')->count();
                 $nbRetard = \App\Models\Invoice::overdue()->count();
+                $nbAvoirs = \App\Models\Invoice::where('document_type', 'credit_note')->count();
                 $nbTotal = \App\Models\Invoice::count();
-                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue'];
+                $tabKeys = ['certified', 'statement', 'controle_alimentaire', 'overdue', 'credit_notes'];
                 $tabs = [
                     ['Toutes', [], $nbTotal],
                     ['En retard', ['overdue' => 1], $nbRetard],
                     ['Assureurs / entreprises', ['statement' => 1], $nbMensuelles],
                     ['Certifiées SFEC', ['certified' => 1], $nbCertifiees],
                     ['Contrôle alimentaire', ['controle_alimentaire' => 1], $nbControle],
+                    ['Avoirs', ['credit_notes' => 1], $nbAvoirs],
                 ];
                 $currentTab = array_filter(request()->only(array_merge($tabKeys, ['status'])));
             @endphp
@@ -103,7 +112,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-card rounded-2xl overflow-hidden">
+            <x-bulk.scope :bulk="$bulk" :page-ids="$invoices->pluck('id')->all()" class="bg-white shadow-card rounded-2xl overflow-hidden">
                 <nav aria-label="Catégories de factures" class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-6 pt-6 pb-4">
                     @foreach ($tabs as [$label, $params, $count])
                         @php $active = $currentTab == $params; @endphp
@@ -124,6 +133,9 @@
                             @endif
                             @if (request()->boolean('controle_alimentaire'))
                                 <input type="hidden" name="controle_alimentaire" value="1">
+                            @endif
+                            @if (request()->boolean('credit_notes'))
+                                <input type="hidden" name="credit_notes" value="1">
                             @endif
                             @if (request()->boolean('overdue'))
                                 <input type="hidden" name="overdue" value="1">
@@ -148,6 +160,7 @@
                                 if (request()->boolean('controle_alimentaire')) $resetParams['controle_alimentaire'] = 1;
                                 if (request()->boolean('statement')) $resetParams['statement'] = 1;
                                 if (request()->boolean('overdue')) $resetParams['overdue'] = 1;
+                                if (request()->boolean('credit_notes')) $resetParams['credit_notes'] = 1;
                             @endphp
                             <a href="{{ route('invoices.index', $resetParams) }}"
                                 class="text-sm text-gray-600 hover:text-gray-900 px-3 py-2">Réinitialiser</a>
@@ -159,6 +172,9 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
+                                @if ($bulk['actions'])
+                                    <th class="w-10 py-3 pl-4 pr-0 text-left"><x-bulk.check-all /></th>
+                                @endif
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
@@ -173,7 +189,10 @@
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @forelse ($invoices as $invoice)
-                                <tr class="hover:bg-gray-50/60 transition">
+                                <tr class="hover:bg-gray-50/60 transition" @if ($bulk['actions']) :class="isSelected({{ $invoice->id }}) && 'bg-primary-50'" @endif>
+                                    @if ($bulk['actions'])
+                                        <td class="py-3 pl-4 pr-0"><x-bulk.check :id="$invoice->id" :label="'la facture '.$invoice->number" /></td>
+                                    @endif
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="text-primary-600 hover:text-primary-700 font-medium text-sm">
                                             {{ $invoice->number }}
@@ -185,7 +204,9 @@
                                                     SFEC
                                                 </span>
                                             @endif
-                                            @if ($invoice->is_statement)
+                                            @if ($invoice->isCreditNote())
+                                                <span class="text-xs font-medium text-info">Avoir</span>
+                                            @elseif ($invoice->is_statement)
                                                 <span class="text-xs text-purple-600">Mensuelle</span>
                                             @endif
                                             @if ($invoice->is_controle_alimentaire)
@@ -220,41 +241,16 @@
                                             {{ number_format($invoice->paid_amount, 0, ',', ' ') }}
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-rose-600' : 'text-gray-400' }}">
-                                            {{ number_format($invoice->amountDue, 0, ',', ' ') }}
+                                            {{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }}
                                         </td>
                                     @endif
                                     <td class="px-4 py-3 whitespace-nowrap text-right">
-                                        <div class="flex items-center justify-end gap-1">
-                                            <a href="{{ route('invoices.show', $invoice) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Voir">
-                                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                </svg>
-                                            </a>
-                                            @if ($invoice->status !== 'annulee')
-                                            @can('print invoice')
-                                            <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Imprimer">
-                                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0M6.34 18l.229 2.523a1.125 1.125 0 001.12 1.227h8.622a1.125 1.125 0 001.12-1.227L17.66 18M6.34 18H4.75A1.75 1.75 0 013 16.25v-4.875c0-1.036.84-1.875 1.875-1.875h14.25A1.875 1.875 0 0121 11.375v4.875A1.75 1.75 0 0119.25 18H17.66M6.34 18h11.32M6.75 7.5V4.875c0-.621.504-1.125 1.125-1.125h8.25c.621 0 1.125.504 1.125 1.125V7.5" />
-                                                </svg>
-                                            </a>
-                                            @endcan
-                                            @endif
-                                            @if ($invoice->status === 'brouillon')
-                                                @can('edit invoice')
-                                                <a href="{{ route('invoices.edit', $invoice) }}" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Modifier">
-                                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                                                    </svg>
-                                                </a>
-                                                @endcan
-                                            @endif
-                                        </div>
+                                        @include('invoices._actions-menu', ['invoice' => $invoice, 'context' => 'row'])
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $canFin ? 8 : 5 }}" class="px-6 py-16 text-center">
+                                    <td colspan="{{ ($canFin ? 8 : 5) + ($bulk['actions'] ? 1 : 0) }}" class="px-6 py-16 text-center">
                                         <p class="text-sm text-gray-500">Aucune facture trouvée.</p>
                                         @can('create invoice')
                                         <a href="{{ route('invoices.create') }}" class="inline-block mt-3 text-sm text-primary-600 hover:text-primary-800 font-medium">+ Créer une facture</a>
@@ -266,10 +262,10 @@
                     </table>
                 </div>
 
-                <div class="px-6 py-4 border-t border-gray-100">
+                <div class="px-6 py-4 border-t border-gray-100 {{ $bulk['actions'] ? 'pb-20' : '' }}">
                     {{ $invoices->withQueryString()->links() }}
                 </div>
-            </div>
+            </x-bulk.scope>
         </div>
     </div>
 </x-app-layout>

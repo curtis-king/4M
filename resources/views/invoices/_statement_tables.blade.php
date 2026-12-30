@@ -126,7 +126,7 @@
                             @if ($canFin)
                                 <td class="px-4 py-2 text-right font-semibold text-gray-900">{{ number_format($groupFull, 0, ',', ' ') }}</td>
                                 <td class="px-4 py-2"></td>
-                                <td class="px-4 py-2 text-right font-semibold text-blue-700">-{{ number_format($groupCoverage, 0, ',', ' ') }}</td>
+                                <td class="px-4 py-2 text-right font-semibold text-blue-700">{{ round($groupCoverage) > 0 ? '-'.number_format($groupCoverage, 0, ',', ' ') : '—' }}</td>
                                 <td class="px-4 py-2 text-right font-semibold text-gray-900">{{ number_format($groupIns, 0, ',', ' ') }}</td>
                             @endif
                         </tr>

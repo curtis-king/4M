@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Reagent;
+use App\Support\Bulk\Lists\ReagentBulkList;
 use Illuminate\Http\Request;
 
 class ReagentController extends Controller
@@ -12,16 +13,8 @@ class ReagentController extends Controller
     {
         $query = Reagent::query();
 
-        if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                    ->orWhere('reference', 'like', "%{$request->search}%");
-            });
-        }
-
-        if ($request->boolean('low_stock')) {
-            $query->whereColumn('quantity', '<=', 'min_quantity');
-        }
+        $bulkList = app(ReagentBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $reagents = $query->orderBy('name')->paginate(20);
         $lowStockCount = Reagent::whereColumn('quantity', '<=', 'min_quantity')->count();
@@ -34,7 +27,14 @@ class ReagentController extends Controller
             ->unique('auditable_id')
             ->keyBy('auditable_id');
 
-        return view('reagents.index', compact('reagents', 'lowStockCount', 'lastAudits'));
+        $bulk = [
+            'list' => $bulkList->key(),
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $reagents->total(),
+        ];
+
+        return view('reagents.index', compact('reagents', 'lowStockCount', 'lastAudits', 'bulk'));
     }
 
     public function create()

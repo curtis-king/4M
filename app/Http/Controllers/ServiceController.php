@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Visit;
+use App\Support\Bulk\Lists\ServiceBulkList;
 use App\Support\ServiceOptions;
 use Illuminate\Http\Request;
 
@@ -19,20 +20,8 @@ class ServiceController extends Controller
 
         $query = Service::with('category');
 
-        if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                    ->orWhere('code', 'like', "%{$request->search}%");
-            });
-        }
-
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
-        }
-
-        if ($group !== null) {
-            $query->whereHas('category', fn ($q) => $q->where('group', $group));
-        }
+        $bulkList = app(ServiceBulkList::class);
+        $bulkList->applyFilters($query, $request->query());
 
         $services = $query->orderBy('category_id')->orderBy('name')->get();
         $lastAudits = AuditLog::query()
@@ -56,7 +45,14 @@ class ServiceController extends Controller
                 ->get();
         }
 
-        return view('services.index', compact('services', 'grouped', 'categories', 'allCategories', 'group', 'visits', 'lastAudits'));
+        $bulk = [
+            'list' => $bulkList->key(),
+            'actions' => $bulkList->actionsFor($request->user()),
+            'filters' => $bulkList->currentFilters($request->query()),
+            'total' => $services->count(),
+        ];
+
+        return view('services.index', compact('services', 'grouped', 'categories', 'allCategories', 'group', 'visits', 'lastAudits', 'bulk'));
     }
 
     /**
@@ -185,6 +181,10 @@ class ServiceController extends Controller
 
     public function destroy(Service $service)
     {
+        if ($reason = $service->deletionBlocker()) {
+            return redirect()->route('services.index')->with('error', "Impossible de supprimer « {$service->name} » : {$reason}.");
+        }
+
         $service->delete();
 
         return redirect()->route('services.index')->with('success', 'Service supprimé.');

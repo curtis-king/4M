@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use App\Services\InvoiceNumberGenerator;
 use App\Support\InvoiceTemplate;
+use App\Support\Ui;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,12 +41,17 @@ class Invoice extends Model
         'insurance_covered',
         'patient_amount',
         'paid_amount',
+        'credited_amount',
         'notes',
         'created_by',
         'is_statement',
         'invoice_type',
         'document_type',
         'visit_id',
+        'credited_invoice_id',
+        'credit_reason',
+        'credit_reason_detail',
+        'credit_settlement',
         'period_type',
         'subject',
         'sample_nature',
@@ -78,6 +84,7 @@ class Invoice extends Model
             'insurance_covered' => 'decimal:2',
             'patient_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
+            'credited_amount' => 'decimal:2',
             'preauthorization_total' => 'decimal:2',
             'sfec_certified' => 'boolean',
             'sfec_certification_date' => 'datetime',
@@ -91,6 +98,16 @@ class Invoice extends Model
     protected static function booted(): void
     {
         static::creating(function (Invoice $invoice) {
+            // Un avoir a sa propre série et ne consomme ni bon ni numéro de PEC.
+            if ($invoice->isCreditNote()) {
+                if (empty($invoice->number)) {
+                    $invoice->number = app(InvoiceNumberGenerator::class)
+                        ->nextCreditNote((int) ($invoice->date?->year ?? date('Y')));
+                }
+
+                return;
+            }
+
             if (empty($invoice->number)) {
                 $year = (int) ($invoice->date?->year ?? date('Y'));
                 $invoice->number = app(InvoiceNumberGenerator::class)->next($year);
@@ -184,23 +201,113 @@ class Invoice extends Model
      */
     public function scopePeriodic(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->where('document_type', 'periodic')->orWhere('is_statement', true));
+        return $query->where(fn (Builder $q) => $q->where('document_type', 'periodic')->orWhere('is_statement', true))
+            ->where(fn (Builder $q) => $q->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'));
     }
 
     /**
      * Factures émises, échues et pas entièrement réglées.
      */
+    /** Factures de vente : tout sauf les avoirs. */
+    public function scopeSales(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'));
+    }
+
     public function scopeOverdue(Builder $query): Builder
     {
-        return $query->whereIn('status', ['envoyee', 'partiel'])
+        return $query->sales()->whereIn('status', ['envoyee', 'partiel'])
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
-            ->whereRaw('COALESCE(paid_amount, 0) < total - 0.01');
+            ->whereRaw('COALESCE(paid_amount, 0) < total - COALESCE(credited_amount, 0) - 0.01');
+    }
+
+    /**
+     * Documents qui comptent dans le chiffre d'affaires et les soldes
+     * (doc/avoirs.md, § 6) : factures non annulées, factures annulées par un
+     * avoir (la vente a bien eu lieu, l'avoir la contre-passe) et avoirs
+     * certifiés. Un avoir en brouillon ne compte pas.
+     */
+    public function scopeCountsInRevenue(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where(function (Builder $sale) {
+                $sale->where(fn (Builder $t) => $t->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'))
+                    ->where(fn (Builder $t) => $t->where('status', '!=', 'annulee')->orWhere('credited_amount', '>', 0));
+            })->orWhere(function (Builder $note) {
+                $note->where('document_type', 'credit_note')->where('sfec_certified', true);
+            });
+        });
+    }
+
+    /** Montant signé pour les sommes : un avoir vient en négatif. */
+    public const SIGNED_TOTAL_SQL = "CASE WHEN document_type = 'credit_note' THEN -total ELSE total END";
+
+    /** Chiffre d'affaires net des avoirs d'une requête de factures. */
+    public static function netRevenue(Builder $query): float
+    {
+        return round((float) $query->countsInRevenue()->sum(\Illuminate\Support\Facades\DB::raw(self::SIGNED_TOTAL_SQL)), 2);
+    }
+
+    /** Montant signé de ce document (négatif pour un avoir). */
+    public function getSignedTotalAttribute(): float
+    {
+        return $this->isCreditNote() ? -(float) $this->total : (float) $this->total;
     }
 
     public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
     {
         return $query->whereDoesntHave('periodicInclusion');
+    }
+
+    /** Motifs d'avoir (doc/avoirs.md, Q5), imprimés sur l'avoir. */
+    public const CREDIT_REASONS = [
+        'erreur_prix' => 'Erreur de prix',
+        'examen_non_realise' => 'Examen non réalisé',
+        'mauvais_destinataire' => 'Mauvais destinataire',
+        'doublon' => 'Facture en double',
+        'autre' => 'Autre',
+    ];
+
+    public function isCreditNote(): bool
+    {
+        return $this->document_type === 'credit_note';
+    }
+
+    /** Facture d'origine d'un avoir. */
+    public function creditedInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'credited_invoice_id');
+    }
+
+    /** Avoir émis sur cette facture (un seul : règle SFEC). */
+    public function creditNote(): HasOne
+    {
+        return $this->hasOne(Invoice::class, 'credited_invoice_id');
+    }
+
+    public function getCreditReasonLabelAttribute(): string
+    {
+        return self::CREDIT_REASONS[$this->credit_reason] ?? '';
+    }
+
+    /** Raison pour laquelle aucun avoir ne peut être créé sur cette facture, ou null. */
+    public function creditNoteBlocker(): ?string
+    {
+        if ($this->isCreditNote()) {
+            return 'un avoir ne peut pas faire l\'objet d\'un avoir';
+        }
+
+        if (! $this->sfec_certified) {
+            return 'seules les factures certifiées SFEC font l\'objet d\'un avoir ; une facture non certifiée se modifie ou s\'annule';
+        }
+
+        $existing = $this->relationLoaded('creditNote') ? $this->creditNote : $this->creditNote()->first();
+        if ($existing) {
+            return 'un avoir existe déjà ('.$existing->number.') : SFEC n\'accepte qu\'un avoir par facture';
+        }
+
+        return null;
     }
 
     public function isVisitInvoice(): bool
@@ -210,6 +317,10 @@ class Invoice extends Model
 
     public function isPeriodic(): bool
     {
+        if ($this->isCreditNote()) {
+            return false;
+        }
+
         return $this->document_type === 'periodic' || (bool) $this->is_statement;
     }
 
@@ -220,6 +331,73 @@ class Invoice extends Model
         }
 
         return $this->periodicInclusion()->exists();
+    }
+
+    /** Transitions de statut autorisées (fiche facture et actions groupées). */
+    public const STATUS_TRANSITIONS = [
+        'brouillon' => ['brouillon', 'envoyee', 'annulee'],
+        'envoyee' => ['brouillon', 'envoyee', 'payee', 'partiel', 'annulee'],
+        'partiel' => ['envoyee', 'partiel', 'payee', 'annulee'],
+        'payee' => ['payee', 'annulee'],
+        'annulee' => ['annulee', 'brouillon'],
+    ];
+
+    /** Raison pour laquelle la facture ne peut pas être supprimée, ou null. */
+    public function deletionBlocker(): ?string
+    {
+        if ($this->sfec_certified) {
+            return 'certifiée SFEC, elle ne peut pas être supprimée';
+        }
+
+        if (! in_array($this->status, ['brouillon', 'annulee'], true)) {
+            return 'seules les factures en brouillon ou annulées peuvent être supprimées';
+        }
+
+        if ($this->isIncludedInActivePeriodic()) {
+            return 'incluse dans une facture périodique active : annulez d\'abord la facture périodique';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle le statut ne peut pas passer à $to, ou null. */
+    public function statusTransitionBlocker(string $to): ?string
+    {
+        if ($this->sfec_certified && $to !== $this->status) {
+            return 'certifiée SFEC, son statut ne peut plus changer';
+        }
+
+        if (! in_array($to, self::STATUS_TRANSITIONS[$this->status] ?? [], true)) {
+            return 'passage de « '.Ui::label($this->status).' » à « '.Ui::label($to).' » non autorisé';
+        }
+
+        // Une facture périodique annulée a libéré ses visites : la rétablir
+        // après leur refacturation les compterait deux fois.
+        if ($this->status === 'annulee' && $to !== 'annulee'
+            && $this->includedVisitInvoices()->whereHas('periodicInclusion')->exists()) {
+            return 'certaines de ses visites ont été reprises dans une autre facture périodique';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle la facture ne peut pas être certifiée SFEC, ou null. */
+    public function certificationBlocker(): ?string
+    {
+        if ($this->sfec_certified) {
+            return 'déjà certifiée SFEC';
+        }
+
+        // Un avoir se certifie directement depuis son brouillon (doc/avoirs.md).
+        if ($this->isCreditNote()) {
+            return null;
+        }
+
+        if ($this->status === 'brouillon') {
+            return 'en brouillon : envoyez-la avant de la certifier';
+        }
+
+        return null;
     }
 
     public function getDocumentTypeLabelAttribute(): string
@@ -251,6 +429,11 @@ class Invoice extends Model
             $qrCode = substr($qrCode, strpos($qrCode, ',') + 1);
         }
 
+        \Illuminate\Support\Facades\DB::transaction(fn () => $this->persistSfecCertification($data, $qrCode));
+    }
+
+    protected function persistSfecCertification(array $data, ?string $qrCode): void
+    {
         $this->update([
             'sfec_certified' => true,
             'sfec_certification_number' => $data['certification_number'] ?? null,
@@ -262,6 +445,63 @@ class Invoice extends Model
             // Une réimpression doit rester identique au document remis.
             'print_template' => InvoiceTemplate::for(InvoiceTemplate::typeFor($this))->snapshot(),
         ]);
+
+        if ($this->isCreditNote()) {
+            $this->applyCertifiedCreditNote();
+        }
+    }
+
+    /**
+     * Effets d'un avoir certifié sur sa facture d'origine (doc/avoirs.md, § 4) :
+     * le reste à payer diminue du montant de l'avoir ; un avoir total annule
+     * la facture (« Annulée par avoir »), qui reste certifiée et réimprimable.
+     */
+    protected function applyCertifiedCreditNote(): void
+    {
+        if ($this->status === 'brouillon') {
+            $this->update(['status' => 'envoyee']);
+        }
+
+        $origin = $this->creditedInvoice()->first();
+
+        if (! $origin) {
+            return;
+        }
+
+        $changes = ['credited_amount' => round((float) $this->total, 2)];
+
+        if ($this->isFullCreditOf($origin)) {
+            $changes['status'] = 'annulee';
+        }
+
+        $origin->update($changes);
+
+        \App\Support\Audit::log('action', $origin, $changes, 'Avoir '.$this->number.' certifié SFEC');
+    }
+
+    /** L'avoir reprend-il toute la facture d'origine ? */
+    public function isFullCreditOf(self $origin): bool
+    {
+        return (float) $this->total >= (float) $origin->total - 0.01;
+    }
+
+    /** Avoir certifié de cette facture, ou null. */
+    public function certifiedCreditNote(): ?self
+    {
+        $note = $this->relationLoaded('creditNote') ? $this->creditNote : $this->creditNote()->first();
+
+        return $note?->sfec_certified ? $note : null;
+    }
+
+    /** Trop-perçu remboursable après un avoir certifié (0 s'il n'y en a pas). */
+    public function refundableAmount(): float
+    {
+        return round(max(0, (float) $this->paid_amount - ((float) $this->total - (float) $this->credited_amount)), 2);
+    }
+
+    public function isCancelledByCreditNote(): bool
+    {
+        return $this->status === 'annulee' && $this->certifiedCreditNote() !== null;
     }
 
     /**
@@ -270,6 +510,20 @@ class Invoice extends Model
      */
     public function sfecCertificationBlockReason(): ?string
     {
+        if ($this->isCreditNote()) {
+            $origin = $this->relationLoaded('creditedInvoice') ? $this->creditedInvoice : $this->creditedInvoice()->first();
+
+            if (! $origin?->sfec_certified || ! $origin->sfec_certification_number) {
+                return 'La facture d\'origine de cet avoir n\'est pas certifiée SFEC.';
+            }
+
+            if ((float) $this->total <= 0) {
+                return 'Un avoir à zéro ne peut pas être certifié.';
+            }
+
+            return null;
+        }
+
         if ($this->isVisitInvoice()) {
             $visit = $this->relationLoaded('visit')
                 ? $this->visit
@@ -467,9 +721,41 @@ class Invoice extends Model
         ]);
     }
 
+    /**
+     * Recalcule le montant réglé et les statuts depuis les paiements (règle
+     * unique : encaissement, suppression, remboursement d'avoir). Le dû tient
+     * compte de l'avoir certifié ; une facture annulée garde son statut.
+     */
+    public function syncPaidAmount(): void
+    {
+        $paid = round((float) $this->payments()->sum('amount'), 2);
+        $due = (float) $this->total - (float) $this->credited_amount;
+        $changes = ['paid_amount' => $paid];
+
+        if ($this->status !== 'annulee') {
+            if ($due > 0 && $paid >= $due - 0.01) {
+                $changes += ['status' => 'payee', 'payment_status' => 'payee'];
+            } elseif ($paid > 0) {
+                $changes += ['status' => 'partiel', 'payment_status' => 'acompte'];
+            } else {
+                $changes['payment_status'] = 'a_credit';
+                if (in_array($this->status, ['payee', 'partiel'], true)) {
+                    $changes['status'] = 'envoyee';
+                }
+            }
+        }
+
+        $this->forceFill($changes)->save();
+    }
+
+    /** Reste à payer : total, moins l'avoir certifié éventuel, moins les règlements. */
     public function getAmountDueAttribute(): float
     {
-        return (float) $this->total - (float) $this->paid_amount;
+        if ($this->isCreditNote()) {
+            return 0.0;
+        }
+
+        return (float) $this->total - (float) $this->credited_amount - (float) $this->paid_amount;
     }
 
     public function getInsurancePaidAttribute(): float
@@ -479,7 +765,9 @@ class Invoice extends Model
 
     public function getInsuranceRemainingAttribute(): float
     {
-        return max(0, (float) $this->insurance_covered - $this->insurancePaid);
+        $credited = (float) ($this->creditedAmountIsZero() ? 0 : $this->certifiedCreditNote()?->insurance_covered);
+
+        return max(0, (float) $this->insurance_covered - $credited - $this->insurancePaid);
     }
 
     public function getPatientPaidAttribute(): float
@@ -489,12 +777,20 @@ class Invoice extends Model
 
     public function getPatientRemainingAttribute(): float
     {
-        return max(0, (float) $this->patient_amount - $this->patientPaid);
+        $credited = (float) ($this->creditedAmountIsZero() ? 0 : $this->certifiedCreditNote()?->patient_amount);
+
+        return max(0, (float) $this->patient_amount - $credited - $this->patientPaid);
+    }
+
+    /** Évite de charger l'avoir quand aucune somme n'a été créditée. */
+    protected function creditedAmountIsZero(): bool
+    {
+        return (float) $this->credited_amount <= 0;
     }
 
     public function isFullyPaid(): bool
     {
-        return $this->paid_amount >= $this->total;
+        return (float) $this->paid_amount >= (float) $this->total - (float) $this->credited_amount - 0.01;
     }
 
     public function getTypeLabelAttribute(): string
@@ -528,6 +824,11 @@ class Invoice extends Model
     public function getPaymentStatusAttribute(): string
     {
         $stored = $this->attributes['payment_status'] ?? null;
+
+        // Facture annulée par un avoir certifié : plus rien à encaisser.
+        if ($this->status === 'annulee' && (float) $this->credited_amount > 0) {
+            return 'annulee';
+        }
 
         if (in_array($stored, ['a_credit', 'acompte', 'payee'], true)) {
             return $stored;

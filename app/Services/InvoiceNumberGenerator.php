@@ -40,28 +40,48 @@ class InvoiceNumberGenerator
         throw new RuntimeException("Impossible de générer un numéro de facture unique pour l'année {$year}.");
     }
 
+    /**
+     * Numéro d'avoir (doc/avoirs.md) : AV-4M-YYYY-NNNNNN-HHMM-XXXX, série
+     * distincte de celle des factures (credit_note_sequences).
+     */
+    public function nextCreditNote(?int $year = null): string
+    {
+        $year = $year ?: (int) date('Y');
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $sequence = $this->allocateSequence($year, 'credit_note_sequences');
+            $number = sprintf('AV-4M-%d-%06d-%s-%s', $year, $sequence, now()->format('Hi'), $this->randomSuffix());
+
+            if (! Invoice::where('number', $number)->exists()) {
+                return $number;
+            }
+        }
+
+        throw new RuntimeException("Impossible de générer un numéro d'avoir unique pour l'année {$year}.");
+    }
+
     protected function randomSuffix(): string
     {
         return Str::upper(Str::random(4));
     }
 
-    protected function allocateSequence(int $year): int
+    protected function allocateSequence(int $year, string $table = 'invoice_sequences'): int
     {
-        return DB::transaction(function () use ($year) {
-            $row = DB::table('invoice_sequences')
+        return DB::transaction(function () use ($year, $table) {
+            $row = DB::table($table)
                 ->where('year', $year)
                 ->lockForUpdate()
                 ->first();
 
             if ($row === null) {
-                DB::table('invoice_sequences')->insertOrIgnore([
+                DB::table($table)->insertOrIgnore([
                     'year' => $year,
-                    'last_number' => $this->legacyMaxSequence($year),
+                    'last_number' => $table === 'invoice_sequences' ? $this->legacyMaxSequence($year) : 0,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
 
-                $row = DB::table('invoice_sequences')
+                $row = DB::table($table)
                     ->where('year', $year)
                     ->lockForUpdate()
                     ->first();
@@ -69,7 +89,7 @@ class InvoiceNumberGenerator
 
             $next = (int) ($row->last_number ?? 0) + 1;
 
-            DB::table('invoice_sequences')
+            DB::table($table)
                 ->where('year', $year)
                 ->update([
                     'last_number' => $next,

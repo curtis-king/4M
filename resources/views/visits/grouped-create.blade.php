@@ -11,7 +11,7 @@
 
     @php
         $defaultDate = old('default_date', now()->format('Y-m-d'));
-        $selectedClient = $clients->firstWhere('id', old('client_id'));
+        $selectedClient = $clients->firstWhere('id', old('client_id', request('client_id')));
         $clientOptions = $clients->map(fn ($c) => [
             'id' => (string) $c->id,
             'name' => $c->name,
@@ -287,6 +287,16 @@
                                                                         <span class="truncate" x-text="selectedServiceFor(row)?.name || row.description"></span>
                                                                         <button type="button" @click="clearSelectedService(ei, ri)" class="shrink-0 text-primary-700 hover:text-primary-900" title="Changer de service">✕</button>
                                                                     </div>
+                                                                    @can('manage services')
+                                                                    <div x-show="row.service_id" class="mt-1 flex items-center gap-2">
+                                                                        <button type="button" @click="openServiceEditor(pickerIndex(ei, ri))"
+                                                                            class="text-[11px] font-medium text-primary-700 hover:text-primary-900 underline">
+                                                                            <span x-text="String(serviceDoneId) === String(row.service_id) ? '✓ Modifié' : '✎ Modifier'">✎ Modifier</span>
+                                                                        </button>
+                                                                        <button type="button" @click="openServiceTab(pickerIndex(ei, ri))"
+                                                                            class="text-[11px] font-medium text-gray-500 hover:text-gray-800 underline">↗ Nouvel onglet</button>
+                                                                    </div>
+                                                                    @endcan
                                                                     <div x-show="row.service_picker_open" x-cloak
                                                                         class="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
                                                                         <template x-for="s in serviceResultsFor(row)" :key="s.id">
@@ -488,6 +498,11 @@
                             Enregistrer la visite de groupe
                         </button>
                     </div>
+
+                    {{-- Entrée dans la fenêtre enregistre le service, jamais la visite. --}}
+                    <div @keydown.enter="if ($event.target.tagName === 'INPUT') { $event.preventDefault(); saveServiceEditor(); }">
+                        @include('components.service-picker-modal')
+                    </div>
                 </form>
             </div>
         </div>
@@ -505,7 +520,7 @@
             const rawEntries = @json($initialEntries);
             const initialRawEntries = Array.isArray(rawEntries) ? rawEntries : Object.values(rawEntries || {});
             const defaultDate = @json($defaultDate);
-            const initialClientId = @json((string) old('client_id', ''));
+            const initialClientId = @json((string) old('client_id', request('client_id', '')));
             const initialContractId = @json((string) old('insurance_contract_id', ''));
             const initialClientSearch = @json($selectedClient?->name ?? '');
             const clientOptions = @json($clientOptions);
@@ -586,7 +601,21 @@
                 contracts: [],
                 companyAgents: [],
                 entries: initialRawEntries.map(normalizeEntry),
-                serviceOptions: serviceOptions,
+                ...servicePickerMixin(
+                    serviceOptions,
+                    @json(route('services.options')),
+                    @json(route('services.quick-update', ['service' => '__ID__'])),
+                    @json(route('services.edit', ['service' => '__ID__'])),
+                    @json(csrf_token()),
+                    { keepManualPrice: true }
+                ),
+                // Le code partagé attend une seule liste : les lignes de tous les employés à la suite.
+                pickerItems() {
+                    return this.entries.flatMap(entry => entry.exam_items || []);
+                },
+                pickerIndex(entryIndex, rowIndex) {
+                    return this.entries.slice(0, entryIndex).reduce((n, entry) => n + (entry.exam_items || []).length, 0) + rowIndex;
+                },
                 clientsApiUrl: clientsApiUrl,
                 agentsApiUrl: agentsApiUrl,
                 ...autoDraft({
@@ -1005,6 +1034,7 @@
                             this.entries = [this.makeEntry()];
                         }
                     });
+                    this.initServicePicker();
                     this.initAutoDraft();
                 },
             };
