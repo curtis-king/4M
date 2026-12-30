@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\Payment;
 use App\Models\User;
 use App\Support\Audit;
 use DomainException;
@@ -225,5 +226,50 @@ class CreditNoteService
     protected function fmt(float $value): string
     {
         return rtrim(rtrim(number_format($value, 2, ',', ' '), '0'), ',');
+    }
+
+    /**
+     * Rembourse au client tout ou partie de ce qu'il a payé en trop après un
+     * avoir certifié (doc/avoirs.md, Q3) : sortie de caisse enregistrée comme
+     * un encaissement négatif sur la facture d'origine.
+     *
+     * @param  array{amount: float|int|string, payment_date: string, method: string, payer: string, notes?: ?string}  $data
+     */
+    public function refund(Invoice $creditNote, array $data, User $user): Payment
+    {
+        if (! $creditNote->isCreditNote() || ! $creditNote->sfec_certified) {
+            throw new DomainException('Seul un avoir certifié SFEC peut donner lieu à un remboursement.');
+        }
+
+        return DB::transaction(function () use ($creditNote, $data) {
+            $origin = Invoice::whereKey($creditNote->credited_invoice_id)->lockForUpdate()->firstOrFail();
+            $origin->load('payments');
+
+            $amount = round((float) $data['amount'], 2);
+            $refundable = $origin->refundableAmount();
+            $paidByPayer = round((float) $origin->payments->where('payer', $data['payer'])->sum('amount'), 2);
+            $limit = min($refundable, $paidByPayer);
+
+            if ($amount <= 0) {
+                throw new DomainException('Le montant du remboursement doit être positif.');
+            }
+
+            if ($amount > $limit + 0.01) {
+                throw new DomainException('Le remboursement dépasse le montant remboursable : '.number_format(max(0, $limit), 0, ',', ' ').' FCFA.');
+            }
+
+            $payment = $origin->payments()->create([
+                'amount' => -$amount,
+                'payment_date' => $data['payment_date'],
+                'method' => $data['method'],
+                'payer' => $data['payer'],
+                'reference' => $creditNote->number,
+                'notes' => trim('Remboursement de l\'avoir '.$creditNote->number.'. '.($data['notes'] ?? '')),
+            ]);
+
+            Audit::log('created', $payment, ['amount' => -$amount], 'Remboursement de l\'avoir '.$creditNote->number);
+
+            return $payment;
+        });
     }
 }

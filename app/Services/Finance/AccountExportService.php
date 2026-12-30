@@ -33,7 +33,9 @@ class AccountExportService
     {
         $query = Invoice::with(['client', 'insuranceContract.insurer', 'payments'])
             ->whereBetween('date', [$from, $to])
-            ->whereNotIn('status', ['annulee']);
+            // Ventes non annulées, ventes annulées par avoir (contre-passées par
+            // l'avoir) et avoirs certifiés ; jamais un avoir en brouillon.
+            ->countsInRevenue();
 
         if (!empty($filters['client_id'])) {
             $query->where('client_id', $filters['client_id']);
@@ -57,12 +59,20 @@ class AccountExportService
         $lines[] = $this->header();
 
         foreach ($invoices as $inv) {
+            // Avoir : écriture inverse de la vente (débit et crédit permutés).
+            $isCreditNote = $inv->isCreditNote();
+            $row = fn (string $journal, string $date, string $piece, string $compte, string $libelle, float $debit, float $credit, string $devise) => $isCreditNote
+                ? $this->row($journal, $date, $piece, $compte, $libelle, $credit, $debit, $devise)
+                : $this->row($journal, $date, $piece, $compte, $libelle, $debit, $credit, $devise);
             $date = Carbon::parse($inv->date)->format('d/m/Y');
             $piece = $inv->number;
             $devise = $inv->currency ?? 'XAF';
             $clientName = $inv->recipient_name;
             $objet = $inv->subject ?: ($inv->notes ? str($inv->notes)->limit(60) : 'Facturation');
             $baseLibelle = sprintf('%s - %s', $piece, $clientName);
+            if ($isCreditNote) {
+                $baseLibelle = 'Avoir '.$baseLibelle;
+            }
             if ($objet && $objet !== 'Facturation') {
                 $baseLibelle .= ' - ' . str($objet)->limit(40);
             }
@@ -88,23 +98,23 @@ class AccountExportService
                 // Débit part patient (411 Client)
                 if ($patient > 0) {
                     $libPatient = $baseLibelle . ' (part patient)';
-                    $lines[] = $this->row('VT', $date, $piece, $this->accounts['clients'], $libPatient, $patient, 0, $devise);
+                    $lines[] = $row('VT', $date, $piece, $this->accounts['clients'], $libPatient, $patient, 0, $devise);
                 }
 
                 // Débit part assureur (411 Assurance)
                 if ($insurance > 0) {
                     $assureur = $inv->insuranceContract?->insurer?->name ?? 'Assurance';
                     $libAss = $baseLibelle . sprintf(' (part assureur - %s)', str($assureur)->limit(30));
-                    $lines[] = $this->row('VT', $date, $piece, $this->accounts['assurance'], $libAss, $insurance, 0, $devise);
+                    $lines[] = $row('VT', $date, $piece, $this->accounts['assurance'], $libAss, $insurance, 0, $devise);
                 }
 
                 // Crédit Ventes (HT effectif approx.) — ventiler HT/TVA ci-dessous
                 $htAss = $htEffectif;
                 if ($htAss > 0) {
-                    $lines[] = $this->row('VT', $date, $piece, $this->accounts['ventes'], $baseLibelle . ' (ventes)', 0, $htAss, $devise);
+                    $lines[] = $row('VT', $date, $piece, $this->accounts['ventes'], $baseLibelle . ' (ventes)', 0, $htAss, $devise);
                 }
                 if ($taxe > 0) {
-                    $lines[] = $this->row('VT', $date, $piece, $this->accounts['tva'], $baseLibelle . ' (TVA)', 0, $taxe, $devise);
+                    $lines[] = $row('VT', $date, $piece, $this->accounts['tva'], $baseLibelle . ' (TVA)', 0, $taxe, $devise);
                 }
                 continue;
             }
@@ -112,13 +122,13 @@ class AccountExportService
             // Cas 2 : Client classique (sans assurance)
             if ($totalTTC > 0) {
                 // Débit 411 Clients
-                $lines[] = $this->row('VT', $date, $piece, $this->accounts['clients'], $baseLibelle, $totalTTC, 0, $devise);
+                $lines[] = $row('VT', $date, $piece, $this->accounts['clients'], $baseLibelle, $totalTTC, 0, $devise);
             }
             if ($htEffectif > 0) {
-                $lines[] = $this->row('VT', $date, $piece, $this->accounts['ventes'], $baseLibelle . ' (ventes)', 0, $htEffectif, $devise);
+                $lines[] = $row('VT', $date, $piece, $this->accounts['ventes'], $baseLibelle . ' (ventes)', 0, $htEffectif, $devise);
             }
             if ($taxe > 0) {
-                $lines[] = $this->row('VT', $date, $piece, $this->accounts['tva'], $baseLibelle . ' (TVA)', 0, $taxe, $devise);
+                $lines[] = $row('VT', $date, $piece, $this->accounts['tva'], $baseLibelle . ' (TVA)', 0, $taxe, $devise);
             }
         }
 
@@ -165,7 +175,14 @@ class AccountExportService
             $libelle = sprintf('%s - %s%s (paiement %s)', $piece, $client, $ref, $p->payer ?? 'général');
 
             $montant = (float) $p->amount;
-            if ($montant <= 0) continue;
+            if ($montant == 0.0) continue;
+
+            // Remboursement (montant négatif) : écriture inverse de l'encaissement.
+            $isRefund = $montant < 0;
+            $montant = abs($montant);
+            if ($isRefund) {
+                $libelle = 'Remboursement '.$libelle;
+            }
 
             $compteTresor = match ($p->method) {
                 'especes', 'mobile_money' => $this->accounts['caisse'],
@@ -178,8 +195,9 @@ class AccountExportService
                 ? $this->accounts['assurance']
                 : $this->accounts['clients'];
 
-            $lines[] = $this->row('BQ', $date, $piece, $compteTresor, $libelle, $montant, 0, $devise);
-            $lines[] = $this->row('BQ', $date, $piece, $comptePayeur, $libelle . ' (règlement ' . ($p->payer ?? 'client') . ')', 0, $montant, $devise);
+            [$debit, $credit] = $isRefund ? [0, $montant] : [$montant, 0];
+            $lines[] = $this->row('BQ', $date, $piece, $compteTresor, $libelle, $debit, $credit, $devise);
+            $lines[] = $this->row('BQ', $date, $piece, $comptePayeur, $libelle . ' (règlement ' . ($p->payer ?? 'client') . ')', $credit, $debit, $devise);
         }
 
         return implode(PHP_EOL, $lines);

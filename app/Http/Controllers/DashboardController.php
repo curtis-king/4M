@@ -34,25 +34,23 @@ class DashboardController extends Controller
     // ============================================================
     public function administrateur()
     {
-        $ca = Invoice::where('status', '!=', 'annulee')->sum('total');
+        $ca = Invoice::netRevenue(Invoice::query());
         $caPaye = Invoice::where('status', 'payee')->sum('total');
-        $facturesEnAttente = Invoice::whereIn('status', ['envoyee', 'partiel'])->count();
-        $facturesBrouillon = Invoice::where('status', 'brouillon')->count();
+        $facturesEnAttente = Invoice::sales()->whereIn('status', ['envoyee', 'partiel'])->count();
+        $facturesBrouillon = Invoice::sales()->where('status', 'brouillon')->count();
         $nbClients = Client::count();
-        $nbFacturesMois = Invoice::whereMonth('date', now()->month)
+        $nbFacturesMois = Invoice::sales()->whereMonth('date', now()->month)
             ->whereYear('date', now()->year)
             ->where('status', '!=', 'annulee')
             ->count();
-        $caMois = Invoice::whereMonth('date', now()->month)
+        $caMois = Invoice::netRevenue(Invoice::whereMonth('date', now()->month)
             ->whereYear('date', now()->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
+            );
 
         $moisPrecedent = now()->subMonthNoOverflow();
-        $caMoisPrecedent = Invoice::whereMonth('date', $moisPrecedent->month)
+        $caMoisPrecedent = Invoice::netRevenue(Invoice::whereMonth('date', $moisPrecedent->month)
             ->whereYear('date', $moisPrecedent->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
+            );
         $caEvolutionPct = $caMoisPrecedent > 0
             ? round((($caMois - $caMoisPrecedent) / $caMoisPrecedent) * 100, 1)
             : null;
@@ -67,14 +65,13 @@ class DashboardController extends Controller
             $month = now()->subMonthsNoOverflow($i);
             $label = ucfirst($month->locale('fr')->isoFormat('MMM'));
 
-            $revenueByMonth[$label] = (float) Invoice::whereMonth('date', $month->month)
+            $revenueByMonth[$label] = Invoice::netRevenue(Invoice::whereMonth('date', $month->month)
                 ->whereYear('date', $month->year)
-                ->where('status', '!=', 'annulee')
-                ->sum('total');
+                );
 
             $examsByMonth[$label] = InvoiceItem::where('type', 'analyse')
                 ->whereHas('invoice', function ($q) use ($month) {
-                    $q->whereMonth('date', $month->month)
+                    $q->sales()->whereMonth('date', $month->month)
                         ->whereYear('date', $month->year)
                         ->where('status', '!=', 'annulee');
                 })
@@ -111,21 +108,19 @@ class DashboardController extends Controller
     {
         $caPaye = (float) Invoice::where('status', 'payee')->sum('total');
         $totalEncaisse = (float) Invoice::sum('paid_amount');
-        $totalFacture = (float) Invoice::where('status', '!=', 'annulee')->sum('total');
+        $totalFacture = Invoice::netRevenue(Invoice::query());
         $totalRestant = $totalFacture - $totalEncaisse;
-        $totalEchu = (float) Invoice::whereIn('status', ['envoyee', 'partiel'])
+        $totalEchu = (float) Invoice::sales()->whereIn('status', ['envoyee', 'partiel'])
             ->get()
             ->sum(fn ($i) => max((float) $i->amountDue, 0));
 
-        $caMois = Invoice::whereMonth('date', now()->month)
+        $caMois = Invoice::netRevenue(Invoice::whereMonth('date', now()->month)
             ->whereYear('date', now()->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
+            );
         $moisPrecedent = now()->subMonthNoOverflow();
-        $caMoisPrecedent = Invoice::whereMonth('date', $moisPrecedent->month)
+        $caMoisPrecedent = Invoice::netRevenue(Invoice::whereMonth('date', $moisPrecedent->month)
             ->whereYear('date', $moisPrecedent->year)
-            ->where('status', '!=', 'annulee')
-            ->sum('total');
+            );
         $caEvolutionPct = $caMoisPrecedent > 0
             ? round((($caMois - $caMoisPrecedent) / $caMoisPrecedent) * 100, 1)
             : null;
@@ -213,8 +208,8 @@ class DashboardController extends Controller
             ],
             'envoyee' => [
                 'label' => 'Impayées',
-                'count' => Invoice::where('status', 'envoyee')->count(),
-                'total' => (float) Invoice::where('status', 'envoyee')->sum('total'),
+                'count' => Invoice::sales()->where('status', 'envoyee')->count(),
+                'total' => (float) Invoice::sales()->where('status', 'envoyee')->sum('total'),
             ],
         ];
     }

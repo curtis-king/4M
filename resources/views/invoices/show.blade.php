@@ -84,6 +84,67 @@
                 </div>
             @endif
 
+            {{-- Remboursement du trop-perçu après un avoir certifié (doc/avoirs.md, Q3) --}}
+            @php
+                $refundOrigin = $invoice->isCreditNote() && $invoice->sfec_certified ? $invoice->creditedInvoice : null;
+                $refundable = $refundOrigin?->refundableAmount() ?? 0;
+                $refunded = $refundOrigin ? -(float) $refundOrigin->payments()->where('amount', '<', 0)->sum('amount') : 0;
+            @endphp
+            @if ($refundOrigin && ($refundable > 0 || $refunded > 0) && auth()->user()->can('manage payments') && $canFin)
+                <div class="rounded-2xl bg-white p-5 shadow-card sm:p-6" id="rembourser">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-semibold text-ink-900">Trop-perçu du client</h3>
+                            <p class="mt-0.5 text-sm text-ink-600">
+                                @if ($refundable > 0)
+                                    Le client a payé {{ \App\Support\Ui::money($refundable) }} FCFA de plus que ce qu'il doit après cet avoir.
+                                    {{ $invoice->credit_settlement === 'credit' ? 'Choix retenu : garder en crédit. Vous pouvez quand même le rembourser.' : 'Choix retenu : rembourser.' }}
+                                @else
+                                    Rien à rembourser.
+                                @endif
+                                @if ($refunded > 0)
+                                    Déjà remboursé : {{ \App\Support\Ui::money($refunded) }} FCFA.
+                                @endif
+                            </p>
+                        </div>
+                    </div>
+                    @if ($refundable > 0)
+                        @error('refund')<p class="mt-3 text-sm text-danger" role="alert">{{ $message }}</p>@enderror
+                        <form method="POST" action="{{ route('invoices.credit-note.refund', $invoice) }}" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-5 sm:items-end"
+                            data-confirm="Le remboursement sera enregistré comme une sortie de caisse sur la facture {{ $refundOrigin->number }}. Il apparaîtra dans la caisse du jour."
+                            data-confirm-action="Rembourser" data-confirm-tone="primary" data-confirm-title="Enregistrer ce remboursement ?">
+                            @csrf
+                            <div>
+                                <label for="refund_amount" class="block text-xs font-medium text-ink-600">Montant</label>
+                                <input id="refund_amount" type="number" name="amount" min="1" step="1" max="{{ (int) floor($refundable) }}" value="{{ old('amount', (int) floor($refundable)) }}" required class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                            </div>
+                            <div>
+                                <label for="refund_method" class="block text-xs font-medium text-ink-600">Mode</label>
+                                <select id="refund_method" name="method" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    @foreach (['especes' => 'Espèces', 'mobile_money' => 'Mobile Money', 'virement' => 'Virement', 'cheque' => 'Chèque', 'carte' => 'Carte'] as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('method') === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="refund_payer" class="block text-xs font-medium text-ink-600">Rembourser à</label>
+                                <select id="refund_payer" name="payer" class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="patient">Patient / client</option>
+                                    @if ($refundOrigin->payments->where('payer', 'assurance')->sum('amount') > 0)
+                                        <option value="assurance" @selected(old('payer') === 'assurance')>Assurance</option>
+                                    @endif
+                                </select>
+                            </div>
+                            <div>
+                                <label for="refund_date" class="block text-xs font-medium text-ink-600">Date</label>
+                                <input id="refund_date" type="date" name="payment_date" value="{{ old('payment_date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required class="mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                            </div>
+                            <button type="submit" class="btn btn-primary justify-center">Rembourser</button>
+                        </form>
+                    @endif
+                </div>
+            @endif
+
             {{-- Résumé des montants --}}
             @if ($canFin && $invoice->isCreditNote())
             <div class="rounded-2xl bg-white p-6 shadow-card">
@@ -605,7 +666,7 @@
                                         <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->method) }}</td>
                                         <td class="px-4 py-2 text-gray-600">{{ \App\Support\Ui::label($payment->payer) }}</td>
                                         <td class="px-4 py-2 text-gray-600">{{ $payment->reference ?? '—' }}</td>
-                                        <td class="px-4 py-2 text-right font-medium text-green-600">{{ number_format($payment->amount, 0, ',', ' ') }} FCFA</td>
+                                        <td class="px-4 py-2 text-right font-medium {{ $payment->amount < 0 ? 'text-danger' : 'text-green-600' }}">@if ($payment->amount < 0)<span class="mr-1 text-xs font-normal">Remboursement</span>@endif{{ number_format($payment->amount, 0, ',', ' ') }} FCFA</td>
                                         <td class="px-4 py-2 text-right">
                                             @can('manage payments')
                                             <form method="POST" action="{{ route('payments.destroy', [$invoice, $payment]) }}" class="inline"

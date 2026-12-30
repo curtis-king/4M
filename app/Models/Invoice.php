@@ -208,12 +208,51 @@ class Invoice extends Model
     /**
      * Factures émises, échues et pas entièrement réglées.
      */
+    /** Factures de vente : tout sauf les avoirs. */
+    public function scopeSales(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'));
+    }
+
     public function scopeOverdue(Builder $query): Builder
     {
-        return $query->whereIn('status', ['envoyee', 'partiel'])
+        return $query->sales()->whereIn('status', ['envoyee', 'partiel'])
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
             ->whereRaw('COALESCE(paid_amount, 0) < total - COALESCE(credited_amount, 0) - 0.01');
+    }
+
+    /**
+     * Documents qui comptent dans le chiffre d'affaires et les soldes
+     * (doc/avoirs.md, § 6) : factures non annulées, factures annulées par un
+     * avoir (la vente a bien eu lieu, l'avoir la contre-passe) et avoirs
+     * certifiés. Un avoir en brouillon ne compte pas.
+     */
+    public function scopeCountsInRevenue(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where(function (Builder $sale) {
+                $sale->where(fn (Builder $t) => $t->whereNull('document_type')->orWhere('document_type', '!=', 'credit_note'))
+                    ->where(fn (Builder $t) => $t->where('status', '!=', 'annulee')->orWhere('credited_amount', '>', 0));
+            })->orWhere(function (Builder $note) {
+                $note->where('document_type', 'credit_note')->where('sfec_certified', true);
+            });
+        });
+    }
+
+    /** Montant signé pour les sommes : un avoir vient en négatif. */
+    public const SIGNED_TOTAL_SQL = "CASE WHEN document_type = 'credit_note' THEN -total ELSE total END";
+
+    /** Chiffre d'affaires net des avoirs d'une requête de factures. */
+    public static function netRevenue(Builder $query): float
+    {
+        return round((float) $query->countsInRevenue()->sum(\Illuminate\Support\Facades\DB::raw(self::SIGNED_TOTAL_SQL)), 2);
+    }
+
+    /** Montant signé de ce document (négatif pour un avoir). */
+    public function getSignedTotalAttribute(): float
+    {
+        return $this->isCreditNote() ? -(float) $this->total : (float) $this->total;
     }
 
     public function scopeNotIncludedInActivePeriodic(Builder $query): Builder
@@ -454,6 +493,12 @@ class Invoice extends Model
         return $note?->sfec_certified ? $note : null;
     }
 
+    /** Trop-perçu remboursable après un avoir certifié (0 s'il n'y en a pas). */
+    public function refundableAmount(): float
+    {
+        return round(max(0, (float) $this->paid_amount - ((float) $this->total - (float) $this->credited_amount)), 2);
+    }
+
     public function isCancelledByCreditNote(): bool
     {
         return $this->status === 'annulee' && $this->certifiedCreditNote() !== null;
@@ -676,9 +721,40 @@ class Invoice extends Model
         ]);
     }
 
+    /**
+     * Recalcule le montant réglé et les statuts depuis les paiements (règle
+     * unique : encaissement, suppression, remboursement d'avoir). Le dû tient
+     * compte de l'avoir certifié ; une facture annulée garde son statut.
+     */
+    public function syncPaidAmount(): void
+    {
+        $paid = round((float) $this->payments()->sum('amount'), 2);
+        $due = (float) $this->total - (float) $this->credited_amount;
+        $changes = ['paid_amount' => $paid];
+
+        if ($this->status !== 'annulee') {
+            if ($due > 0 && $paid >= $due - 0.01) {
+                $changes += ['status' => 'payee', 'payment_status' => 'payee'];
+            } elseif ($paid > 0) {
+                $changes += ['status' => 'partiel', 'payment_status' => 'acompte'];
+            } else {
+                $changes['payment_status'] = 'a_credit';
+                if (in_array($this->status, ['payee', 'partiel'], true)) {
+                    $changes['status'] = 'envoyee';
+                }
+            }
+        }
+
+        $this->forceFill($changes)->save();
+    }
+
     /** Reste à payer : total, moins l'avoir certifié éventuel, moins les règlements. */
     public function getAmountDueAttribute(): float
     {
+        if ($this->isCreditNote()) {
+            return 0.0;
+        }
+
         return (float) $this->total - (float) $this->credited_amount - (float) $this->paid_amount;
     }
 

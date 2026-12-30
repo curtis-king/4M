@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\CompanySetting;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\User;
 use App\Models\Visit;
 use App\Services\CreditNoteService;
+use App\Services\Finance\AccountExportService;
+use App\Services\Finance\BalanceStatementService;
 use App\Services\PaymentRecorder;
 use App\Services\SfecService;
 use DomainException;
@@ -366,5 +369,125 @@ class CreditNoteTest extends TestCase
 
         $this->assertNotNull($note->fresh()->sfecCertificationBlockReason());
         Http::assertNothingSent();
+    }
+
+    // ---- Lot C : effets (remboursement, soldes, chiffre d'affaires, Sage) ----
+
+    /** Facture payée, avoir total certifié (SFEC simulé). */
+    private function paidOriginWithCertifiedFullNote(string $settlement = 'refund'): array
+    {
+        $origin = $this->certifiedTicket();
+        app(PaymentRecorder::class)->record($origin, ['amount' => 2600, 'payment_date' => '2026-12-10', 'method' => 'especes', 'payer' => 'patient']);
+        $this->assertSame('payee', $origin->fresh()->status);
+
+        $user = $this->user();
+        $note = app(CreditNoteService::class)->create($origin->fresh('items'), $this->full($origin), 'doublon', null, $settlement, $user);
+        $this->fakeSfec();
+        $note->load(['client', 'items', 'payments']);
+        $note->storeSfecCertification(app(SfecService::class)->certify($note));
+
+        return [$origin->fresh(), $note->fresh(), $user];
+    }
+
+    public function test_refund_is_a_negative_payment_and_keeps_origin_cancelled(): void
+    {
+        [$origin, $note, $user] = $this->paidOriginWithCertifiedFullNote();
+        $this->assertSame('annulee', $origin->status);
+        $this->assertSame(2600.0, $origin->refundableAmount());
+
+        $this->actingAs($user)->get(route('invoices.show', $note))->assertOk()->assertSee('Trop-perçu du client')->assertSee('Rembourser');
+
+        $this->actingAs($user)->post(route('invoices.credit-note.refund', $note), [
+            'amount' => 3000, 'payment_date' => now()->toDateString(), 'method' => 'especes', 'payer' => 'patient',
+        ])->assertSessionHasErrors('refund');
+
+        $this->actingAs($user)->post(route('invoices.credit-note.refund', $note), [
+            'amount' => 2600, 'payment_date' => now()->toDateString(), 'method' => 'especes', 'payer' => 'patient',
+        ])->assertSessionHasNoErrors();
+
+        $origin->refresh();
+        $this->assertSame('annulee', $origin->status);
+        $this->assertSame(0.0, (float) $origin->paid_amount);
+        $this->assertSame(0.0, $origin->refundableAmount());
+        $refund = Payment::where('amount', '<', 0)->sole();
+        $this->assertSame(-2600.0, (float) $refund->amount);
+        $this->assertSame($note->number, $refund->reference);
+
+        // Solde client : vente 2 600 − avoir 2 600 − (encaissé 2 600 − remboursé 2 600) = 0.
+        $client = $origin->client;
+        $this->assertSame(0.0, app(BalanceStatementService::class)->balanceFor($client));
+        $statement = app(BalanceStatementService::class)->forClient($client, '2026-12-01', now()->addDay()->toDateString());
+        $this->assertSame(0.0, round($statement['closing_balance'], 2));
+        $this->assertCount(4, $statement['movements']);
+
+        // Caisse : encaissement 2 600, remboursement −2 600.
+        $this->assertSame(0.0, (float) Payment::sum('amount'));
+    }
+
+    public function test_kept_credit_shows_as_client_credit(): void
+    {
+        [$origin] = $this->paidOriginWithCertifiedFullNote('credit');
+
+        $this->assertSame(-2600.0, app(BalanceStatementService::class)->balanceFor($origin->client));
+        $row = app(BalanceStatementService::class)->clientBalances()->firstWhere('client.id', $origin->client_id);
+        $this->assertSame(0.0, $row['invoiced']);
+        $this->assertSame(-2600.0, $row['balance']);
+    }
+
+    public function test_revenue_is_net_of_certified_credit_notes_only(): void
+    {
+        $origin = $this->certifiedTicket();
+        $nfs = $origin->items->firstWhere('description', 'NFS');
+        $note = app(CreditNoteService::class)->create($origin, [$nfs->id => 1], 'erreur_prix', null, null, $this->user());
+
+        // Brouillon : ne compte pas.
+        $this->assertSame(2600.0, Invoice::netRevenue(Invoice::query()));
+        $this->assertFalse(Invoice::overdue()->whereKey($note->id)->exists());
+
+        $this->fakeSfec();
+        $note->load(['client', 'items', 'payments']);
+        $note->storeSfecCertification(app(SfecService::class)->certify($note));
+
+        $this->assertSame(1600.0, Invoice::netRevenue(Invoice::query()));
+        $this->assertSame(0.0, $note->fresh()->amountDue);
+        $this->travelTo(now()->addMonths(3));
+        $this->assertFalse(Invoice::overdue()->whereKey($note->id)->exists());
+    }
+
+    public function test_paying_the_rest_after_partial_credit_marks_invoice_paid(): void
+    {
+        $origin = $this->certifiedTicket();
+        $nfs = $origin->items->firstWhere('description', 'NFS');
+        $note = app(CreditNoteService::class)->create($origin, [$nfs->id => 1], 'erreur_prix', null, null, $this->user());
+        $this->fakeSfec();
+        $note->load(['client', 'items', 'payments']);
+        $note->storeSfecCertification(app(SfecService::class)->certify($note));
+
+        app(PaymentRecorder::class)->record($origin->fresh(), ['amount' => 1600, 'payment_date' => now()->toDateString(), 'method' => 'especes', 'payer' => 'patient']);
+
+        $origin->refresh();
+        $this->assertSame('payee', $origin->status);
+        $this->assertSame(0.0, $origin->amountDue);
+    }
+
+    public function test_sage_export_reverses_credit_note_and_refund(): void
+    {
+        [$origin, $note, $user] = $this->paidOriginWithCertifiedFullNote();
+        app(CreditNoteService::class)->refund($note, ['amount' => 2600, 'payment_date' => now()->toDateString(), 'method' => 'especes', 'payer' => 'patient'], $user);
+
+        $export = app(AccountExportService::class);
+        $sales = $export->exportSales('2026-01-01', now()->addDay()->toDateString());
+        $this->assertStringContainsString($origin->number, $sales);
+        $this->assertStringContainsString('Avoir '.$note->number, $sales);
+
+        $rows = fn (string $csv, string $needle) => collect(explode(PHP_EOL, $csv))->filter(fn ($l) => str_contains($l, $needle))->values();
+        $originClient = $rows($sales, $origin->number.' - ')->first(fn ($l) => ! str_contains($l, 'Avoir') && ! str_contains($l, '(ventes)'));
+        $noteClient = $rows($sales, 'Avoir '.$note->number)->first(fn ($l) => ! str_contains($l, '(ventes)'));
+        $o = str_getcsv($originClient, ';');
+        $n = str_getcsv($noteClient, ';');
+        $this->assertSame([$o[5], $o[6]], [$n[6], $n[5]]);
+
+        $receipts = $export->exportReceipts('2026-01-01', now()->addDay()->toDateString());
+        $this->assertStringContainsString('Remboursement', $receipts);
     }
 }

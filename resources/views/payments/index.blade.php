@@ -195,9 +195,12 @@
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">{{ $payerLabels[$payment->payer] ?? $payment->payer }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">{{ $payment->reference ?? '—' }}</td>
-                                    <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-medium text-success">{{ number_format($payment->amount, 0, ',', ' ') }}</td>
+                                    <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-medium {{ $payment->amount < 0 ? 'text-danger' : 'text-success' }}">
+                                        @if ($payment->amount < 0)<span class="block text-xs font-normal">Remboursement</span>@endif
+                                        {{ number_format($payment->amount, 0, ',', ' ') }}
+                                    </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-sm text-right {{ $invoice->amountDue > 0 ? 'text-danger' : 'text-gray-400' }}">
-                                        {{ number_format($invoice->amountDue, 0, ',', ' ') }}
+                                        {{ number_format(max(0, $invoice->amountDue), 0, ',', ' ') }}
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-right text-sm">
                                         <a href="{{ route('invoices.show', $invoice) }}" class="link">Voir</a>
